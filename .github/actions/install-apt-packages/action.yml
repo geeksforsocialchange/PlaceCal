@@ -75,6 +75,7 @@ runs:
         sudo rm -rf "$debs/partial" "$debs/lock"
         sudo chown -R "$USER" "$debs"
 
+    # Lets a deb upgrade a package the image ships, e.g. libasound2-data breaking the installed libasound2t64.
     - name: Install
       shell: bash
-      run: sudo dpkg -i "$HOME"/apt-debs/*.deb
+      run: sudo dpkg -i --auto-deconfigure "$HOME"/apt-debs/*.deb
