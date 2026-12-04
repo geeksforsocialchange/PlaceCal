@@ -172,22 +172,19 @@ jobs:
         run: |
           bin/yarn run build:all
 
-      # No yarn cache here: the post-job save would collide with the key the
-      # core step above already saved under, and log a cache warning for
-      # nothing. Core's node_modules is the bigger of the two.
-      - name: Set up Node for the extension
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: theme/package.json
-
+      # Core's Node runs the whole job, so a theme's stale engines pin mustn't fail it.
       - name: Install the extension's JS dependencies
         working-directory: theme
+        env:
+          YARN_IGNORE_ENGINES: "true"
         run: yarn install --frozen-lockfile
 
       # An extension ships its CSS prebuilt, so the Dockerfile needs no build
       # step for it. That only holds if the committed build is current.
       - name: Fail if the committed CSS build is stale
         working-directory: theme
+        env:
+          YARN_IGNORE_ENGINES: "true"
         run: yarn run css-check
 
       # Only for an extension with system specs, which drive Playwright's
