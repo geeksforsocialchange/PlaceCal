@@ -29,7 +29,7 @@ pin 'maplibre-gl', to: 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/+esm', p
 pin '@maplibre/maplibre-gl-leaflet', to: 'https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.mjs', preload: false
 
 # Marker clustering for directory overview map
-pin 'leaflet.markercluster', to: 'https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/+esm', preload: false
+pin 'leaflet.markercluster', to: 'https://cdn.jsdelivr.net/npm/leaflet.markercluster@2.0.0/+esm', preload: false
 
 # Stimulus controllers - pinned from app/javascript/controllers
 # preload: false ensures lazy-loaded controllers are only fetched when needed
