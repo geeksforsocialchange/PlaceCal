@@ -135,6 +135,7 @@ class PagesController < ApplicationController
 
     @partnerships = Rails.cache.fetch('directory/partnerships', **DIRECTORY_CACHE_OPTIONS) do
       Site.where(is_published: true)
+          .includes(:primary_neighbourhood)
           .order(partners_count: :desc)
           .limit(6)
           .to_a
