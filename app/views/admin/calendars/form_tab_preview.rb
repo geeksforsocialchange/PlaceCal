@@ -10,8 +10,8 @@ class Views::Admin::Calendars::FormTabPreview < Views::Admin::Base
 
     render_header(calendar)
 
-    upcoming_events = calendar.events.where(dtstart: Time.current..).order(:dtstart).limit(50)
-    past_events = calendar.events.where(dtstart: ...Time.current).order(dtstart: :desc).limit(20)
+    upcoming_events = calendar.events.includes(:address, :organiser).where(dtstart: Time.current..).order(:dtstart).limit(50)
+    past_events = calendar.events.includes(:address).where(dtstart: ...Time.current).order(dtstart: :desc).limit(20)
 
     if upcoming_events.any?
       render_upcoming_events(upcoming_events)
