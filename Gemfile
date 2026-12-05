@@ -66,6 +66,7 @@ gem 'csv', '3.3.8'                # CSV parsing (neighbourhood data imports)
 gem 'enumerize', '3.0.0'          # Enumerated attributes (site theme, badge zoom)
 gem 'invisible_captcha', '2.3.0'  # Spam protection on contact form
 gem 'paper_trail', '17.0.0'       # Event version tracking and audit log
+gem 'phonelib', '0.11.0'          # Validate phone numbers
 gem 'solid_cache', '1.0.10'       # Rails.cache backed by Postgres in staging and production
 gem 'strong_migrations', '3.0.0'  # Catch unsafe migrations before they reach production
 
