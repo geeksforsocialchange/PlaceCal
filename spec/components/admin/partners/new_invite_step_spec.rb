@@ -39,4 +39,21 @@ RSpec.describe Views::Admin::Partners::New, type: :component do
     expect(checkbox[:id]).to be_present
     expect(label[:for]).to eq(checkbox[:id])
   end
+
+  context "step 'name'" do
+    let(:invite_step_view) do
+      Class.new(described_class) do
+        def view_template
+          simple_form_for(partner) do |form|
+            render_step_name(form)
+          end
+        end
+      end
+    end
+
+    it "renders the markdown editor for the partner description" do
+      expect(page).to have_css("[data-controller='markdown-preview']")
+      expect(page).to have_css("textarea#description[data-markdown-preview-target='input']")
+    end
+  end
 end
