@@ -54,9 +54,9 @@ class IndexNowSubmission
     events.where(events: { updated_at: @since.. })
           .where('COALESCE(dtend, dtstart) >= ?', Time.current)
           .reorder(nil)
-          .pluck('events.id')
-          .uniq
-          .map { |id| "#{base_url}/events/#{id}" }
+          .except(:includes)
+          .select(:id, :summary)
+          .map { |entry| "#{base_url}/events/#{entry.to_param}" }
   end
 
   def post(base_url, urls)
