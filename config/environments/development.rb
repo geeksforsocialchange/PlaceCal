@@ -84,4 +84,8 @@ Rails.application.configure do
 
   # Allow the app to be iframed in dev to allow more testing options
   config.action_dispatch.default_headers.delete('X-Frame-Options')
+
+  config.active_record.strict_loading_by_default = true
+  config.active_record.strict_loading_mode = :n_plus_one_only
+  config.active_record.action_on_strict_loading_violation = :raise
 end
