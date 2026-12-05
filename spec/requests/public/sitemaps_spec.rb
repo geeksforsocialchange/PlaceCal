@@ -71,25 +71,25 @@ RSpec.describe "Public Sitemaps", type: :request do
       it "includes upcoming events" do
         get "/sitemap/events.xml", headers: { "Host" => host }
         expect(response).to be_successful
-        expect(response.body).to include("https://placecal.org/events/#{upcoming_event.id}")
+        expect(response.body).to include("https://placecal.org/events/#{upcoming_event.to_param}")
       end
 
       # Past event pages are noindexed (see Views::Events::Show), so listing
       # them would trigger "submitted URL marked noindex" warnings.
       it "excludes past events" do
         get "/sitemap/events.xml", headers: { "Host" => host }
-        expect(response.body).not_to include("events/#{past_event.id}")
+        expect(response.body).not_to include("events/#{past_event.to_param}")
       end
 
       it "includes multi-day events still running" do
         get "/sitemap/events.xml", headers: { "Host" => host }
-        expect(response.body).to include("events/#{ongoing_event.id}")
+        expect(response.body).to include("events/#{ongoing_event.to_param}")
       end
 
       # Far-off events aren't linked from the listings, so they'd be orphan pages.
       it "excludes events beyond the sitemap window" do
         get "/sitemap/events.xml", headers: { "Host" => host }
-        expect(response.body).not_to include("events/#{far_future_event.id}")
+        expect(response.body).not_to include("events/#{far_future_event.to_param}")
       end
 
       it "excludes events from hidden organisers" do
@@ -256,12 +256,12 @@ RSpec.describe "Public Sitemaps", type: :request do
       it "includes the site's upcoming events" do
         get "/sitemap/events.xml", headers: { "Host" => host }
         expect(response).to be_successful
-        expect(response.body).to include("https://mossley.example.org/events/#{site_event.id}")
+        expect(response.body).to include("https://mossley.example.org/events/#{site_event.to_param}")
       end
 
       it "excludes events belonging to another site" do
         get "/sitemap/events.xml", headers: { "Host" => host }
-        expect(response.body).not_to include("events/#{other_event.id}")
+        expect(response.body).not_to include("events/#{other_event.to_param}")
       end
     end
 
