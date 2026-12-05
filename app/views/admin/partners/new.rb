@@ -136,7 +136,7 @@ class Views::Admin::Partners::New < Views::Admin::Base
 
   def render_description_field(form)
     Field(for: form.field_id(:description), label: attr_label(:partner, :description), hint: t('admin.partners.fields.description_hint'),
-          prominent: true, class: 'bg-base-200/50 rounded-xl p-6 mt-6') do |f|
+          prominent: true, required: true, class: 'bg-base-200/50 rounded-xl p-6 mt-6') do |f|
       MarkdownEditor(form:, body_field_name: :description, body_field_id: form.field_id(:description), aria: f.aria)
     end
   end
