@@ -49,10 +49,10 @@ module EventFeeds
   # Convert an event object into an ics listing
 
   def create_ical_event(source, site_url)
-    event_url = "#{site_url}/events/#{source.id}"
+    event_url = "#{site_url}/events/#{source.to_param}"
     event = Icalendar::Event.new
     # Imported recurring occurrences share a source UID, but are exported as separate events.
-    event.uid = "event-#{source.id}@placecal.org"
+    event.uid = "event-#{source.to_param}@placecal.org"
     event.dtstart = source.dtstart
     event.dtend = source.dtend
     event.summary = source.summary

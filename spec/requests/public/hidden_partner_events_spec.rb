@@ -24,7 +24,7 @@ RSpec.describe "Events organised by hidden partners", type: :request do
     Icalendar::Calendar.parse(response.body).first.events.map { |event| event.uid.to_s }
   end
 
-  def uid(event) = "event-#{event.id}@placecal.org"
+  def uid(event) = "event-#{event.to_param}@placecal.org"
 
   describe "the directory feeds" do
     it "leaves them out of /events.ics" do
