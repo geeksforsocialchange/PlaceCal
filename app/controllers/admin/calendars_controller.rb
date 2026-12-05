@@ -192,7 +192,7 @@ module Admin
     end
 
     def set_calendar
-      @calendar = Calendar.find(params[:id])
+      @calendar = Calendar.includes(events: :address).find(params[:id])
     end
 
     def calendar_params
