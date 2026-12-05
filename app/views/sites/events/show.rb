@@ -274,8 +274,8 @@ class Views::Sites::Events::Show < Views::Base
     UI::Card(variant: :panel, padding: :sm) do
       sidebar_heading(t('directory.sidebar.share_subscribe'))
       div do
-        UI::Link(href: "https://placecal.org/events/#{event.id}", variant: :quiet, font: :code) do
-          plain "placecal.org/events/#{event.id}"
+        UI::Link(href: "https://placecal.org/events/#{event.to_param}", variant: :quiet, font: :code) do
+          plain "placecal.org/events/#{event.to_param}"
         end
       end
       div(class: 'mt-3') do
