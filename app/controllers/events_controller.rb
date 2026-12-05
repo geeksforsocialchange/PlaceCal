@@ -40,12 +40,14 @@ class EventsController < ApplicationController
     end
     if directory_request? && @event.organiser
       @more_from_organiser = Event.with_visible_organiser.by_organiser_or_place(@event.organiser)
+                                  .includes(:place, :address, :organiser, :online_address)
                                   .upcoming.sort_by_time
                                   .where.not(id: @event.id)
                                   .limit(4)
     elsif @event.organiser
       # Scoped to the site so a site page never lists an event it does not carry.
       @more_from_organiser = query.scope.merge(Event.by_organiser_or_place(@event.organiser))
+                                  .includes(:place, :address, :organiser, :online_address)
                                   .upcoming.sort_by_time
                                   .where.not(id: @event.id)
                                   .limit(5)
