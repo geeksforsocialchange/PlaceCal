@@ -113,6 +113,12 @@ RSpec.describe "Public Events", type: :request do
       expect(response.body).to include(event.summary)
     end
 
+    it "shows the event details using a link with slug" do
+      get event_url(event.to_param, host: "#{site.slug}.lvh.me")
+      expect(response).to be_successful
+      expect(response.body).to include(event.summary)
+    end
+
     it "shows partner information" do
       get event_url(event, host: "#{site.slug}.lvh.me")
       expect(response.body).to include(partner.name)
@@ -164,7 +170,7 @@ RSpec.describe "Public Events", type: :request do
     it "canonicalises to the directory apex, not the site subdomain" do
       get event_url(event, host: "#{site.slug}.lvh.me")
       expect(response.body).to include(
-        %(<link rel="canonical" href="https://placecal.org/events/#{event.id}">),
+        %(<link rel="canonical" href="https://placecal.org/events/#{event.to_param}">),
         %("@id":"https://placecal.org/events/#{event.id}")
       )
     end
@@ -177,8 +183,8 @@ RSpec.describe "Public Events", type: :request do
       it "canonicalises to the domain, with a JSON-LD @id to match" do
         get event_url(event, host: "transdimension.uk")
         expect(response.body).to include(
-          %(<link rel="canonical" href="https://transdimension.uk/events/#{event.id}">),
-          %(<meta property="og:url" content="https://transdimension.uk/events/#{event.id}">),
+          %(<link rel="canonical" href="https://transdimension.uk/events/#{event.to_param}">),
+          %(<meta property="og:url" content="https://transdimension.uk/events/#{event.to_param}">),
           %("@id":"https://transdimension.uk/events/#{event.id}"),
           %("@id":"https://transdimension.uk/partners/#{partner.slug}")
         )
@@ -187,7 +193,7 @@ RSpec.describe "Public Events", type: :request do
       it "links the permalink to the domain" do
         get event_url(event, host: "transdimension.uk")
         link = Nokogiri::HTML(response.body).css("[data-scope='meta'] a").find { it.text == I18n.t("components.meta.permalink") }
-        expect(link["href"]).to eq("https://transdimension.uk/events/#{event.id}")
+        expect(link["href"]).to eq("https://transdimension.uk/events/#{event.to_param}")
       end
 
       it "names an organiser from outside the site on the directory" do
@@ -336,7 +342,7 @@ RSpec.describe "Public Events", type: :request do
 
     it "301-redirects to the canonical directory URL" do
       get event_url(offsite_event, host: "#{site.slug}.lvh.me")
-      expect(response).to redirect_to("https://placecal.org/events/#{offsite_event.id}")
+      expect(response).to redirect_to("https://placecal.org/events/#{offsite_event.to_param}")
       expect(response).to have_http_status(:moved_permanently)
     end
 
@@ -347,7 +353,7 @@ RSpec.describe "Public Events", type: :request do
 
     it "preserves the format so ics feed subscriptions keep working" do
       get event_url(offsite_event, host: "#{site.slug}.lvh.me", format: :ics)
-      expect(response).to redirect_to("https://placecal.org/events/#{offsite_event.id}.ics")
+      expect(response).to redirect_to("https://placecal.org/events/#{offsite_event.to_param}.ics")
     end
   end
 
