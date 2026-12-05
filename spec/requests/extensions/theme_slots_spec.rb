@@ -97,7 +97,7 @@ RSpec.describe "Theme slots", type: :request do
   it "uses a theme's share image on partner and event pages, and generated cards otherwise" do
     theme_image = %r{<meta property="og:image" content="[^"]*/assets/example_theme/}
 
-    ["/events/#{event.id}", "/partners/#{event.organiser.slug}"].each do |path|
+    ["/events/#{event.to_param}", "/partners/#{event.organiser.slug}"].each do |path|
       get "http://themed.lvh.me#{path}"
       expect(head_html).to match(theme_image)
 
