@@ -171,7 +171,7 @@ RSpec.describe "Public Events", type: :request do
       get event_url(event, host: "#{site.slug}.lvh.me")
       expect(response.body).to include(
         %(<link rel="canonical" href="https://placecal.org/events/#{event.to_param}">),
-        %("@id":"https://placecal.org/events/#{event.id}")
+        %("@id":"https://placecal.org/events/#{event.to_param}")
       )
     end
 
@@ -185,7 +185,7 @@ RSpec.describe "Public Events", type: :request do
         expect(response.body).to include(
           %(<link rel="canonical" href="https://transdimension.uk/events/#{event.to_param}">),
           %(<meta property="og:url" content="https://transdimension.uk/events/#{event.to_param}">),
-          %("@id":"https://transdimension.uk/events/#{event.id}"),
+          %("@id":"https://transdimension.uk/events/#{event.to_param}"),
           %("@id":"https://transdimension.uk/partners/#{partner.slug}")
         )
       end
