@@ -106,11 +106,9 @@ class User < ApplicationRecord
   mount_uploader :avatar, AvatarUploader
 
   # ==== Validations ====
-  validates :email,
-            presence: true,
-            uniqueness: true,
-            format: { with: EMAIL_REGEX, message: 'invalid email address' }
+  validates :email, presence: true, uniqueness: true, format: { with: EMAIL_REGEX, message: 'invalid email address' }
   validates :role, presence: true
+  validates :phone, phone: { countries: :gb, country_specifier: ->(_) { :gb } }, allow_blank: true, if: :phone_changed?
 
   validate :validate_tags_are_partnerships
 

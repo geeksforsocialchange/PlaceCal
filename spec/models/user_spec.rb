@@ -53,6 +53,10 @@ RSpec.describe User, type: :model do
     it { is_expected.to validate_presence_of(:email) }
     it { is_expected.to validate_uniqueness_of(:email).case_insensitive }
     it { is_expected.to validate_presence_of(:role) }
+
+    it_behaves_like "validates a UK phone number",
+                    attribute: :phone,
+                    build_record: ->(number) { FactoryBot.build(:user, phone: number) }
   end
 
   describe "factories" do
