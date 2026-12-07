@@ -5,11 +5,11 @@ require "rails_helper"
 RSpec.describe CalendarImporter::CalendarImporterTask do
   describe "auto-detection" do
     it "can auto-detect sources" do
-      VCR.use_cassette("Placecal Hulme & Moss Side Google Cal", allow_playback_repeats: true) do
+      VCR.use_cassette(:generic_webcal_feed, allow_playback_repeats: true) do
         calendar = create(
           :calendar,
-          name: "Placecal Hulme & Moss Side",
-          source: "https://calendar.google.com/calendar/ical/alliscalm.net_u2ktkhtig0b7u9bd9j8re3af2k%40group.calendar.google.com/public/basic.ics"
+          name: "Generic webcal Calendar",
+          source: "webcal://p14-calendars.icloud.com/published/2/MTQ2NzIwNzk1NDE0NjcyMM7jQu_vEJtKcvFoPn3S2FrA6WGkdMmCuNCcP44HV1RjEsev_l3T5lO94XkBevJwb5wd-ayWykRsarVoSJrwZvc"
         )
 
         calendar.update calendar_state: "in_worker"
@@ -270,11 +270,11 @@ RSpec.describe CalendarImporter::CalendarImporterTask do
 
   describe "checksum handling" do
     it "checksum date does not change on each import" do
-      VCR.use_cassette("Placecal Hulme & Moss Side Google Cal", allow_playback_repeats: true) do
+      VCR.use_cassette(:generic_webcal_feed, allow_playback_repeats: true) do
         calendar = create(
           :calendar,
-          name: "Placecal Hulme & Moss Side",
-          source: "https://calendar.google.com/calendar/ical/alliscalm.net_u2ktkhtig0b7u9bd9j8re3af2k%40group.calendar.google.com/public/basic.ics",
+          name: "Generic webcal Calendar",
+          source: "webcal://p14-calendars.icloud.com/published/2/MTQ2NzIwNzk1NDE0NjcyMM7jQu_vEJtKcvFoPn3S2FrA6WGkdMmCuNCcP44HV1RjEsev_l3T5lO94XkBevJwb5wd-ayWykRsarVoSJrwZvc",
           strategy: "place"
         )
 
