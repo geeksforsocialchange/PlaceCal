@@ -13,13 +13,13 @@ RSpec.describe EventsQuery do
 
   describe "#call" do
     describe "period: 'future' with fewer events than limit" do
-      before { create_list(:future_event, 10, organiser: partner) }
+      before { create_list(:future_event, 2, organiser: partner) }
 
       it "returns all events" do
         query = described_class.new(site:, day: today)
         result = query.call(period: "future")
         total_events = result.values.flatten.count
-        expect(total_events).to eq(10)
+        expect(total_events).to eq(2)
       end
 
       it "sets truncated to false" do
@@ -30,28 +30,30 @@ RSpec.describe EventsQuery do
     end
 
     describe "period: 'future' with more events than limit" do
+      let(:future_limit) { 2 }
+
       before do
-        (described_class::FUTURE_LIMIT + 10).times do |i|
+        (future_limit + 3).times do |i|
           create(:future_event, organiser: partner, dtstart: (i + 1).days.from_now)
         end
       end
 
       it "limits results to FUTURE_LIMIT" do
-        query = described_class.new(site:, day: today)
+        query = described_class.new(site:, day: today, future_limit:)
         result = query.call(period: "future")
         total_events = result.values.flatten.count
-        expect(total_events).to eq(described_class::FUTURE_LIMIT)
+        expect(total_events).to eq(future_limit)
       end
 
       it "sets truncated to true" do
-        query = described_class.new(site:, day: today)
+        query = described_class.new(site:, day: today, future_limit:)
         query.call(period: "future")
         expect(query.truncated).to be true
       end
 
       it "counts every future event, not just the ones it lists" do
-        query = described_class.new(site:, day: today)
-        expect(query.count_for_period("future")).to eq(described_class::FUTURE_LIMIT + 10)
+        query = described_class.new(site:, day: today, future_limit:)
+        expect(query.count_for_period("future")).to eq(future_limit + 3)
       end
     end
 
@@ -252,21 +254,23 @@ RSpec.describe EventsQuery do
   end
 
   describe "period: 'upcoming'" do
+    let(:upcoming_limit) { 2 }
+
     before do
-      15.times do |i|
+      (upcoming_limit + 3).times do |i|
         create(:future_event, organiser: partner, dtstart: (i + 1).days.from_now)
       end
     end
 
     it "returns at most UPCOMING_LIMIT events" do
-      query = described_class.new(site:, day: today)
+      query = described_class.new(site:, day: today, upcoming_limit:)
       result = query.call(period: "upcoming")
       total = result.values.flatten.count
-      expect(total).to eq(described_class::UPCOMING_LIMIT)
+      expect(total).to eq(upcoming_limit)
     end
 
     it "returns events starting from today" do
-      query = described_class.new(site:, day: today)
+      query = described_class.new(site:, day: today, upcoming_limit:)
       result = query.call(period: "upcoming")
       events = result.values.flatten
       events.each do |event|
@@ -275,7 +279,7 @@ RSpec.describe EventsQuery do
     end
 
     it "spans across months when needed" do
-      query = described_class.new(site:, day: today)
+      query = described_class.new(site:, day: today, upcoming_limit:)
       result = query.call(period: "upcoming")
       months = result.values.flatten.map { |e| e.dtstart.month }.uniq
       expect(months.length).to be >= 1
@@ -305,15 +309,17 @@ RSpec.describe EventsQuery do
     end
 
     context "when monthly count exceeds FUTURE_LIMIT" do
+      let(:future_limit) { 5 }
+
       before do
         # Use a fixed date at start of month so all events fit within the month
-        (described_class::FUTURE_LIMIT + 1).times do |i|
+        (future_limit + 1).times do |i|
           create(:future_event, organiser: partner, dtstart: today + i.hours)
         end
       end
 
       it "returns false" do
-        query = described_class.new(site:, day: today)
+        query = described_class.new(site:, day: today, future_limit:)
         expect(query.show_monthly?).to be false
       end
     end
@@ -352,7 +358,7 @@ RSpec.describe EventsQuery do
 
   describe "#call with limit parameter" do
     before do
-      10.times do |i|
+      5.times do |i|
         create(:future_event, organiser: partner, dtstart: (i + 1).days.from_now)
       end
     end
@@ -370,7 +376,7 @@ RSpec.describe EventsQuery do
       result = query.call(period: "future", limit: nil)
       events = result.values.flatten
 
-      expect(events.count).to eq(10)
+      expect(events.count).to eq(5)
     end
   end
 
