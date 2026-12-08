@@ -5,7 +5,7 @@ class PartnersController < ApplicationController
   include OffsiteRedirect
   include Pagy::Offset::Method
 
-  before_action :noindex_feeds, only: %i[index show]
+  after_action :noindex_feeds, only: %i[index show]
   before_action :set_partner, only: [:show]
   before_action :set_day, only: [:show]
   before_action :set_primary_neighbourhood, only: [:index]

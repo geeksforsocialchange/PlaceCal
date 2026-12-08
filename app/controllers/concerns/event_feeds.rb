@@ -9,9 +9,9 @@ module EventFeeds
 
   private
 
-  # A feed is a download, not a page to list in search results.
+  # A feed is a download, not a page to list in search results. Checks what was served, as crawlers send Accept: */*.
   def noindex_feeds
-    response.headers['X-Robots-Tag'] = 'noindex' unless request.format.html?
+    response.headers['X-Robots-Tag'] = 'noindex' if response.media_type && response.media_type != 'text/html'
   end
 
   # Create a calendar from array of events
