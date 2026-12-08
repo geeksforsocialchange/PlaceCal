@@ -135,6 +135,12 @@ RSpec.describe "Public Partners", type: :request do
       expect(response.headers["X-Robots-Tag"]).to be_nil
     end
 
+    it "keeps the page indexable for crawlers that accept anything" do
+      get partner_url(partner, host: "#{site.slug}.lvh.me"), headers: { "Accept" => "*/*" }
+      expect(response.media_type).to eq("text/html")
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+    end
+
     it "fills the description out from the partner's description" do
       partner.update!(summary: "A short summary", description: "A longer description of the group.")
       get partner_url(partner, host: "#{site.slug}.lvh.me")

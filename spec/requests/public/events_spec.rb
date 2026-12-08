@@ -26,6 +26,14 @@ RSpec.describe "Public Events", type: :request do
       expect(response).to be_successful
     end
 
+    it "keeps the listing indexable for crawlers that accept anything, but not its feeds" do
+      get events_url(host: "#{site.slug}.lvh.me"), headers: { "Accept" => "*/*" }
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+
+      get events_url(host: "#{site.slug}.lvh.me", format: :csv)
+      expect(response.headers["X-Robots-Tag"]).to eq("noindex")
+    end
+
     it "displays events" do
       get events_url(host: "#{site.slug}.lvh.me")
       events.each do |event|
@@ -202,6 +210,12 @@ RSpec.describe "Public Events", type: :request do
     it "keeps feeds out of search results" do
       get event_url(event, host: "#{site.slug}.lvh.me", format: :ics)
       expect(response.headers["X-Robots-Tag"]).to eq("noindex")
+    end
+
+    it "keeps the page indexable for crawlers that accept anything" do
+      get event_url(event, host: "#{site.slug}.lvh.me"), headers: { "Accept" => "*/*" }
+      expect(response.media_type).to eq("text/html")
+      expect(response.headers["X-Robots-Tag"]).to be_nil
     end
 
     it "leads a very short description with the date" do
