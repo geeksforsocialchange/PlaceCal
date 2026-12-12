@@ -675,7 +675,7 @@ GEM
       memoist3 (~> 1.0.0)
     terminal-table (4.1.0)
       unicode-display_width (>= 1.1.1, < 4)
-    test-prof (1.6.4)
+    test-prof (1.7.0)
       logger
     thor (1.5.0)
     timecop (0.9.11)
