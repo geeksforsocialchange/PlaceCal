@@ -360,7 +360,7 @@ class Site < ApplicationRecord
       # only "appear" on a published site.
       sites = Site.published
                   .where(id: candidate_ids)
-                  .includes(:tags, :neighbourhoods)
+                  .includes(:tags, :neighbourhoods, :primary_neighbourhood)
                   .order(:name)
 
       sites.select do |site|
