@@ -4,7 +4,7 @@ module EventJsonLd
   extend ActiveSupport::Concern
 
   def to_json_ld(base_url:, organiser_base_url: base_url)
-    event_url = "#{base_url}/events/#{id}"
+    event_url = "#{base_url}/events/#{to_param}"
     data = {
       '@context' => 'https://schema.org',
       '@type' => 'Event',

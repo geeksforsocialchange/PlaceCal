@@ -14,7 +14,7 @@ RSpec.describe "Event iCal export", type: :request do
     get partner_url(partner, host: "lvh.me", format: :ics)
 
     uids = Icalendar::Calendar.parse(response.body).first.events.map { |event| event.uid.to_s }
-    expect(uids).to match_array(events.map { |event| "event-#{event.id}@placecal.org" })
+    expect(uids).to match_array(events.map { |event| "event-#{event.to_param}@placecal.org" })
   end
 
   it "covers the last week to six months ahead" do
@@ -23,8 +23,8 @@ RSpec.describe "Event iCal export", type: :request do
 
     get events_url(host: "lvh.me", format: :ics)
 
-    expect(response.body).to include("event-#{inside.id}@placecal.org")
-    expect(response.body).not_to include("event-#{beyond.id}@placecal.org")
+    expect(response.body).to include("event-#{inside.to_param}@placecal.org")
+    expect(response.body).not_to include("event-#{beyond.to_param}@placecal.org")
   end
 
   it "includes an event with no end time, and rebuilds the feed when it changes" do
@@ -32,7 +32,7 @@ RSpec.describe "Event iCal export", type: :request do
     url = events_url(host: "lvh.me", format: :ics)
 
     get url
-    exported = Icalendar::Calendar.parse(response.body).first.events.find { |e| e.uid.to_s == "event-#{event.id}@placecal.org" }
+    exported = Icalendar::Calendar.parse(response.body).first.events.find { |e| e.uid.to_s == "event-#{event.to_param}@placecal.org" }
     expect(exported).to be_present
     expect(exported.dtend).to be_nil
 
@@ -72,7 +72,7 @@ RSpec.describe "Event iCal export", type: :request do
     Timecop.freeze(1.minute.from_now) { events.first.update!(summary: "Renamed event") }
     get url
 
-    expect(response.body).to include("Renamed event", "event-#{events.last.id}@placecal.org")
+    expect(response.body).to include("Renamed event", "event-#{events.last.to_param}@placecal.org")
     expect(Icalendar::Event).to have_received(:new).once
   end
 

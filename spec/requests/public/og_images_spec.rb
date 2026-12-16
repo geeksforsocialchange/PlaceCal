@@ -84,7 +84,7 @@ RSpec.describe "Open Graph images", type: :request do
       event = create(:event)
       get event_url(event, host: "lvh.me")
 
-      expect(response.body).to include("/events/#{event.id}/opengraph.png")
+      expect(response.body).to include("/events/#{event.to_param}/opengraph.png")
     end
 
     it "points partner pages at the partner card" do

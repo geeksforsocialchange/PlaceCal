@@ -17,7 +17,7 @@ RSpec.describe EventJsonLd do
     end
 
     it "uses base_url for the event URL" do
-      expect(data["url"]).to eq("#{base_url}/events/#{event.id}")
+      expect(data["url"]).to eq("#{base_url}/events/#{event.to_param}")
     end
 
     it "formats startDate as ISO 8601 with timezone offset" do
