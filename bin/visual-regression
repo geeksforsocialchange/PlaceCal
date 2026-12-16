@@ -143,7 +143,8 @@ RUBY
     export BUNDLE_GEMFILE="$dir/Gemfile.vr"
   fi
   local path
-  path=$(cd "$PROJECT_ROOT" && bundle config get path --parseable 2>/dev/null | sed -n 's/^path=//p')
+  # Reads this checkout's config, not the base's; Bundler 4 exits 1 when path is unset.
+  path=$(cd "$PROJECT_ROOT" && BUNDLE_GEMFILE="$PROJECT_ROOT/Gemfile" bundle config get path --parseable 2>/dev/null | sed -n 's/^path=//p' || true)
   if [ -n "$path" ]; then
     [[ "$path" = /* ]] || path="$PROJECT_ROOT/$path"
     export BUNDLE_PATH="$path"
