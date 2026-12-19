@@ -91,6 +91,14 @@ RSpec.describe "Public Sitemaps", type: :request do
         get "/sitemap/events.xml", headers: { "Host" => host }
         expect(response.body).not_to include("events/#{far_future_event.id}")
       end
+
+      it "excludes events from hidden organisers" do
+        admin = create(:root)
+        upcoming_event.organiser.update!(hidden: true, hidden_reason: "test", hidden_blame_id: admin.id)
+
+        get "/sitemap/events.xml", headers: { "Host" => host }
+        expect(response.body).not_to include("events/#{upcoming_event.id}")
+      end
     end
 
     describe "GET /sitemap/partnerships.xml" do
