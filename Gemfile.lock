@@ -17,7 +17,7 @@ GIT
 GEM
   remote: https://gem.coop/
   specs:
-    action_text-trix (2.1.19)
+    action_text-trix (2.1.21)
       railties
     actioncable (8.1.4.1)
       actionpack (= 8.1.4.1)
@@ -93,8 +93,8 @@ GEM
       uri (>= 0.13.1)
     addressable (2.10.0)
       public_suffix (>= 2.0.2, < 8.0)
-    ajax-datatables-rails (1.5.0)
-      rails (>= 6.0)
+    ajax-datatables-rails (1.6.0)
+      rails (>= 7.1)
       zeitwerk
     ancestry (5.1.0)
       activerecord (>= 5.2.6)
@@ -203,7 +203,7 @@ GEM
     database_cleaner-core (2.1.0)
     database_consistency (3.1.4)
       activerecord (>= 3.2)
-    date (3.6.0)
+    date (3.7.1)
     debug_inspector (1.2.0)
     devise (5.0.4)
       bcrypt (~> 3.0)
@@ -317,7 +317,7 @@ GEM
       prism (>= 1.3.0)
       rdoc (>= 4.0.0)
       reline (>= 0.4.2)
-    json (3.3.0)
+    json (3.3.1)
     json-canonicalization (1.0.0)
     json-ld (3.3.2)
       htmlentities (~> 4.3)
@@ -400,7 +400,7 @@ GEM
     multi_test (1.1.0)
     multi_xml (0.9.1)
       bigdecimal (>= 3.1, < 5)
-    net-imap (0.6.8)
+    net-imap (0.7.0)
       date
       net-protocol
     net-pop (0.1.2)
@@ -696,7 +696,7 @@ GEM
       unicode-emoji (~> 4.3)
     unicode-emoji (4.3.0)
     uniform_notifier (1.18.1)
-    uri (1.1.3)
+    uri (1.1.4)
     useragent (0.16.11)
     vcr (6.4.1)
     warden (1.2.9)
