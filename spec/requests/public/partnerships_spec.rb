@@ -72,6 +72,12 @@ RSpec.describe "Public Partnerships", type: :request do
       expect(response).to be_successful
     end
 
+    it "404s for an unpublished partnership" do
+      unpublished = create(:site, slug: "unpublished-draft", is_published: false)
+      get partnership_url(unpublished, host: "lvh.me")
+      expect(response).to have_http_status(:not_found)
+    end
+
     it "displays partnership name" do
       get partnership_url(partnership, host: "lvh.me")
       expect(response.body).to include(partnership.name)

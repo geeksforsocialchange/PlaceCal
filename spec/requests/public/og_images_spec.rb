@@ -18,6 +18,15 @@ RSpec.describe "Open Graph images", type: :request do
       get event_og_image_url(id: "missing", host: "lvh.me")
       expect(response).to have_http_status(:not_found)
     end
+
+    it "404s for an event whose organiser is hidden" do
+      partner = create(:partner)
+      event = create(:event, organiser: partner)
+      partner.update_columns(hidden: true) # rubocop:disable Rails/SkipsModelValidations
+
+      get event_og_image_url(event, host: "lvh.me")
+      expect(response).to have_http_status(:not_found)
+    end
   end
 
   describe "GET /partners/:id/opengraph.png" do

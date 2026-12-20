@@ -93,7 +93,7 @@ class SitemapsController < ApplicationController
   end
 
   def events_scope
-    current_site ? EventsQuery.new(site: current_site).scope : Event.all
+    current_site ? EventsQuery.new(site: current_site).scope : Event.with_visible_organiser
   end
 
   def build_events

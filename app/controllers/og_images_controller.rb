@@ -25,7 +25,7 @@ class OgImagesController < ApplicationController
 
   # GET /events/:id/opengraph.png
   def event
-    event = Event.find(params[:id])
+    event = Event.with_visible_organiser.find(params[:id])
     send_card(OgImage::EventCard.new(event), [event.id, event.updated_at.to_i])
   end
 
