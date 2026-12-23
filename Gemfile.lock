@@ -381,7 +381,7 @@ GEM
       net-smtp
     marcel (1.2.1)
     matrix (0.4.3)
-    mcp (1.13.1)
+    mcp (1.14.0)
       json_schemer (>= 2.4)
     memoist3 (1.0.0)
     mime-types (3.7.1)
@@ -782,7 +782,7 @@ DEPENDENCIES
   listen
   literal
   lookbook (>= 2.3.14)
-  mcp (= 1.13.1)
+  mcp (= 1.14.0)
   mini_magick
   pagy
   paper_trail
