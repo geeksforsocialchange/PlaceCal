@@ -24,7 +24,7 @@ categories:
     labels: [docs]
 
 # Anything not matched by the categories above still shows under this heading.
-change-template: "- $TITLE (#$NUMBER) @$AUTHOR"
+change-template: "- $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS"
 change-title-escapes: '\<*_&'
 # `internal` marks work packages merged into a feature branch first: the
 # feature PR that lands them on main is the release note, not each package.
@@ -69,8 +69,6 @@ autolabeler:
     title: ["/!:/", "/^break/i"]
 
 template: |
-  ## What's changed
-
   $CHANGES
 
   **Full changelog**: https://github.com/geeksforsocialchange/PlaceCal/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION

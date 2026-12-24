@@ -34,7 +34,7 @@ Every PR gets exactly one Release Drafter category label, or it lands uncategori
 
 Production deploys only when a GitHub release is published; merging to `main` deploys staging. Release Drafter keeps a draft release whose body is the categorised list of merged PRs.
 
-- **Notes:** before publishing, add a short plain-language summary of the release (a few sentences or bullets on what changed for people using PlaceCal) at the top of the draft body, above Release Drafter's `## What's changed` list. Keep that list and the "Full changelog" link exactly as generated; never replace the body with only the summary.
+- **Notes:** before publishing, add a short plain-language summary of the release (a few sentences or bullets on what changed for people using PlaceCal) at the top of the draft body, above Release Drafter's categorised list. Keep that list and the "Full changelog" link exactly as generated; never replace the body with only the summary.
 - **Publishing:** set `tag_name` and `target_commitish` to the full SHA of the commit to release in the same API call that publishes, then check the tag exists (`gh api repos/:owner/:repo/git/ref/tags/<tag>`).
 - **Version:** any `enhancement` PR makes it a minor release; otherwise it's a patch.
 
