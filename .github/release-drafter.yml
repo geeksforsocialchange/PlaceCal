@@ -69,8 +69,6 @@ autolabeler:
     title: ["/!:/", "/^break/i"]
 
 template: |
-  ## What's changed
-
   $CHANGES
 
   **Full changelog**: https://github.com/geeksforsocialchange/PlaceCal/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
