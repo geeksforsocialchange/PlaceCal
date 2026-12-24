@@ -201,7 +201,7 @@ class EventsQuery
   # Events for the whole directory (no site) or, via SiteEventsScope, the ones
   # that belong to this site. Preloads what the event card reads per event.
   def base_scope
-    @base_scope ||= events_in_scope.includes(:place, :organiser, :online_address, address: :neighbourhood)
+    @base_scope ||= events_in_scope.includes(:place, :organiser, :online_address, :address)
   end
 
   def events_in_scope

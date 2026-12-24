@@ -135,13 +135,14 @@ class PagesController < ApplicationController
 
     @partnerships = Rails.cache.fetch('directory/partnerships', **DIRECTORY_CACHE_OPTIONS) do
       Site.where(is_published: true)
+          .includes(:primary_neighbourhood)
           .order(partners_count: :desc)
           .limit(6)
           .to_a
     end
 
     @recent_partners = Rails.cache.fetch('directory/recent_partners', **DIRECTORY_CACHE_OPTIONS) do
-      Partner.visible.includes(:categories, :address).order(created_at: :desc).limit(5).to_a
+      Partner.visible.includes(:categories, address: :neighbourhood).order(created_at: :desc).limit(5).to_a
     end
 
     @upcoming_events = Rails.cache.fetch('directory/upcoming_events', **DIRECTORY_CACHE_OPTIONS) do

@@ -54,8 +54,8 @@ class Views::Admin::Calendars::Show < Views::Admin::Base
   end
 
   def render_events_section
-    upcoming = calendar.events.upcoming
-    past = calendar.events.past.limit(50)
+    upcoming = calendar.events.upcoming.includes(:address, :organiser)
+    past = calendar.events.past.includes(:address).limit(50)
 
     div(class: 'card bg-base-100 border border-base-300') do
       div(class: 'card-body p-0') do

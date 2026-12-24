@@ -7,7 +7,7 @@ class PartnershipsController < ApplicationController
 
   def index
     render Views::Directory::Partnerships::Index.new(
-      partnerships: PartnershipsQuery.new.call(query: params[:q]),
+      partnerships: PartnershipsQuery.new.call(query: params[:q]).includes(:primary_neighbourhood),
       site: @site,
       query: params[:q],
       partnership_count: Site.published.count,

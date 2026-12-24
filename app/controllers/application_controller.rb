@@ -159,7 +159,7 @@ class ApplicationController < ActionController::Base
   end
 
   def set_user
-    @user = User.find(params[:id])
+    @user = User.includes(neighbourhoods_users: :neighbourhood).find(params[:id])
   end
 
   def set_calendar

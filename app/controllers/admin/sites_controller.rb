@@ -111,7 +111,7 @@ module Admin
     end
 
     def set_site
-      @site ||= Site.friendly.find(params[:id]) # rubocop:disable Naming/MemoizedInstanceVariableName
+      @site ||= Site.friendly.includes(sites_neighbourhoods: :neighbourhood).find(params[:id]) # rubocop:disable Naming/MemoizedInstanceVariableName
     end
 
     def neighbourhood_props
