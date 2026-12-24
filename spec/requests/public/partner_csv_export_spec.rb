@@ -51,7 +51,7 @@ RSpec.describe "Partner events CSV export", type: :request do
       expect(row["Time"]).to eq(upcoming_event.time)
       expect(row["Location"]).to eq(upcoming_event.location)
       expect(row["Organiser"]).to eq(partner.name)
-      expect(row["More info"]).to eq("https://placecal.org/events/#{upcoming_event.id}")
+      expect(row["More info"]).to eq("https://placecal.org/events/#{upcoming_event.to_param}")
     end
 
     it "unescapes iCal sequences and flattens the description to one line" do

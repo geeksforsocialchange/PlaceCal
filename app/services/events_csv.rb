@@ -36,7 +36,7 @@ class EventsCsv
       event.time,
       event.location,
       event.organiser&.name,
-      "#{@site_url}/events/#{event.id}",
+      "#{@site_url}/events/#{event.to_param}",
       plain_description(event)
     ]
   end
