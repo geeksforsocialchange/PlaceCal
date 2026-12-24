@@ -302,7 +302,8 @@ jobs:
 
       - name: Deploy with Kamal
         run: |
-          gem install kamal -v '~> 2.10'
+          # Newer versions refuse to deploy until each server's kamal-proxy is rebooted
+          gem install kamal -v 2.12.0
           kamal deploy -d ${{ steps.dest.outputs.destination }}
         env:
           # Kamal builds + pushes the Docker image to GHCR, then deploys to server
