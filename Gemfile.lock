@@ -418,24 +418,24 @@ GEM
     net-ssh (7.3.11)
       logger
     nio4r (2.8.1)
-    nokogiri (1.19.8)
+    nokogiri (1.20.0)
       mini_portile2 (~> 2.8.2)
       racc (~> 1.4)
-    nokogiri (1.19.8-aarch64-linux-gnu)
+    nokogiri (1.20.0-aarch64-linux-gnu)
       racc (~> 1.4)
-    nokogiri (1.19.8-aarch64-linux-musl)
+    nokogiri (1.20.0-aarch64-linux-musl)
       racc (~> 1.4)
-    nokogiri (1.19.8-arm-linux-gnu)
+    nokogiri (1.20.0-arm-linux-gnu)
       racc (~> 1.4)
-    nokogiri (1.19.8-arm-linux-musl)
+    nokogiri (1.20.0-arm-linux-musl)
       racc (~> 1.4)
-    nokogiri (1.19.8-arm64-darwin)
+    nokogiri (1.20.0-arm64-darwin)
       racc (~> 1.4)
-    nokogiri (1.19.8-x86_64-darwin)
+    nokogiri (1.20.0-x86_64-darwin)
       racc (~> 1.4)
-    nokogiri (1.19.8-x86_64-linux-gnu)
+    nokogiri (1.20.0-x86_64-linux-gnu)
       racc (~> 1.4)
-    nokogiri (1.19.8-x86_64-linux-musl)
+    nokogiri (1.20.0-x86_64-linux-musl)
       racc (~> 1.4)
     orm_adapter (0.5.0)
     ostruct (0.6.3)
@@ -457,12 +457,14 @@ GEM
     pg (1.7.1-x86_64-darwin)
     pg (1.7.1-x86_64-linux)
     pg (1.7.1-x86_64-linux-musl)
-    phlex (2.4.3)
-      refract (~> 1.0)
+    phlex (3.1.0)
+      erb (>= 5.0.2)
+      rake (>= 13.0)
+      refract (~> 2.0.0)
       zeitwerk (~> 2.7)
-    phlex-rails (2.4.0)
-      phlex (~> 2.4.0)
-      railties (>= 7.1, < 9)
+    phlex-rails (3.1.0)
+      phlex (~> 3.1.0)
+      railties (>= 8.0, < 9)
       zeitwerk (~> 2.7)
     playwright-ruby-client (1.65.1)
       base64
@@ -564,8 +566,8 @@ GEM
     readline (0.0.4)
       reline
     redcarpet (3.6.1)
-    refract (1.2.0)
-      prism
+    refract (2.0.0)
+      prism (>= 1.0)
       zeitwerk
     regexp_parser (2.13.4)
     reline (0.8.0)
@@ -789,7 +791,7 @@ DEPENDENCIES
   pagy
   paper_trail
   pg
-  phlex-rails (~> 2.3)
+  phlex-rails (~> 3.0)
   placecal-theme-mossley!
   placecal-theme-transdimension!
   playwright-ruby-client (= 1.65.1)
