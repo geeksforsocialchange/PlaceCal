@@ -102,7 +102,7 @@ GEM
     annotaterb (4.26.0)
       activerecord (>= 6.0.0)
       activesupport (>= 6.0.0)
-    appsignal (5.0.7)
+    appsignal (5.0.9)
       logger
       rack (>= 2.0.0)
     ast (2.4.3)
