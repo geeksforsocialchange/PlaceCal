@@ -4,11 +4,11 @@ class UI::CircleBadgePreview < Lookbook::Preview
   # @label Sizes and tones
   # @notes `size:` is `:sm`, `:md` or `:lg` (`size-11`, `size-13`, `size-14`) and sets the text size with it. `tone:` is `:muted`, `:background` or `:secondary`.
   def sizes
-    render(Components::UI::Cluster.new(gap: :md) do |c|
+    render(Components::UI::Cluster.new(gap: :md)) do |c|
       c.render(Components::UI::CircleBadge.new(size: :sm, tone: :muted)) { "RH" }
       c.render(Components::UI::CircleBadge.new(size: :md, tone: :background)) { "2" }
       c.render(Components::UI::CircleBadge.new(size: :lg, tone: :secondary)) { "3" }
-    end)
+    end
   end
 
   # @label Growing from md

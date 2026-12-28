@@ -6,22 +6,22 @@ class UI::CardPreview < Lookbook::Preview
   # @label Variants
   # @notes `:outlined` is the default; `:featured` sets one card apart; `:panel` groups a sidebar section or filter form; `:highlight` is a call to action; `:cream` is a join card.
   def variants
-    render(Grid.new do |g|
+    render(Grid.new) do |g|
       %i[outlined featured panel highlight cream].each do |variant|
         g.render(Components::UI::Card.new(variant:)) do
           g.strong { ":#{variant}" }
           g.p(class: "mt-2 mb-0") { "A short line of card text." }
         end
       end
-    end)
+    end
   end
 
   # @label Link
   # @notes With `href` the whole card is a link that lifts on hover.
   def link
-    render(Grid.new do |g|
+    render(Grid.new) do |g|
       ["Community groups", "Housing providers", "Social prescribers"].each { |label| g.render(Components::UI::Card.new(href: "#")) { label } }
-    end)
+    end
   end
 
   class Grid < Phlex::HTML
