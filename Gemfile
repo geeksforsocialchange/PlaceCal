@@ -32,6 +32,7 @@ gem 'inline_svg'                  # Inlines SVGs into markup. Used in SvgImagesH
 gem 'kramdown'                    # Markdown to HTML rendering
 gem 'literal'                     # Typed properties for Phlex components
 gem 'mini_magick', require: false # ImageMagick backend for CarrierWave uploads (soft dep of image_processing 2)
+gem 'net-http', '>= 0.10.0'      # CarrierWave refuses to download with the older version Ruby ships
 gem 'pagy'                        # Lightweight pagination
 gem 'phlex-rails', '~> 2.3'       # Ruby-native view components
 gem 'ruby-vips', require: false   # libvips backend for ActiveStorage variants and OG image rendering (soft dep of image_processing 2)
