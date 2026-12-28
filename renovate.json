@@ -19,6 +19,12 @@
 	},
 	"packageRules": [
 		{
+			"description": "The ruby and node group already updates this version, together with .ruby-version",
+			"matchDatasources": ["docker"],
+			"matchPackageNames": ["docker.io/library/ruby"],
+			"enabled": false
+		},
+		{
 			"matchDatasources": ["docker"],
 			"matchPackageNames": ["postgres"],
 			"matchCurrentVersion": "13.4",
