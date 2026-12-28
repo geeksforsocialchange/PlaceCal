@@ -10,6 +10,9 @@ require "cucumber/rails"
 require "capybara/cucumber"
 require_relative "../../spec/support/playwright"
 
+# Rails loads Minitest's autorun, which would try to parse Cucumber's options on exit
+Minitest.define_singleton_method(:run) { |*| true }
+
 # Normal Island geocoder lookup is loaded via config/initializers/geocoder.rb
 # UK postcode extension is loaded via lib/normal_island.rb
 

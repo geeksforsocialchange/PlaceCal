@@ -8,6 +8,7 @@
 	],
 	"automerge": true,
 	"automergeStrategy": "squash",
+	"rebaseWhen": "conflicted",
 	"labels": ["dependencies"],
 	"lockFileMaintenance": {
 		"enabled": true
