@@ -4,7 +4,7 @@
 source 'https://gem.coop'
 
 # Core
-gem 'json', '3.3.2'               # JSON parsing. Test before moving to version 4: big updates can break how we read data
+gem 'json', '3.3.2'               # JSON parsing
 gem 'kamal', '2.13.0'             # Container deployment
 gem 'pg', '1.7.1'                 # PostgreSQL database adapter
 gem 'puma', '8.2.0'               # Web server
