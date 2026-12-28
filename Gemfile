@@ -62,7 +62,7 @@ gem 'solid_queue', '1.7.2'        # Background jobs (calendar imports, mail) and
 gem 'appsignal', '5.0.8'          # Error tracking and performance monitoring
 gem 'auto_strip_attributes', '3.0.0' # Strip whitespace from model attributes
 gem 'bootsnap', '1.27.1', require: false # Boot time optimisation
-gem 'csv', '3.3.7'                # CSV parsing (neighbourhood data imports)
+gem 'csv', '3.3.8'                # CSV parsing (neighbourhood data imports)
 gem 'enumerize', '3.0.0'          # Enumerated attributes (site theme, badge zoom)
 gem 'invisible_captcha', '2.3.0'  # Spam protection on contact form
 gem 'paper_trail', '17.0.0'       # Event version tracking and audit log
