@@ -19,8 +19,10 @@
 	},
 	"packageRules": [
 		{
+			"description": "json 4 may change parser defaults, so a person takes it deliberately",
 			"matchManagers": ["bundler"],
-			"rangeStrategy": "update-lockfile"
+			"matchPackageNames": ["json"],
+			"allowedVersions": "<4"
 		},
 		{
 			"matchDatasources": ["docker"],
