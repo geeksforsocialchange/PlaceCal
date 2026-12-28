@@ -10,6 +10,9 @@
 #   app/components/base.rb => Components::Base
 #   app/components/admin/alert.rb => Components::Admin::Alert
 
+# Compiling every component at boot takes longer than Kamal waits for a new version to start
+Rails.application.config.phlex.compile = false
+
 module Views; end
 
 module Components

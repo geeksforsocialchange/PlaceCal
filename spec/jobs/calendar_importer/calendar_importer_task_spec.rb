@@ -263,7 +263,9 @@ RSpec.describe CalendarImporter::CalendarImporterTask do
         expect(calendar.importer_used).to eq("ical")
 
         created_events = calendar.events
-        expect(created_events.count).to eq(52) # (at time of recording)
+        # The feed's live series is the first Saturday of each month, and a year can span 13 of them
+        expect(created_events.count).to be_between(12, 13)
+        expect(created_events.map(&:dtstart)).to all(satisfy { |time| time.saturday? && time.day <= 7 })
       end
     end
   end
