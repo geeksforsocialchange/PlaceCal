@@ -102,7 +102,7 @@ GEM
     annotaterb (4.26.0)
       activerecord (>= 6.0.0)
       activesupport (>= 6.0.0)
-    appsignal (5.0.7)
+    appsignal (5.0.8)
       logger
       rack (>= 2.0.0)
     ast (2.4.3)
@@ -167,7 +167,7 @@ GEM
       addressable
       base64
       ssrf_filter (~> 1.5)
-    csv (3.3.7)
+    csv (3.3.8)
     cucumber (12.0.1)
       base64 (~> 0.2)
       builder (~> 3.2)
@@ -447,7 +447,7 @@ GEM
     openssl (4.1.0)
     orm_adapter (0.5.0)
     ostruct (0.6.3)
-    pagy (43.8.9)
+    pagy (43.8.11)
       json
       uri
       yaml
@@ -749,7 +749,7 @@ DEPENDENCIES
   ajax-datatables-rails (= 1.6.0)
   ancestry (= 5.1.0)
   annotaterb (= 4.26.0)
-  appsignal (= 5.0.7)
+  appsignal (= 5.0.8)
   auto_strip_attributes (= 3.0.0)
   axe-core-rspec (= 4.14.0)
   better_errors (= 2.10.1)
@@ -761,7 +761,7 @@ DEPENDENCIES
   capybara (= 3.40.0)
   capybara-playwright-driver (= 0.5.16)
   carrierwave (= 3.1.5)
-  csv (= 3.3.7)
+  csv (= 3.3.8)
   cucumber-rails (= 4.2.0)
   database_cleaner-active_record (= 2.2.2)
   database_consistency (= 3.1.4)
@@ -798,7 +798,7 @@ DEPENDENCIES
   mcp (= 1.14.0)
   mini_magick (= 5.4.1)
   net-http (= 0.11.1)
-  pagy (= 43.8.9)
+  pagy (= 43.8.11)
   paper_trail (= 17.0.0)
   pg (= 1.7.1)
   phlex-rails (= 3.0.0)
