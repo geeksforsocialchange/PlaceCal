@@ -102,7 +102,7 @@ GEM
     annotaterb (4.26.0)
       activerecord (>= 6.0.0)
       activesupport (>= 6.0.0)
-    appsignal (5.0.7)
+    appsignal (5.0.8)
       logger
       rack (>= 2.0.0)
     ast (2.4.3)
@@ -744,7 +744,7 @@ DEPENDENCIES
   ajax-datatables-rails (= 1.6.0)
   ancestry (= 5.1.0)
   annotaterb (= 4.26.0)
-  appsignal (= 5.0.7)
+  appsignal (= 5.0.8)
   auto_strip_attributes (= 3.0.0)
   axe-core-rspec (= 4.14.0)
   better_errors (= 2.10.1)
