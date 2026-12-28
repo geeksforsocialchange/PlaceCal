@@ -15,6 +15,15 @@ class EventImageUploader < DefaultUploader
     EXTENSIONS.keys
   end
 
+  # CarrierWave refuses a file whose name doesn't end in an allowed type's extension, so name it by its content
+  def cache!(new_file = file)
+    source = CarrierWave::SanitizedFile.new(new_file)
+    type = source.content_type
+    return super if !EXTENSIONS.key?(type) || Marcel::MimeType.for(name: source.filename) == type
+
+    super({ tempfile: new_file, filename: "image.#{EXTENSIONS[type]}", content_type: type })
+  end
+
   # A new name per download, so a changed image isn't served from the browser's cache
   def filename
     stored_name

@@ -23,6 +23,24 @@ RSpec.describe Event, "image" do
     expect(event.image_source_url).to eq(poster_url)
   end
 
+  it "stores an image whose URL ends in something other than an image extension" do
+    eventbrite_url = "https://images.example.com/images/123/original.20261228-120000"
+    stub_image(eventbrite_url)
+
+    event.update!(image_source_url: eventbrite_url)
+
+    expect(event.reload.image.url).to end_with(".jpg")
+    expect(File.binread(event.image.path)).to start_with("\xFF\xD8".b)
+  end
+
+  it "names an image by its content when its URL claims another type" do
+    stub_image("https://images.example.com/poster.html")
+
+    event.update!(image_source_url: "https://images.example.com/poster.html")
+
+    expect(event.reload.image.url).to end_with(".jpg")
+  end
+
   it "fetches nothing when the source's URL is unchanged" do
     request = stub_image(poster_url)
     event.update!(image_source_url: poster_url)
