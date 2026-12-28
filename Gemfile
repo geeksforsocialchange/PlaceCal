@@ -35,7 +35,7 @@ gem 'literal', '1.9.0'            # Typed properties for Phlex components
 gem 'mini_magick', '5.4.1', require: false # ImageMagick backend for CarrierWave uploads (soft dep of image_processing 2)
 gem 'net-http', '0.11.1'          # CarrierWave refuses to download with the older version Ruby ships
 gem 'pagy', '43.8.9'              # Lightweight pagination
-gem 'phlex-rails', '2.4.0'        # Ruby-native view components
+gem 'phlex-rails', '3.0.0'        # Ruby-native view components
 gem 'ruby-vips', '2.3.0', require: false # libvips backend for ActiveStorage variants and OG image rendering (soft dep of image_processing 2)
 gem 'simple_form', '5.4.1'        # Form builder
 gem 'strict_ivars', '1.0.2', require: false # Catch undefined instance variable reads
