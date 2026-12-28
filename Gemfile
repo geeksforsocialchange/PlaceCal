@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-# Gems are pinned to exact versions so Renovate's 7-day wait holds (renovate.json).
+# Exact versions, so Renovate decides when each gem updates (see renovate.json)
 source 'https://gem.coop'
 
 # Core
-gem 'json', '3.3.2'               # Major bumps change parser defaults (3.0 rejects duplicate keys), so renovate.json holds it below 4.
+gem 'json', '3.3.2'               # JSON parsing. Test before moving to version 4: big updates can break how we read data
 gem 'kamal', '2.13.0'             # Container deployment
 gem 'pg', '1.7.1'                 # PostgreSQL database adapter
 gem 'puma', '8.2.0'               # Web server

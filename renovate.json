@@ -19,7 +19,7 @@
 	},
 	"packageRules": [
 		{
-			"description": "json 4 may change parser defaults, so a person takes it deliberately",
+			"description": "Never update the json gem to version 4 automatically: big json updates can break how we read data",
 			"matchManagers": ["bundler"],
 			"matchPackageNames": ["json"],
 			"allowedVersions": "<4"
