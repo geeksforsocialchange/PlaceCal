@@ -167,7 +167,7 @@ GEM
       addressable
       base64
       ssrf_filter (~> 1.5)
-    csv (3.3.7)
+    csv (3.3.8)
     cucumber (11.1.1)
       base64 (~> 0.2)
       builder (~> 3.2)
@@ -756,7 +756,7 @@ DEPENDENCIES
   capybara (= 3.40.0)
   capybara-playwright-driver (= 0.5.16)
   carrierwave (= 3.1.5)
-  csv (= 3.3.7)
+  csv (= 3.3.8)
   cucumber-rails (= 4.2.0)
   database_cleaner-active_record (= 2.2.2)
   database_consistency (= 3.1.4)
