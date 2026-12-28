@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-source 'https://gem.coop'
+# Matches minimumReleaseAge in renovate.json. For an urgent security fix, run bundle update with --cooldown 0.
+source 'https://gem.coop', cooldown: 7
 
 # Core
 gem 'json', '< 4'                 # Major bumps change parser defaults (3.0 rejects duplicate keys), so take them deliberately.
