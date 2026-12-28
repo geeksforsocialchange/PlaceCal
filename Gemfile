@@ -25,7 +25,7 @@ gem 'json-ld', '3.3.2'            # Schema.org structured data parsing
 # Data and UI
 gem 'ajax-datatables-rails', '1.6.0' # Server-side datatable rendering
 gem 'ancestry', '5.1.0'           # Neighbourhood tree hierarchy
-gem 'carrierwave', '3.1.4'        # File uploads (logos, hero images)
+gem 'carrierwave', '3.1.5'        # File uploads (logos, hero images)
 gem 'friendly_id', '5.7.0'        # Human-readable URL slugs
 gem 'groupdate', '6.8.0'          # Group events by day/week/month
 gem 'image_processing', '2.3.1'   # Image resizing for uploads
@@ -33,6 +33,7 @@ gem 'inline_svg', '1.10.0'        # Inlines SVGs into markup. Used in SvgImagesH
 gem 'kramdown', '2.6.1'           # Markdown to HTML rendering
 gem 'literal', '1.9.0'            # Typed properties for Phlex components
 gem 'mini_magick', '5.4.1', require: false # ImageMagick backend for CarrierWave uploads (soft dep of image_processing 2)
+gem 'net-http', '0.11.1'          # CarrierWave refuses to download with the older version Ruby ships
 gem 'pagy', '43.8.9'              # Lightweight pagination
 gem 'phlex-rails', '2.4.0'        # Ruby-native view components
 gem 'ruby-vips', '2.3.0', require: false # libvips backend for ActiveStorage variants and OG image rendering (soft dep of image_processing 2)
@@ -60,7 +61,7 @@ gem 'solid_queue', '1.7.2'        # Background jobs (calendar imports, mail) and
 # Utilities
 gem 'appsignal', '5.0.7'          # Error tracking and performance monitoring
 gem 'auto_strip_attributes', '3.0.0' # Strip whitespace from model attributes
-gem 'bootsnap', '1.27.0', require: false # Boot time optimisation
+gem 'bootsnap', '1.27.1', require: false # Boot time optimisation
 gem 'csv', '3.3.7'                # CSV parsing (neighbourhood data imports)
 gem 'enumerize', '3.0.0'          # Enumerated attributes (site theme, badge zoom)
 gem 'invisible_captcha', '2.3.0'  # Spam protection on contact form
@@ -126,7 +127,7 @@ group :test do
   gem 'pundit-matchers', '4.0.0'  # Policy spec matchers
   gem 'rspec-rails', '8.1.0'      # Test framework
   gem 'shoulda-matchers', '8.0.1' # Model/controller matchers
-  gem 'simplecov', '1.3.2', require: false # Code coverage
+  gem 'simplecov', '1.4.0', require: false # Code coverage
   gem 'test-prof', '1.7.1'        # Test suite profiling (factory profiler, FactoryDefault)
   gem 'timecop', '0.9.12'         # Time travel in tests
   gem 'vcr', '6.4.1'              # Record/replay HTTP interactions

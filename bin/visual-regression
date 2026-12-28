@@ -178,6 +178,8 @@ capture_base() {
     log "Installing base gems"
     bundle_base "$BASE_WORKTREE"
     log "Building base assets"
+    # The base may ask for an older Node than the one running
+    export YARN_IGNORE_ENGINES=true
     build_assets "$BASE_WORKTREE"
     log "Preparing base database"
     prepare_db "$BASE_WORKTREE" "$DATABASE_URL_BASE"

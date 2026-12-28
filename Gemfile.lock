@@ -124,7 +124,7 @@ GEM
     bindex (0.8.1)
     binding_of_caller (2.0.0)
       debug_inspector (>= 1.2.0)
-    bootsnap (1.27.0)
+    bootsnap (1.27.1)
       msgpack (~> 1.5)
     brakeman (8.1.1)
       racc
@@ -147,7 +147,7 @@ GEM
       addressable
       capybara
       playwright-ruby-client (>= 1.16.0)
-    carrierwave (3.1.4)
+    carrierwave (3.1.5)
       activemodel (>= 6.0.0)
       activesupport (>= 6.0.0)
       addressable (~> 2.6)
@@ -163,7 +163,7 @@ GEM
       bigdecimal
       rexml
     crass (1.0.10)
-    css_parser (3.4.0)
+    css_parser (3.9.0)
       addressable
       base64
       ssrf_filter (~> 1.5)
@@ -402,6 +402,9 @@ GEM
     multi_test (1.1.0)
     multi_xml (0.9.1)
       bigdecimal (>= 3.1, < 5)
+    net-http (0.11.1)
+      net-protocol (>= 0.3.0)
+      uri (>= 0.11.1)
     net-imap (0.7.0)
       date
       net-protocol
@@ -647,7 +650,8 @@ GEM
     simple_form (5.4.1)
       actionpack (>= 7.0)
       activemodel (>= 7.0)
-    simplecov (1.3.2)
+    simplecov (1.4.0)
+      prism (>= 1.5, < 3)
     simpleidn (0.3.0)
     solid_cache (1.0.10)
       activejob (>= 7.2)
@@ -743,13 +747,13 @@ DEPENDENCIES
   axe-core-rspec (= 4.14.0)
   better_errors (= 2.10.1)
   binding_of_caller (= 2.0.0)
-  bootsnap (= 1.27.0)
+  bootsnap (= 1.27.1)
   brakeman (= 8.1.1)
   bullet (= 8.3.1)
   byebug (= 13.0.0)
   capybara (= 3.40.0)
   capybara-playwright-driver (= 0.5.16)
-  carrierwave (= 3.1.4)
+  carrierwave (= 3.1.5)
   csv (= 3.3.7)
   cucumber-rails (= 4.2.0)
   database_cleaner-active_record (= 2.2.2)
@@ -786,6 +790,7 @@ DEPENDENCIES
   lookbook (= 3.0.0.alpha.2)
   mcp (= 1.14.0)
   mini_magick (= 5.4.1)
+  net-http (= 0.11.1)
   pagy (= 43.8.9)
   paper_trail (= 17.0.0)
   pg (= 1.7.1)
@@ -815,7 +820,7 @@ DEPENDENCIES
   ruby-vips (= 2.3.0)
   shoulda-matchers (= 8.0.1)
   simple_form (= 5.4.1)
-  simplecov (= 1.3.2)
+  simplecov (= 1.4.0)
   solid_cache (= 1.0.10)
   solid_queue (= 1.7.2)
   spring (= 4.7.0)
