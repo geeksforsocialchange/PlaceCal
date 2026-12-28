@@ -149,7 +149,7 @@ class Views::Layouts::Admin::Application < Phlex::HTML
       leftbar_tools
       leftbar_support_links
       leftbar_dev_links
-      leftbar_build_info
+      render Components::Admin::BuildInfo.new
     end
   end
 
@@ -220,20 +220,6 @@ class Views::Layouts::Admin::Application < Phlex::HTML
   def leftbar_section(heading, &)
     h2(class: 'px-4 mt-6 mb-2 text-xs font-semibold text-gray-600 uppercase tracking-wider') { heading }
     ul(class: 'space-y-1 px-2', &)
-  end
-
-  def leftbar_build_info
-    div(class: 'px-5 mt-8 text-xs text-gray-600 flex items-center gap-1') do
-      icon(:code, size: '3')
-      plain "#{t('admin.leftbar.build')}: "
-      code(class: 'font-mono') do
-        link_to(
-          AppVersion.label(fallback: 'dev'),
-          AppVersion.url,
-          class: 'text-placecal-teal-dark underline hover:no-underline'
-        )
-      end
-    end
   end
 
   def admin_nav_link(name, path, icon_name = nil, root_only: false)
