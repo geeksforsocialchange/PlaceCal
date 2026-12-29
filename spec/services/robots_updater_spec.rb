@@ -14,19 +14,14 @@ RSpec.describe RobotsUpdater do
     }.to_json
   end
 
-  let(:default_file) { Rails.root.join("config/robots/robots.production.txt") }
-  let(:strict_file) { Rails.root.join("config/robots/robots.production.strict.txt") }
+  let(:robots_dir) { Pathname(Dir.mktmpdir) }
+  let(:default_file) { robots_dir.join("robots.production.txt") }
+  let(:strict_file) { robots_dir.join("robots.production.strict.txt") }
 
-  around do |example|
-    original_default = default_file.read
-    original_strict = strict_file.read
-    example.run
-  ensure
-    default_file.write(original_default)
-    strict_file.write(original_strict)
-  end
+  after { robots_dir.rmtree }
 
   before do
+    stub_const("RobotsUpdater::ROBOTS_DIR", robots_dir)
     stub_request(:get, RobotsUpdater::ROBOTS_JSON_URL)
       .to_return(status: 200, body: robots_json, headers: { "Content-Type" => "application/json" })
   end

@@ -80,6 +80,14 @@
 				"https://cdn\\.jsdelivr\\.net/npm/(?<depName>(?:@[^/@]+/)?[^/@]+)@(?<currentValue>[^/]+)/"
 			],
 			"datasourceTemplate": "npm"
+		},
+		{
+			"customType": "regex",
+			"description": "The AI bot list that robots.txt is generated from",
+			"managerFilePatterns": ["/^app/services/robots_updater\\.rb$/"],
+			"matchStrings": ["VERSION = '(?<currentValue>v[^']+)'"],
+			"depNameTemplate": "ai-robots-txt/ai.robots.txt",
+			"datasourceTemplate": "github-tags"
 		}
 	]
 }

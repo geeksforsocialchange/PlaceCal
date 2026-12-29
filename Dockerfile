@@ -68,6 +68,9 @@ RUN yarn install --frozen-lockfile
 # Copy application code
 COPY . .
 
+# Generate the production robots.txt templates
+RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails robots:update
+
 # Precompile bootsnap code for faster boot
 RUN bundle exec bootsnap precompile app/ lib/
 
