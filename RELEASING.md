@@ -6,6 +6,8 @@ PlaceCal uses **Kamal 2** for deployments. Pushes to `main` auto-deploy to stagi
 
 Every pull request merged to `main` is automatically deployed to [placecal-staging.org](https://placecal-staging.org/) and added to the draft release by [release-drafter](https://github.com/release-drafter/release-drafter).
 
+When several are merged close together, only the newest commit on `main` is deployed, and it includes the others. If its tests fail, staging stays as it was until a later commit passes.
+
 1. For each PR in the [draft release](https://github.com/geeksforsocialchange/PlaceCal/releases):
    - **Bug fix**: Check the bug is fixed on staging. Screenshot it and comment on the issue.
    - **New feature**: Screenshot/video the feature on staging and comment on the PR.

@@ -249,12 +249,35 @@ jobs:
           fi
           echo "All checks passed!"
 
-  deploy:
+  # A separate job because an outdated deploy that joins the queue cancels a newer one waiting there
+  newest:
     needs: [lint, security, test]
     runs-on: ubuntu-latest
     if: >-
       github.repository == 'geeksforsocialchange/PlaceCal' &&
       (github.ref == 'refs/heads/main' || github.event_name == 'release' || github.event_name == 'workflow_dispatch')
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+      - name: Check main hasn't moved on
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deploy=true
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [ "$newest" != "$GITHUB_SHA" ]; then
+              deploy=false
+              echo "::notice::Not deploying $GITHUB_SHA: main is now at $newest, which gets its own deploy"
+            fi
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: newest
+    runs-on: ubuntu-latest
+    if: needs.newest.outputs.deploy == 'true'
     concurrency:
       group: deploy-${{ github.event_name == 'release' && 'production' || github.event.inputs.destination || 'staging' }}
       cancel-in-progress: false
