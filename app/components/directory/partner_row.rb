@@ -20,7 +20,11 @@ class Components::Directory::PartnerRow < Components::Directory::Base
   private
 
   def render_avatar
-    UI::CircleBadge(size: :sm, tone: :muted) { initials }
+    if (image_url = @partner.image_url(:thumb)).present?
+      image_tag(image_url, class: 'size-11 object-contain', alt: '')
+    else
+      UI::CircleBadge(size: :sm, tone: :muted) { initials }
+    end
   end
 
   def render_info
