@@ -69,6 +69,12 @@ class Components::Directory::Hero < Components::Directory::Base
             cluster_map_labels_value: {
               zoomIn: t('components.map.zoom_in'),
               zoomOut: t('components.map.zoom_out'),
+              pan: {
+                up: t('components.map.pan_up'),
+                down: t('components.map.pan_down'),
+                left: t('components.map.pan_left'),
+                right: t('components.map.pan_right')
+              },
               clusterOne: t('components.map.cluster.one'),
               clusterOther: t('components.map.cluster.other')
             }.to_json

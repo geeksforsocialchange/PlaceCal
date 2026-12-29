@@ -84,6 +84,10 @@ en:
       directory: "Map of PlaceCal partners"
       zoom_in: "Zoom in"
       zoom_out: "Zoom out"
+      pan_up: "Pan map up"
+      pan_down: "Pan map down"
+      pan_left: "Pan map left"
+      pan_right: "Pan map right"
       cluster:
         one: "1 partner, zoom in"
         other: "%{count} partners, zoom in"
