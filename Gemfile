@@ -131,5 +131,5 @@ group :test do
   gem 'test-prof', '1.7.1'        # Test suite profiling (factory profiler, FactoryDefault)
   gem 'timecop', '0.9.12'         # Time travel in tests
   gem 'vcr', '6.4.1'              # Record/replay HTTP interactions
-  gem 'webmock', '4.4.1'          # Stub HTTP requests (used by VCR)
+  gem 'webmock', '6.0.0'          # Stub HTTP requests (used by VCR)
 end
