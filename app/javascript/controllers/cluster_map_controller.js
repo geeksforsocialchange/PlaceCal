@@ -21,7 +21,9 @@ export default class extends Controller {
 			import("controllers/mixins/map_css").then((m) => m.ensureMaplibreCss()),
 		]);
 		window.L = leafletMod.default || leafletMod;
-		await import("leaflet.markercluster");
+
+		this.markerCluster = await import("leaflet.markercluster");
+
 		if (!this.element.isConnected) return;
 
 		this.createMap();
@@ -56,7 +58,8 @@ export default class extends Controller {
 			)
 			.addTo(this.map);
 
-		const cluster = L.markerClusterGroup({
+		const { MarkerClusterGroup } = this.markerCluster;
+		const cluster = new MarkerClusterGroup({
 			showCoverageOnHover: false,
 			// Wide enough that a cluster icon (up to 52px) never overlaps a neighbouring marker
 			maxClusterRadius: 60,
