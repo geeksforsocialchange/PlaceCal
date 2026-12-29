@@ -49,7 +49,7 @@ class Components::Sites::Event < Components::Base
 
   def render_page_layout
     Shared::Hero(summary, @site_tagline, section: t('events.show.section'), struck: called_off?, standfirst: (organiser_line if @organiser_byline))
-    a(class: 'p-name u-url', href: event_path(id), hidden: true) { summary }
+    a(class: 'p-name u-url', href: event_path(to_param), hidden: true) { summary }
     div(**part(:content, class: 'container-public')) do
       render_status_notice
       render_event_details
@@ -61,12 +61,12 @@ class Components::Sites::Event < Components::Base
     render_event_details
   end
 
-  delegate :id, :partner_at_location, :summary, :description, to: :@event
+  delegate :to_param, :partner_at_location, :summary, :description, to: :@event
 
   def render_list_header
     div(**part(:header, class: 'grid md:grid-cols-main-auto md:items-center')) do
       h3(**part(:title, class: "inline-block mb-2.5#{' text-md' if @nested}")) do
-        link_to(summary, event_path(id), class: "p-name u-url text-foreground #{called_off? ? 'line-through' : 'no-underline'}", data: { turbo_frame: '_top' })
+        link_to(summary, event_path(to_param), class: "p-name u-url text-foreground #{called_off? ? 'line-through' : 'no-underline'}", data: { turbo_frame: '_top' })
       end
       div(**part(:neighbourhood, class: 'max-md:hidden')) { UI::Pill(variant: :neighbourhood, class: 'mt-3') { neighbourhood_name } } if neighbourhood_name && @show_neighbourhoods
     end
