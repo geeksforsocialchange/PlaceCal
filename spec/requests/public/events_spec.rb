@@ -751,6 +751,19 @@ RSpec.describe "Public Events", type: :request do
       expect(response).to be_successful
     end
 
+    it "shows the total result count when events are paginated" do
+      create_list(:event, 41,
+                  organiser: partner,
+                  dtstart: 1.day.from_now,
+                  dtend: 1.day.from_now + 2.hours,
+                  address:)
+
+      get events_url(host: "lvh.me", params: { period: "future" })
+
+      expect(response).to be_successful
+      expect(response.body).to include(I18n.t("directory.events.index.results.count", count: 41, period: ""))
+    end
+
     it "serves event page on base domain" do
       event = create(:event, organiser: partner, dtstart: 1.day.from_now, address:)
       get event_url(event, host: "lvh.me")
