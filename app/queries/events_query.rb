@@ -23,6 +23,8 @@ class EventsQuery
   UPCOMING_LIMIT = 10
   WEEKLY_DENSITY_THRESHOLD = 10
 
+  private_constant :FUTURE_LIMIT, :UPCOMING_LIMIT
+
   # Upcoming-event counts keyed by partner id, counting events a partner either
   # hosts (place) or organises. Used to badge partner rows/cards in the directory.
   #
@@ -39,10 +41,12 @@ class EventsQuery
     hosted.merge(organised_elsewhere) { |_id, at_place, elsewhere| at_place + elsewhere }
   end
 
-  def initialize(site:, day: Time.zone.today)
+  def initialize(site:, day: Time.zone.today, future_limit: FUTURE_LIMIT, upcoming_limit: UPCOMING_LIMIT)
     @site = site
     @day = day
     @truncated = false
+    @future_limit = future_limit
+    @upcoming_limit = upcoming_limit
   end
 
   attr_reader :truncated
@@ -160,7 +164,7 @@ class EventsQuery
   end
 
   def show_monthly?(tag_id: nil)
-    monthly_count(tag_id:) <= FUTURE_LIMIT
+    monthly_count(tag_id:) <= @future_limit
   end
 
   # The soonest event on or after `day`. `future` only filters, so without an
@@ -256,7 +260,7 @@ class EventsQuery
   def apply_period(events, period)
     case period
     when 'future' then apply_future_period(events)
-    when 'upcoming' then events.future(@day).limit(UPCOMING_LIMIT)
+    when 'upcoming' then events.future(@day).limit(@upcoming_limit)
     when 'month' then events.for_month(@day)
     when 'week' then events.find_next_7_days(@day)
     else events.find_by_day(@day)
@@ -265,8 +269,8 @@ class EventsQuery
 
   def apply_future_period(events)
     future_events = events.future(@day)
-    @truncated = future_events.count > FUTURE_LIMIT
-    future_events.limit(FUTURE_LIMIT)
+    @truncated = future_events.count > @future_limit
+    future_events.limit(@future_limit)
   end
 
   # ===================
