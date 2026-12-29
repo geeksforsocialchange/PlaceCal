@@ -301,10 +301,7 @@ jobs:
           ssh-private-key: ${{ steps.dest.outputs.destination == 'production' && secrets.KAMAL_PRODUCTION_SSH_KEY || secrets.KAMAL_STAGING_SSH_KEY }}
 
       - name: Deploy with Kamal
-        run: |
-          # Newer versions refuse to deploy until each server's kamal-proxy is rebooted
-          gem install kamal -v 2.12.0
-          kamal deploy -d ${{ steps.dest.outputs.destination }}
+        run: bundle exec kamal deploy -d ${{ steps.dest.outputs.destination }}
         env:
           # Kamal builds + pushes the Docker image to GHCR, then deploys to server
           KAMAL_REGISTRY_USERNAME: ${{ github.repository_owner }}
