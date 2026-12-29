@@ -35,7 +35,8 @@ jobs:
       - name: Create pull request
         if: steps.changes.outputs.changed == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # CI and auto-approve only run by themselves on PRs opened with a PAT, not the built-in token.
+          GH_TOKEN: ${{ secrets.EXTENSION_PIN_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           BRANCH="chore/update-ai-bot-list-$(date +%Y%m)"
           git checkout -b "$BRANCH"
@@ -48,4 +49,10 @@ jobs:
             --title "Update AI bot list from ai.robots.txt" \
             --body "Automated monthly update of AI crawler lists from https://github.com/ai-robots-txt/ai.robots.txt" \
             --label "dependencies"
-          gh pr merge --auto --merge
+
+      - name: Merge once checks pass
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          # The built-in token can't bypass the required ci check; an admin's PAT could.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge --auto --merge
