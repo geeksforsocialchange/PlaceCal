@@ -9,6 +9,7 @@ Disallow: /assets/
 
 # https://github.com/ai-robots-txt/ai.robots.txt
 # Training and scraping bots (search-AI bots removed from block list)
+User-agent: __usage_ai-training
 User-agent: AgentDataBot
 User-agent: AgentTimes
 User-agent: AGI Agent
@@ -39,6 +40,7 @@ User-agent: Bytespider
 User-agent: CartAI Agentic Commerce
 User-agent: CCBot
 User-agent: ChatGLM-Spider
+User-agent: Claude-Agent
 User-agent: Claude-Code
 User-agent: Claude-Web
 User-agent: ClaudeBot
@@ -73,11 +75,13 @@ User-agent: FirecrawlAgent
 User-agent: FriendlyCrawler
 User-agent: GeistHaus-PageFetcher
 User-agent: Gemini-Deep-Research
+User-agent: GeneralRetrievalBot
 User-agent: Google-Agent
 User-agent: Google-CloudVertexBot
 User-agent: Google-Extended
 User-agent: Google-Firebase
 User-agent: Google-Gemini-CLI
+User-agent: Google-GeminiNotebook
 User-agent: Google-NotebookLM
 User-agent: GoogleAgent-Mariner
 User-agent: GoogleAgent-URLContext
@@ -86,7 +90,9 @@ User-agent: GoogleOther-Image
 User-agent: GoogleOther-Video
 User-agent: GPTBot
 User-agent: Grok Bot
+User-agent: Haiku-SearchBot
 User-agent: HarkBot
+User-agent: HatchFeed
 User-agent: HenkBot
 User-agent: Hunyuan
 User-agent: iAskBot
@@ -109,12 +115,14 @@ User-agent: laion-huggingface-processor
 User-agent: LAIONDownloader
 User-agent: LCC
 User-agent: Lightpanda
+User-agent: Liner-User
 User-agent: LinerBot
 User-agent: Linguee Bot
 User-agent: Manus-User
 User-agent: meta-externalagent
 User-agent: Meta-ExternalAgent
 User-agent: meta-webindexer
+User-agent: MiniMaxAgent
 User-agent: MistralAI-Training
 User-agent: MoonshotBot
 User-agent: Mozilla-Tabstack
