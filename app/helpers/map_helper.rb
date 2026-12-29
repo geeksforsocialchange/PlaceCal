@@ -20,7 +20,13 @@ module MapHelper
       styleUrl: map_style_url,
       styleClass: map_style_class(data_for_markers, style_mode, compact_mode),
       zoomIn: t('components.map.zoom_in'),
-      zoomOut: t('components.map.zoom_out')
+      zoomOut: t('components.map.zoom_out'),
+      pan: {
+        up: t('components.map.pan_up'),
+        down: t('components.map.pan_down'),
+        left: t('components.map.pan_left'),
+        right: t('components.map.pan_right')
+      }
     }.to_json.html_safe
   end
 

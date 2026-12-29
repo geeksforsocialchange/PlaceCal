@@ -6,6 +6,59 @@
 	font-size: var(--text-detail);
 }
 
+.leaflet-control-pan {
+	display: grid;
+	grid-template-columns: repeat(3, 30px);
+	grid-template-rows: repeat(3, 30px);
+	gap: 1px;
+	clear: none;
+}
+
+.leaflet-control-pan-button {
+	width: 30px;
+	height: 30px;
+	border: 0;
+	background: #fff;
+	color: var(--color-foreground);
+	font: inherit;
+	font-size: 22px;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+}
+
+.leaflet-control-pan-button-up {
+	grid-column: 2;
+}
+
+.leaflet-control-pan-button-left {
+	rotate: -90deg;
+	grid-column: 1;
+}
+
+.leaflet-control-pan-button-right {
+	rotate: 90deg;
+	grid-column: 3;
+}
+
+.leaflet-control-pan-button-down {
+	rotate: 180deg;
+	grid-column: 2;
+}
+
+.leaflet-control-pan-button:hover {
+	background: #f4f4f4;
+}
+
+.leaflet-control-pan-button:focus-visible {
+	position: relative;
+	z-index: 1;
+	outline: 2px solid var(--color-foreground);
+	outline-offset: 1px;
+}
+
 /* Leaflet colours its own links blue or black; every map keeps them in the text colour */
 .leaflet-container a {
 	color: var(--color-foreground);

@@ -35,6 +35,7 @@ RSpec.describe Components::Shared::Map, type: :phlex do
     args = JSON.parse(page.find("[data-leaflet-args-value]")["data-leaflet-args-value"])
     expect(args["markers"].first["label"]).to eq("Test Place")
     expect(args.values_at("zoomIn", "zoomOut")).to eq([I18n.t("components.map.zoom_in"), I18n.t("components.map.zoom_out")])
+    expect(args.fetch("pan").values).to eq(%w[up down left right].map { |direction| I18n.t("components.map.pan_#{direction}") })
   end
 
   it "sets the leaflet args data attribute" do

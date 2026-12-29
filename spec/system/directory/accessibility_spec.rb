@@ -25,4 +25,13 @@ RSpec.describe "Directory Accessibility", :slow, type: :system do
       expect(page).to be_axe_clean
     end
   end
+
+  it "gives the directory map localized pan controls" do
+    visit public_url("/")
+
+    map = find("[data-controller='cluster-map']")
+    %w[up down left right].each do |direction|
+      expect(map).to have_css(".leaflet-control-pan-button[aria-label='#{I18n.t("components.map.pan_#{direction}")}']")
+    end
+  end
 end

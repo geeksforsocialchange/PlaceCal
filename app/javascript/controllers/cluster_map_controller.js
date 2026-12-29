@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { addMapPanControl } from "controllers/mixins/map_pan_control";
 
 export default class extends Controller {
 	static values = { markers: Array, styleUrl: String, labels: Object };
@@ -43,6 +44,9 @@ export default class extends Controller {
 				zoomOutTitle: this.labelsValue.zoomOut,
 			})
 			.addTo(this.map);
+
+		addMapPanControl(L, this.map, this.labelsValue.pan, "bottomleft");
+
 		const plural = new Intl.PluralRules(document.documentElement.lang);
 
 		L.maplibreGL({
