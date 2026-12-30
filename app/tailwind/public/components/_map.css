@@ -18,7 +18,7 @@
 	line-height: 24px;
 }
 
-/* The directory homepage cluster map's markers; display: flex has to beat Leaflet's display: block on marker icons */
+/* Cluster map markers; display: flex has to beat Leaflet's display: block on marker icons */
 .cluster-marker {
 	display: flex;
 	align-items: center;

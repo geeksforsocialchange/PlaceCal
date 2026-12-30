@@ -58,4 +58,12 @@ RSpec.describe "Public colour themes" do
       end
     end
   end
+
+  it "gives map cluster labels AA contrast in every built-in theme" do
+    theme_blocks.each do |name, body|
+      values = root_hex.merge(body.scan(/(--color-[\w-]+):\s*(#\h{6});/).to_h)
+      ratio = contrast(values.fetch("--color-foreground"), values.fetch("--color-background"))
+      expect(ratio).to be >= 4.5, "#{name}: map cluster labels are #{ratio.round(2)}:1"
+    end
+  end
 end

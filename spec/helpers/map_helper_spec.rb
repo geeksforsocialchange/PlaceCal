@@ -201,6 +201,12 @@ RSpec.describe MapHelper, type: :helper do
       expect(result["styleUrl"]).to eq("/map-styles/pink.json")
     end
 
+    it "includes translated cluster labels" do
+      result = JSON.parse(helper.args_for_map(map_points, :single, false))
+      expect(result.values_at("clusterOne", "clusterOther"))
+        .to eq([I18n.t("components.map.cluster.one"), I18n.t("components.map.cluster.other")])
+    end
+
     it "includes marker positions" do
       result = JSON.parse(helper.args_for_map(map_points, :single, false))
       expect(result["markers"].first["position"]).to eq([53.4668, -2.2339])
