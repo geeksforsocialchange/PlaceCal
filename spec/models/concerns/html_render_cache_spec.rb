@@ -24,6 +24,27 @@ RSpec.describe HtmlRenderCache do
       expect(partner.description_html).to include("<li>item two</li>")
     end
 
+    it "keeps an image named without a full address, as typed" do
+      partner.update!(description: '![A "nice" photo](photo.png)')
+      image = Nokogiri::HTML5.fragment(partner.description_html).at_css("img")
+
+      expect(image["src"]).to eq("photo.png")
+      expect(image["alt"]).to eq('A "nice" photo')
+    end
+
+    it "keeps an image's full address" do
+      partner.update!(description: "![Photo](https://example.com/photo.png)")
+      image = Nokogiri::HTML5.fragment(partner.description_html).at_css("img")
+
+      expect(image["src"]).to eq("https://example.com/photo.png")
+    end
+
+    it "points an image that is one of our own assets at its asset path" do
+      html = Kramdown::Document.new("![Icon](apple-touch-icon.png)").to_html
+
+      expect(html).to match(%r{src="/assets/apple-touch-icon-\w+\.png"})
+    end
+
     it "handles empty values" do
       partner.update!(description: "")
       expect(partner.description_html.strip).to eq("")
