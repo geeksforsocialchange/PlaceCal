@@ -104,7 +104,8 @@ class Views::Directory::Events::Index < Views::Base
   end
 
   def render_results_header
-    count = flat_events.size
+    count = @pagy&.count || flat_events.size
+
     div(class: 'text-sm text-tertiary py-2') do
       if count.zero?
         plain t('directory.events.index.results.none', period: period_phrase)
