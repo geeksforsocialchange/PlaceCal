@@ -7,7 +7,6 @@ on:
     workflows: [Test and maybe deploy]
     types: [requested, completed]
   workflow_dispatch:
-  pull_request:
 
 permissions:
   contents: read
@@ -18,7 +17,7 @@ concurrency:
 jobs:
   label:
     if: >-
-      github.event_name != 'workflow_run' ||
+      github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name != github.repository)
     permissions:
