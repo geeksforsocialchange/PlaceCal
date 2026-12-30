@@ -7,7 +7,7 @@ RSpec.describe EventsQuery do
   let(:today) { Time.zone.today }
   let(:partner) do
     p = create(:partner)
-    p.service_areas << create(:service_area, neighbourhood: site.primary_neighbourhood)
+    p.service_areas << create(:service_area, neighbourhood: site.neighbourhoods.first)
     p
   end
 
@@ -151,7 +151,7 @@ RSpec.describe EventsQuery do
     describe "location filtering" do
       let(:other_partner) do
         p = create(:partner)
-        p.service_areas << create(:service_area, neighbourhood: site.primary_neighbourhood)
+        p.service_areas << create(:service_area, neighbourhood: site.neighbourhoods.first)
         p
       end
       let!(:event1) { create(:future_event, organiser: partner) }
@@ -480,7 +480,7 @@ RSpec.describe EventsQuery do
 
   describe "#neighbourhoods_with_counts" do
     context "when site has a district with ward children" do
-      let(:district) { site.primary_neighbourhood }
+      let(:district) { site.neighbourhoods.first }
       let(:ward1) { create(:neighbourhood, name: "Hillcrest", unit: "ward", parent: district) }
       let(:ward2) { create(:neighbourhood, name: "Valleyview", unit: "ward", parent: district) }
       let(:address1) { create(:address, neighbourhood: ward1) }
@@ -579,7 +579,7 @@ RSpec.describe EventsQuery do
       end
 
       before do
-        ward = leaf_site.primary_neighbourhood
+        ward = leaf_site.neighbourhoods.first
         address = create(:address, neighbourhood: ward)
         partner_in_ward = create(:partner, address:)
         partner_in_ward.service_areas << create(:service_area, neighbourhood: ward)
@@ -595,7 +595,7 @@ RSpec.describe EventsQuery do
     end
 
     context "with period filtering" do
-      let(:district) { site.primary_neighbourhood }
+      let(:district) { site.neighbourhoods.first }
       let(:ward) { create(:neighbourhood, name: "Test Ward", unit: "ward", parent: district) }
       let(:address) { create(:address, neighbourhood: ward) }
 
@@ -633,7 +633,7 @@ RSpec.describe EventsQuery do
     # to a district with many empty wards but events in one ward returns just
     # that ward, having loaded a bounded set of neighbourhood rows, not the lot.
     context "when the site's territory is large but few neighbourhoods have events" do
-      let(:district) { site.primary_neighbourhood }
+      let(:district) { site.neighbourhoods.first }
       let(:active_ward) { create(:neighbourhood, name: "Active Ward", unit: "ward", parent: district) }
       let(:address) { create(:address, neighbourhood: active_ward) }
       let(:partner) do
@@ -658,7 +658,7 @@ RSpec.describe EventsQuery do
   end
 
   describe "#call with neighbourhood_id filter" do
-    let(:district) { site.primary_neighbourhood }
+    let(:district) { site.neighbourhoods.first }
 
     context "filtering by exact neighbourhood" do
       let(:ward1) { create(:neighbourhood, name: "Ward A", unit: "ward", parent: district) }

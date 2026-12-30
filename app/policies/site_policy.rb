@@ -65,8 +65,7 @@ class SitePolicy < ApplicationPolicy
 
     root_attrs = %i[slug domain site_admin_id tags sites_neighbourhoods]
                  .push(tag_ids: [],
-                       sites_neighbourhoods_attributes: %i[_destroy id neighbourhood_id relation_type],
-                       sites_neighbourhood_attributes: %i[_destroy id neighbourhood_id relation_type])
+                       sites_neighbourhoods_attributes: %i[_destroy id neighbourhood_id])
 
     return root_attrs + attrs if user.root?
 

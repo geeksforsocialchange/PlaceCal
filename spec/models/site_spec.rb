@@ -52,28 +52,6 @@ RSpec.describe Site, type: :model do
     it { is_expected.to belong_to(:site_admin).class_name("User").optional }
   end
 
-  describe "#sites_neighbourhood" do
-    it "is the primary row even when a secondary row is older" do
-      site = create(:site)
-      create(:sites_neighbourhood, site:, relation_type: "Secondary")
-      primary = create(:sites_neighbourhood, site:, relation_type: "Primary")
-
-      expect(site.reload.sites_neighbourhood).to eq(primary)
-      expect(site.primary_neighbourhood).to eq(primary.neighbourhood)
-    end
-
-    it "is nil when the site has only secondary rows" do
-      site = create(:site)
-      create(:sites_neighbourhood, site:, relation_type: "Secondary")
-
-      expect(site.reload.sites_neighbourhood).to be_nil
-    end
-
-    it "builds a primary row for a new site" do
-      expect(described_class.new.build_sites_neighbourhood.relation_type).to eq("Primary")
-    end
-  end
-
   describe "validations" do
     it { is_expected.to validate_presence_of(:name) }
 
@@ -394,12 +372,6 @@ RSpec.describe Site, type: :model do
     it "has badge_zoom_level attribute" do
       site = build(:site, badge_zoom_level: "district")
       expect(site.badge_zoom_level).to eq("district")
-    end
-
-    it "has default_neighbourhood attribute" do
-      ward = create(:riverside_ward)
-      site = build(:site, primary_neighbourhood: ward)
-      expect(site.primary_neighbourhood).to eq(ward)
     end
   end
 

@@ -23,13 +23,13 @@ This will improve flexibility when we add tag admin later on too.
 
 Sites are controlled by the "site admin" and root users only. This means that we have a bit of granularity here, i.e. one clear named person is admin for each site rather than anyone who happens to be in range.
 
-Lock out the "main neighbourhood" field. Can add other neighbourhoods in their patch as secondary neighbourhoods. This list of wards will be an important thing for each user and the main way we will identify permissions in this process. Will also need to show neighbourhoods that have been set by an admin as plaintext.
+Only root users can change which neighbourhoods a site covers. This list of wards will be an important thing for each user and the main way we will identify permissions in this process. Will also need to show neighbourhoods that have been set by an admin as plaintext.
 
 Is there any way we can programatically find all surrounding wards and create these at inception?
 
 - Create - no
 - Read - their own sites
-- Update - their own sites, secondary neighbourhoods limited by admin
+- Update - their own sites, except the neighbourhoods they cover
 - Delete - no
 
 ### Partners

@@ -68,24 +68,13 @@ RSpec.describe NeighbourhoodRemapper do
       new_ward
       site = create(:site)
       stale_link = create(:sites_neighbourhood, site:, neighbourhood: old_ward)
-      create(:sites_neighbourhood, site:, neighbourhood: new_ward, relation_type: "Secondary")
+      create(:sites_neighbourhood, site:, neighbourhood: new_ward)
 
       summary = described_class.run
 
       expect(summary[:deleted]).to eq(1)
       expect(SitesNeighbourhood.exists?(stale_link.id)).to be false
       expect(site.sites_neighbourhoods.count).to eq(1)
-    end
-
-    it "promotes the surviving link to Primary when the deleted duplicate was Primary" do
-      new_ward
-      site = create(:site)
-      create(:sites_neighbourhood, site:, neighbourhood: old_ward, relation_type: "Primary")
-      survivor = create(:sites_neighbourhood, site:, neighbourhood: new_ward, relation_type: "Secondary")
-
-      described_class.run
-
-      expect(survivor.reload.relation_type).to eq("Primary")
     end
   end
 

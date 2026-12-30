@@ -7,7 +7,7 @@ RSpec.describe "Map accessibility", type: :system do
   let(:site) { create(:site, slug: "riverside") }
   let(:partner) { create(:partner, name: "Riverside Hub", address: create(:riverside_address, neighbourhood: ward)) }
 
-  before { create(:sites_neighbourhood, site:, neighbourhood: ward, relation_type: "Primary") }
+  before { create(:sites_neighbourhood, site:, neighbourhood: ward) }
 
   it "names the map and its marker, and hides MapLibre's own canvas region" do
     visit "http://riverside.lvh.me:#{Capybara.current_session.server.port}/partners/#{partner.to_param}"

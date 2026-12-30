@@ -10,7 +10,6 @@ class Views::Admin::Users::NeighbourhoodsUserFields < Views::Admin::Base
       CascadingNeighbourhoodFields(
         form:,
         show_remove: true,
-        relation_type: nil,
         title: t('admin.cascading_neighbourhood.new_neighbourhood')
       )
     end

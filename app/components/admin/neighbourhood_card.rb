@@ -35,6 +35,8 @@ class Components::Admin::NeighbourhoodCard < Components::Admin::Base
             end
           end
         end
+
+        yield if block_given?
       end
     end
   end

@@ -20,11 +20,6 @@ User:
     ForeignKeyCascadeChecker:
       enabled: false # Using model-level dependent: :nullify
 
-# Site model - sites_neighbourhood is the join table, not a direct association
-Site:
-  sites_neighbourhood:
-    enabled: false # This is a join table, indexed properly
-
 # Neighbourhood model - addresses can exist without a neighbourhood
 Neighbourhood:
   addresses:

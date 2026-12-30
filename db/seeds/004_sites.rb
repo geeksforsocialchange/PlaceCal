@@ -45,17 +45,6 @@ module SeedSites # rubocop:disable Metrics/ModuleLength
     site.save!
   end
 
-  def self.ensure_primary_neighbourhood(site, neighbourhood)
-    return unless neighbourhood
-
-    existing = SitesNeighbourhood.find_by(site:, neighbourhood:)
-    if existing
-      existing.update!(relation_type: 'Primary')
-    else
-      SitesNeighbourhood.create!(site:, neighbourhood:, relation_type: 'Primary')
-    end
-  end
-
   def self.create_site(slug:, name:, tagline:, data_key:, neighbourhood: nil, published: true) # rubocop:disable Metrics/ParameterLists
     site = Site.find_or_create_by!(slug:) do |s|
       s.name = name
@@ -71,7 +60,7 @@ module SeedSites # rubocop:disable Metrics/ModuleLength
       theme: data[:theme],
       is_published: published
     )
-    ensure_primary_neighbourhood(site, neighbourhood)
+    SitesNeighbourhood.find_or_create_by!(site:, neighbourhood:) if neighbourhood
     attach_images(site, data)
     $stdout.puts "  Site: #{site.name} (#{site.slug})"
     site

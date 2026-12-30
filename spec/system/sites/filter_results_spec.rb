@@ -9,7 +9,7 @@ RSpec.describe "Filter results for keyboard and screen reader users", type: :sys
   let(:sport) { create(:category, name: "Sport") }
 
   before do
-    create(:sites_neighbourhood, site:, neighbourhood: ward, relation_type: "Primary")
+    create(:sites_neighbourhood, site:, neighbourhood: ward)
     { "Riverside Choir" => music, "Riverside Runners" => sport, "Riverside Rovers" => sport }.each do |name, category|
       partner = create(:partner, name:, address: create(:riverside_address, neighbourhood: ward))
       partner.categories << category

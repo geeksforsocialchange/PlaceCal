@@ -2,79 +2,36 @@
 
 class Views::Admin::Sites::FormTabNeighbourhoods < Views::Admin::Base
   prop :form, ActionView::Helpers::FormBuilder, reader: :private
-  prop :all_neighbourhoods, ActiveRecord::Relation, reader: :private
-  prop :primary_neighbourhood_id, _Nilable(Integer), reader: :private
 
   def view_template
-    site = form.object
-
     SectionHeader(
       title: Neighbourhood.model_name.human(count: 2),
       description: t('admin.sites.sections.neighbourhoods_description')
     )
 
     div(class: 'grid grid-cols-1 lg:grid-cols-2 gap-6') do
-      div(class: 'space-y-6') do
-        render_primary_neighbourhood_card(site)
-        render_other_neighbourhoods_card(site)
-      end
-
+      render_neighbourhoods_card
       render_display_level_card
     end
   end
 
   private
 
-  def render_primary_neighbourhood_card(_site)
+  def render_neighbourhoods_card
     FormCard(
       icon: :neighbourhood,
-      title: t('admin.sites.sections.main_neighbourhood'),
-      description: t('admin.sites.sections.main_neighbourhood_description')
+      title: Neighbourhood.model_name.human(count: 2),
+      description: t('admin.sites.sections.site_neighbourhoods_description'),
+      fit_height: true
     ) do
-      raw form.simple_fields_for(:sites_neighbourhood) { |sn|
-        primary = primary_neighbourhood_id.present? ? all_neighbourhoods.where(id: primary_neighbourhood_id).first : nil
-
-        if primary.present?
-          render_existing_primary(sn, primary)
-        else
-          CascadingNeighbourhoodFields(form: sn, relation_type: 'Primary', show_remove: false)
-        end
-      }
-    end
-  end
-
-  def render_existing_primary(sites_neighbourhood, primary)
-    NeighbourhoodCard(
-      neighbourhood: primary,
-      show_header: false,
-      show_remove: false
-    )
-    raw sites_neighbourhood.hidden_field(:relation_type, value: 'Primary')
-    raw sites_neighbourhood.hidden_field(:neighbourhood_id, value: primary.id)
-
-    return unless primary.legacy_neighbourhood?
-
-    div(role: 'alert', class: 'alert alert-warning py-2 mt-3') do
-      raw icon(:warning, size: '5', css_class: 'shrink-0 stroke-current')
-      span(class: 'text-sm') { t('admin.sites.neighbourhoods.legacy_warning') }
-    end
-  end
-
-  def render_other_neighbourhoods_card(site)
-    FormCard(
-      icon: :map_pin,
-      title: t('admin.sites.sections.other_neighbourhoods'),
-      description: t('admin.sites.sections.other_neighbourhoods_description')
-    ) do
-      if policy(site).permitted_attributes.include?(:sites_neighbourhoods)
+      if policy(form.object).permitted_attributes.include?(:sites_neighbourhoods)
         NestedForm(form:, association: :sites_neighbourhoods,
-                   add_text: t('admin.actions.add_model', model: Neighbourhood.model_name.human.downcase)) do |neighbourhood|
-          render Views::Admin::Sites::SitesNeighbourhoodFields.new(form: neighbourhood)
+                   add_text: t('admin.actions.add_model', model: Neighbourhood.model_name.human.downcase)) do |row|
+          render Views::Admin::Sites::SitesNeighbourhoodFields.new(form: row)
         end
       else
-        secondary_neighbourhoods = site.sites_neighbourhoods.where.not(relation_type: 'Primary').map(&:neighbourhood)
         ItemBadgeList(
-          items: secondary_neighbourhoods,
+          items: form.object.neighbourhoods,
           icon_name: :map_pin,
           icon_color: 'bg-sky-100 text-sky-600',
           link_path: :admin_neighbourhood_path,

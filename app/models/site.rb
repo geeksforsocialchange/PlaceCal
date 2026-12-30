@@ -103,11 +103,6 @@ class Site < ApplicationRecord
   normalizes :domain, with: ->(value) { normalize_domain(value) }
 
   # ==== Associations ====
-  has_one :sites_neighbourhood, -> { where(relation_type: 'Primary') }, dependent: :destroy, inverse_of: :site
-  has_one :primary_neighbourhood, lambda {
-                                    where(sites_neighbourhoods: { relation_type: 'Primary' })
-                                  }, source: :neighbourhood, through: :sites_neighbourhood
-
   has_many :sites_neighbourhoods, dependent: :destroy
 
   has_many :neighbourhoods, through: :sites_neighbourhoods
@@ -120,7 +115,6 @@ class Site < ApplicationRecord
 
   belongs_to :site_admin, class_name: 'User', inverse_of: :sites, optional: true
 
-  accepts_nested_attributes_for :sites_neighbourhood
   accepts_nested_attributes_for :sites_neighbourhoods, reject_if: lambda { |c|
                                                                     c[:neighbourhood_id].blank?
                                                                   }, allow_destroy: true

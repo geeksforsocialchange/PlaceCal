@@ -7,7 +7,7 @@ RSpec.describe "Event filter toggle", type: :system do
   let(:site) { create(:site, slug: "riverside") }
 
   before do
-    create(:sites_neighbourhood, site:, neighbourhood: ward, relation_type: "Primary")
+    create(:sites_neighbourhood, site:, neighbourhood: ward)
     partner = create(:partner, address: create(:riverside_address, neighbourhood: ward))
     create(:event, organiser: partner, address: partner.address, dtstart: 2.days.from_now, dtend: 2.days.from_now + 1.hour)
   end

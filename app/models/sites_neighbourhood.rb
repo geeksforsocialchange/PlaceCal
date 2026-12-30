@@ -5,7 +5,6 @@
 # Table name: sites_neighbourhoods
 #
 #  id               :bigint           not null, primary key
-#  relation_type    :string
 #  created_at       :datetime         not null
 #  updated_at       :datetime         not null
 #  neighbourhood_id :bigint           not null
@@ -27,7 +26,7 @@ class SitesNeighbourhood < ApplicationRecord
   self.table_name = 'sites_neighbourhoods'
 
   # ==== Attributes ====
-  attribute :relation_type, :string
+  self.ignored_columns += ['relation_type']
 
   # ==== Associations ====
   belongs_to :neighbourhood
