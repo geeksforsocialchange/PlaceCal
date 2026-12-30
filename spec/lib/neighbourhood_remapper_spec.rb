@@ -31,6 +31,12 @@ RSpec.describe NeighbourhoodRemapper do
       expect(neighbourhoods_user.reload.neighbourhood).to eq(new_ward)
     end
 
+    it "stays out of the change log" do
+      create(:service_area, partner: service_area.partner, neighbourhood: new_ward)
+
+      expect { described_class.run }.not_to change(ChangeLogEntry, :count)
+    end
+
     it "is idempotent" do
       described_class.run
       summary = described_class.run

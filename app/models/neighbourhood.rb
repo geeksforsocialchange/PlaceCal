@@ -66,10 +66,10 @@ class Neighbourhood < ApplicationRecord
 
   # ==== Associations ====
   has_many :sites_neighbourhoods, dependent: :destroy
-  has_many :sites, through: :sites_neighbourhoods
+  has_many :sites, through: :sites_neighbourhoods, dependent: :destroy
 
   has_many :neighbourhoods_users, dependent: :destroy
-  has_many :users, through: :neighbourhoods_users
+  has_many :users, through: :neighbourhoods_users, dependent: :destroy
 
   has_many :service_areas, dependent: :destroy
   has_many :service_area_partners,

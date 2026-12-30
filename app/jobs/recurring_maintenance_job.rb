@@ -8,6 +8,7 @@ class RecurringMaintenanceJob < ApplicationJob
   def perform
     Appsignal::CheckIn.cron('daily_maintenance') do
       Event.prune_old_versions!
+      ChangeLogEntry.prune!
       Site.refresh_all_counts!
       Neighbourhood.refresh_partners_count!
       Address.delete_orphaned!

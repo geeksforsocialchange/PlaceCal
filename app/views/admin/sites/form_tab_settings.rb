@@ -11,11 +11,15 @@ class Views::Admin::Sites::FormTabSettings < Views::Admin::Base
       description: t('admin.sites.sections.admin_description')
     )
 
-    div(class: 'max-w-xl space-y-8') do
+    div(class: 'max-w-xl space-y-8 mb-8') do
       render_publishing_status
       render_domain_slug_fields(site)
-      render_danger_zone(site)
     end
+
+    return if site.new_record?
+
+    ChangeLogSection(record: site)
+    div(class: 'max-w-xl') { render_danger_zone(site) }
   end
 
   private
@@ -76,10 +80,6 @@ class Views::Admin::Sites::FormTabSettings < Views::Admin::Base
   end
 
   def render_danger_zone(site)
-    return if site.new_record?
-
-    div(class: 'divider')
-
     DangerZone(
       title: t('admin.danger_zone.delete_title', model: Site.model_name.human),
       description: t('admin.danger_zone.delete_description', model: Site.model_name.human.downcase),

@@ -209,11 +209,13 @@ class Views::Layouts::Admin::Application < Phlex::HTML
   def leftbar_tools
     find_event = policy(Event).show?
     sources = policy(Calendar).new?
-    return unless find_event || sources
+    change_log = policy(ChangeLogEntry).index?
+    return unless find_event || sources || change_log
 
     leftbar_section(t('admin.leftbar.tools')) do
       admin_nav_link(t('admin.leftbar.find_event'), lookup_admin_events_path, :search) if find_event
       admin_nav_link(t('admin.leftbar.calendar_sources'), sources_admin_calendars_path, :calendar) if sources
+      admin_nav_link(t('admin.change_log.title'), admin_change_log_path, :clock, root_only: true) if change_log
     end
   end
 

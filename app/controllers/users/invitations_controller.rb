@@ -7,11 +7,11 @@ class Users::InvitationsController < Devise::InvitationsController
 
   before_action :set_site
 
+  # Accounts are only added on the admin's own form, which checks who may add them
   def new
-    self.resource = invite_resource
-    resource.class.invite_key_fields.each { |f| resource.send(:"#{f}=", params[f]) }
-    render Views::Devise::Invitations::New.new
+    redirect_to new_admin_user_url(subdomain: Site::ADMIN_SUBDOMAIN)
   end
+  alias create new
 
   def edit
     set_minimum_password_length if respond_to?(:set_minimum_password_length, true)

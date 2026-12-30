@@ -44,6 +44,7 @@
 #
 class Calendar < ApplicationRecord
   # ==== Includes / Extends ====
+  include ChangeLogged
   include ActionView::Helpers::DateHelper
   include Validation
   include Calendar::ImportState
@@ -108,6 +109,10 @@ class Calendar < ApplicationRecord
   auto_strip_attributes :name, :source, :public_contact_name, :public_contact_email, :public_contact_phone, :default_description
   # Normalised on assignment, so the form's blank field doesn't count as a feed change
   normalizes :api_token, with: ->(token) { token.strip.presence }
+
+  change_logged values: %i[name organiser_id place_id strategy importer_mode],
+                skip: %i[calendar_state checksum_updated_at critical_error feed_empty_since import_job_id import_started_at
+                         importer_used last_checksum last_import_at notice_count notices]
 
   # ==== Associations ====
   belongs_to :organiser, class_name: 'Partner', optional: true

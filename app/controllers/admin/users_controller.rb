@@ -83,7 +83,7 @@ module Admin
       @user.skip_password_validation = true
 
       if @user.valid?
-        @user.invite!
+        @user.invite!(current_user)
         flash[:success] = 'User has been created! An invite has been sent'
         redirect_to edit_admin_user_path(@user)
       else

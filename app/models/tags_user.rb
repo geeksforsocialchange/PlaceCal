@@ -19,6 +19,8 @@
 #  fk_rails_...  (user_id => users.id)
 #
 class TagsUser < ApplicationRecord
+  include ChangeLoggedLink
+
   # ==== Constants ====
   self.table_name = 'tags_users'
 
@@ -32,4 +34,10 @@ class TagsUser < ApplicationRecord
               scope: :user_id,
               message: 'User cannot be assigned more than once to a tag'
             }
+
+  private
+
+  def change_log_links
+    [[user, tag.type.tableize, :tag_id]]
+  end
 end

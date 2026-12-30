@@ -21,6 +21,8 @@
 #  fk_rails_...  (site_id => sites.id)
 #
 class SitesNeighbourhood < ApplicationRecord
+  include ChangeLoggedLink
+
   # ==== Constants ====
 
   self.table_name = 'sites_neighbourhoods'
@@ -44,5 +46,11 @@ class SitesNeighbourhood < ApplicationRecord
   # @return [String] neighbourhood display name
   def name
     neighbourhood.to_s
+  end
+
+  private
+
+  def change_log_links
+    [[site, 'neighbourhoods', :neighbourhood_id]]
   end
 end

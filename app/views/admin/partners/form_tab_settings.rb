@@ -16,6 +16,7 @@ class Views::Admin::Partners::FormTabSettings < Views::Admin::Base
 
     render_verification(partner)
     render_moderation(partner)
+    ChangeLogSection(record: partner)
     render_danger_zone(partner)
   end
 

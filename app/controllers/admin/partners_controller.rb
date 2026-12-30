@@ -242,7 +242,7 @@ module Admin
           # In development, skip sending email so Letter Opener doesn't interrupt the flow
           # Instead, we'll show the invitation link in the flash message
           user.skip_invitation = Rails.env.development?
-          user.invite!
+          user.invite!(current_user)
           invitation_url = accept_user_invitation_url(invitation_token: user.raw_invitation_token)
           { status: :invited, email:, invitation_url: }
         else

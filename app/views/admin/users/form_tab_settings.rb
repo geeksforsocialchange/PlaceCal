@@ -7,8 +7,8 @@ class Views::Admin::Users::FormTabSettings < Views::Admin::Base
     user = form.object
 
     div(class: 'space-y-8') do
-      render_role_card
-
+      render_role_card if policy(user).permitted_attributes_for_update.include?(:role)
+      ChangeLogSection(record: user) if user.persisted?
       render_danger_zone(user)
     end
   end

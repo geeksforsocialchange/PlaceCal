@@ -53,7 +53,8 @@ RSpec.describe "Admin Accessibility", :slow, type: :system do
     "tags index" => "/tags",
     "articles index" => "/articles",
     "supporters index" => "/supporters",
-    "jobs" => "/jobs"
+    "jobs" => "/jobs",
+    "change log" => "/change_log"
   }.each do |name, path|
     it "#{name} has no accessibility violations" do
       visit admin_url(path)

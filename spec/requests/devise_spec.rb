@@ -89,14 +89,19 @@ RSpec.describe "Devise Pages", type: :request do
     end
   end
 
-  describe "GET /users/invitation/new (send invitation)" do
-    let(:user) { create(:root_user) }
+  describe "inviting someone from outside the admin" do
+    let(:user) { create(:citizen_user) }
 
     before { sign_in user }
 
-    it "shows the invitation form" do
+    it "goes to the admin's add user form" do
       get new_user_invitation_url(host: "lvh.me")
-      expect(response).to be_successful
+      expect(response).to redirect_to(new_admin_user_url(host: admin_host))
+    end
+
+    it "doesn't create an account" do
+      expect { post user_invitation_url(host: "lvh.me"), params: { user: { email: "someone@example.org" } } }.not_to change(User, :count)
+      expect(response).to redirect_to(new_admin_user_url(host: admin_host))
     end
   end
 end

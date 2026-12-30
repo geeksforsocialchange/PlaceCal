@@ -19,6 +19,8 @@
 #  fk_rails_...  (tag_id => tags.id)
 #
 class PartnerTag < ApplicationRecord
+  include ChangeLoggedLink
+
   # ==== Associations ====
   belongs_to :partner
   belongs_to :tag
@@ -29,4 +31,10 @@ class PartnerTag < ApplicationRecord
               scope: :partner_id,
               message: 'User cannot be assigned more than once to a tag'
             }
+
+  private
+
+  def change_log_links
+    [[partner, tag.type.tableize, :tag_id]]
+  end
 end
