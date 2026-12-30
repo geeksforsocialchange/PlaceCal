@@ -34,21 +34,4 @@ module UsersHelper
   def permitted_options_for_partners
     policy_scope(Partner).all.pluck(:id)
   end
-
-  def options_for_user_neighbourhoods(for_user)
-    legacy_neighbourhoods = for_user.neighbourhoods.where.not(release_date: Neighbourhood::LATEST_RELEASE_DATE)
-
-    scope = Neighbourhood.find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods(policy_scope(Neighbourhood), legacy_neighbourhoods)
-
-    scope
-      .order(:name)
-      .all
-      .collect do |ward|
-        if ward.legacy_neighbourhood?
-          ["#{ward.contextual_name} - #{ward.release_date.year}/#{ward.release_date.month}", ward.id]
-        else
-          [ward.contextual_name, ward.id]
-        end
-      end
-  end
 end

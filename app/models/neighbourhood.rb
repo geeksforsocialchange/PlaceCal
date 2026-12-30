@@ -139,18 +139,6 @@ class Neighbourhood < ApplicationRecord
         )
       SQL
     end
-
-    # @param scope [ActiveRecord::Relation<Neighbourhood>] base query to filter
-    # @param legacy_neighbourhoods [ActiveRecord::Relation<Neighbourhood>] old neighbourhoods to include
-    # @return [ActiveRecord::Relation<Neighbourhood>]
-    def find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods(scope, legacy_neighbourhoods)
-      scope = scope
-              .where('name is not null and name != \'\'')
-              .latest_release
-
-      scope = scope.or(where(id: legacy_neighbourhoods.pluck(:id))) if legacy_neighbourhoods.any?
-      scope
-    end
   end
 
   # ==== Instance methods ====

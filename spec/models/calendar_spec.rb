@@ -257,6 +257,41 @@ RSpec.describe Calendar, type: :model do
     end
   end
 
+  describe ".that_appear_on_site" do
+    let(:ward) { create(:riverside_ward) }
+    let(:partnership) { create(:partnership) }
+    let(:local_partner) { create(:partner, address: create(:address, neighbourhood: ward)) }
+    let(:far_partner) { create(:partner, address: create(:address, neighbourhood: create(:oldtown_ward))) }
+    let!(:local_calendar) { create(:calendar, organiser: local_partner) }
+    let!(:far_calendar) { create(:calendar, organiser: far_partner) }
+    let(:site) { create(:site) }
+
+    it "finds calendars of partners in the site's neighbourhoods" do
+      site.neighbourhoods << ward
+
+      expect(described_class.that_appear_on_site(site)).to contain_exactly(local_calendar)
+    end
+
+    it "finds calendars of partners in a tagged site's partnership when it has no neighbourhoods" do
+      far_partner.tags << partnership
+      site.tags << partnership
+
+      expect(described_class.that_appear_on_site(site)).to contain_exactly(far_calendar)
+    end
+
+    it "needs both the tag and the neighbourhood when the site has both" do
+      far_partner.tags << partnership
+      site.tags << partnership
+      site.neighbourhoods << ward
+
+      expect(described_class.that_appear_on_site(site)).to be_empty
+    end
+
+    it "is empty for a site with no tags or neighbourhoods" do
+      expect(described_class.that_appear_on_site(site)).to be_empty
+    end
+  end
+
   describe ".reset_stuck_imports!" do
     let(:calendar) { create(:calendar) }
 
