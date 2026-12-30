@@ -40,7 +40,7 @@ people = User.where(id: User.joins(:partners).select(:id)).order(:id).map do |u|
   digest = PartnerDigest.new(u)
   secs = digest.sections
   msg = PartnerDigestMailer.digest(u, digest: digest)
-  sends = secs.any? && msg.perform_deliveries && u.accepted_or_not_invited?
+  sends = secs.any? && msg.perform_deliveries
   f = []
   f << 'pending' if pending[u.id]
   f << 'never' if u.last_sign_in_at.nil? && !pending[u.id]
