@@ -53,10 +53,11 @@ people = User.where(id: User.joins(:partners).select(:id)).order(:id).map do |u|
   f << 'nothing_on' if secs.any? && secs.none? { it.upcoming_events.any? } && secs.none?(&:failing?)
   f << 'healthy_empty' if secs.any? { it.healthy? && it.upcoming_events.empty? }
   f << 'healthy_stale' if secs.any? { it.healthy? && (it.last_import_at.nil? || it.last_import_at < 30.days.ago) }
+  f << 'old_account' if digest.long_standing_account?
   f << 'no_send' if secs.empty?
   f << 'missing_copy' if msg.encoded.match?(/translation missing/i)
   html = msg.html_part.decoded.force_encoding('UTF-8')
-  { id: u.id, name: u.full_name.presence, email: u.email, role: u.role.to_s, last: u.last_sign_in_at&.to_date, pw: has_pw[u.id], flags: f, sends: sends,
+  { id: u.id, name: u.full_name.presence, email: u.email, role: u.role.to_s, last: u.last_sign_in_at&.to_date, since: u.created_at.to_date, pw: has_pw[u.id], flags: f, sends: sends,
     subject: msg.subject, from: msg.from.first, html: clean.(html), kb: (msg.encoded.bytesize / 1024.0).round,
     blank: secs.any? && ActionController::Base.helpers.strip_tags(html).strip.empty?,
     partners: secs.map { |s| { name: s.partner.name, status: s.status, events: s.upcoming_events.size, last: s.last_import_at&.to_date, bad: s.failing_calendars.map { |c| { name: c.name, state: c.calendar_state.to_s } } } },
@@ -109,6 +110,7 @@ summary = {
   days: days.transform_values(&:size), flags: sending.flat_map { it[:flags] }.tally, blank: sending.count { it[:blank] },
   per_person: sending.map { it[:partners].size }.tally.sort.to_h, section_status: sections.map { it[:status] }.tally,
   max_kb: sending.pluck(:kb).max, bad_states: sections.flat_map { it[:bad].pluck(:state) }.tally,
+  account_years: sending.map { it[:since].year }.tally.sort.to_h, commonest_account_dates: sending.pluck(:since).tally.values.max(3),
   subjects: sending.pluck(:subject).tally, invalid_accounts: User.where(id: sending.pluck(:id)).count { !it.valid? },
   invalid_reasons: User.where(id: sending.pluck(:id)).reject(&:valid?).flat_map { it.errors.attribute_names }.tally,
   partnerships: { count: partnerships.size, eligible: partnerships.sum { it[:eligible] }, biggest_reach: partnerships.pluck(:reach).max },
