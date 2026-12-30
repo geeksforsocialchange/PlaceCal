@@ -6,8 +6,8 @@ on:
     branches:
       - main
   # Autolabel PRs from their title/branch (see .github/release-drafter.yml).
-  # `pull_request_target` gives fork PRs a token that can label: never check out or run PR code here.
-  pull_request_target:
+  # Fork PRs get a read-only token here, so label-fork-prs.yml labels them.
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
   # longer labels, so without this job PRs stay unlabelled and the draft can't
   # categorise them or resolve the version bump. Reads .github/release-drafter.yml.
   autolabel:
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read # read the config
       pull-requests: write # apply labels
