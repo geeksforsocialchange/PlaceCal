@@ -111,10 +111,28 @@ RSpec.describe PartnerDigestMailer, type: :mailer do
         described_class.digest(user).parts.each { expect(it.decoded).to include("Your account was set up on 9 March 2021.") }
       end
 
-      it "doesn't mention the date for a newer account" do
+      it "doesn't call a newer account old" do
         user.update!(partner_digest_last_sent_at: nil, created_at: 11.months.ago)
 
-        expect(body_of(described_class.digest(user))).not_to include("Your account was set up on")
+        expect(body_of(described_class.digest(user))).not_to include("a long time ago")
+      end
+
+      it "names the person who invited them" do
+        inviter = create(:root, first_name: "Sam", last_name: "Organiser")
+        user.update!(partner_digest_last_sent_at: nil, invited_by: inviter, created_at: Time.zone.local(2021, 3, 9, 12))
+
+        described_class.digest(user).parts.each do |part|
+          expect(part.decoded).to include("Sam Organiser set up your account on 9 March 2021.")
+          expect(part.decoded).not_to include("have a record of who added you")
+        end
+      end
+
+      it "says there's no record when the inviter's account has gone" do
+        inviter = create(:root)
+        user.update!(partner_digest_last_sent_at: nil, invited_by: inviter)
+        inviter.delete
+
+        described_class.digest(user.class.find(user.id)).parts.each { expect(it.decoded).to include("have a record of who added you") }
       end
 
       it "uses the standard intro for subsequent digests" do

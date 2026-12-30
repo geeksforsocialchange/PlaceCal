@@ -9,7 +9,7 @@ class Views::Mailers::Devise::InvitationInstructions < Views::Mailers::Base
 
     p { "#{greeting_text(resource)}," }
 
-    p { t('mailers.invitation_instructions.intro') }
+    p { intro }
 
     p { link_to t('mailers.invitation_instructions.link'), accept_invitation_url(resource, invitation_token: token) }
 
@@ -23,5 +23,13 @@ class Views::Mailers::Devise::InvitationInstructions < Views::Mailers::Base
     end
 
     p { t('mailers.sign_off') }
+  end
+
+  private
+
+  def intro
+    return t('mailers.invitation_instructions.intro') unless resource.inviter_name
+
+    t('mailers.invitation_instructions.intro_from', name: resource.inviter_name)
   end
 end

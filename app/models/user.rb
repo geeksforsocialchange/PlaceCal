@@ -122,6 +122,9 @@ class User < ApplicationRecord
     [first_name, last_name].compact_blank.join(' ')
   end
 
+  # Nil when no inviter was recorded, or their account has gone
+  def inviter_name = invited_by&.full_name.presence
+
   # @return [String] "LASTNAME, Firstname <email>" for admin listings
   def admin_name
     name = [last_name&.upcase, first_name].compact_blank.join(', ')

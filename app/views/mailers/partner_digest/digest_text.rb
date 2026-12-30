@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Views::Mailers::PartnerDigest::DigestText < Views::TextBase
+  include Views::Mailers::PartnerDigest::AccountHistory
+
   register_value_helper :greeting_text
 
   prop :digest, PartnerDigest, reader: :private
@@ -26,16 +28,14 @@ class Views::Mailers::PartnerDigest::DigestText < Views::TextBase
     if digest.first_contact?
       [
         t('mailers.partner_digest.first_contact.what_is_placecal'),
-        (t('mailers.partner_digest.first_contact.long_standing', date: account_date) if digest.long_standing_account?),
+        account_history,
         "#{t('mailers.partner_digest.first_contact.why_this_email')} #{privacy_url}",
         "#{t('mailers.partner_digest.first_contact.preferences_note')} #{preferences_url}"
-      ].compact.join("\n\n")
+      ].join("\n\n")
     else
       t('mailers.partner_digest.intro')
     end
   end
-
-  def account_date = I18n.l(digest.user.created_at.to_date, format: :day_month_year)
 
   def confirm_text
     "#{t('mailers.partner_digest.confirm.prompt')}\n" \

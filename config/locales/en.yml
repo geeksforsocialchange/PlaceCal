@@ -51,6 +51,8 @@ en:
       unchanged: "Your password won't change until you access the link above and create a new one."
     invitation_instructions:
       intro: "You've been invited to join PlaceCal! You can accept this invite by clicking the link below."
+      intro_from: "%{name} has invited you to join PlaceCal! You can accept this invite by clicking the link below."
+      intro_from_text: "%{name} has invited you to join PlaceCal! You can accept this invite by copying the link below into your browser."
       intro_text: "You've been invited to join PlaceCal! You can accept this invite by copying the link below into your browser."
       link: "Join PlaceCal"
       ignore: "If you don't want to accept the invitation, please ignore this email."
@@ -81,7 +83,10 @@ en:
       intro: "Here's your regular check-in on your PlaceCal account and what we're publishing about your organisation."
       first_contact:
         what_is_placecal: "You're receiving this because you (or someone at your organisation) have a PlaceCal account. PlaceCal is a community events calendar run by Geeks for Social Change, publishing information about local organisations and what they do."
-        long_standing: "Your account was set up on %{date}. We know that's a long time ago, so you may not remember us."
+        set_up_by: "%{name} set up your account on %{date}."
+        set_up: "Your account was set up on %{date}. We don't have a record of who added you."
+        long_standing: "We know that's a long time ago, so you may not remember us."
+        not_sure: "If you're not sure why you have an account, email support@placecal.org and we'll help."
         why_this_email: "We've recently updated our privacy policy and introduced proper email preferences. We'll send you this check-in roughly every three months, so the information we publish about your organisation stays accurate. You can read more in our updated privacy policy:"
         privacy_link: "PlaceCal privacy policy"
         preferences_note: "You can change which emails we send you at any time, with one click and no login:"
