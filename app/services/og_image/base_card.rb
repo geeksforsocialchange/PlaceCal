@@ -4,7 +4,7 @@ require 'vips'
 
 module OgImage
   # Bump to invalidate cached cards when the design changes.
-  VERSION = 4
+  VERSION = 5
 
   # Renders 1200x630 Open Graph share card PNGs with libvips.
   #
