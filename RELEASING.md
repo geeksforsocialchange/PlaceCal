@@ -17,9 +17,10 @@ When several are merged close together, only the newest commit on `main` is depl
 ## 2. Deploy to production
 
 1. [Edit the draft release](https://github.com/geeksforsocialchange/PlaceCal/releases).
-2. Set the version number as the tag (e.g. `v1.2.3`). Refer to previous releases for numbering.
-3. Write a description of what's changed.
-4. Press **Publish release** — this triggers the production deploy via GitHub Actions.
+2. Check the version number. Release Drafter sets it from the PR labels: any `enhancement` PR makes it a minor release, otherwise it's a patch.
+3. Add a short plain-language summary of what's changed for people using PlaceCal at the top, above Release Drafter's list. Keep the "Full changelog" link and the list as they are, except for the PRs in step 4.
+4. Set the release's target to the full SHA of the commit you checked on staging, and remove any PRs merged after that commit from the list.
+5. Publish the release. This triggers the production deploy via GitHub Actions and posts the release notes to Discord.
 
 ## 3. Verify the deploy
 
@@ -31,21 +32,17 @@ kamal app details -d production
 kamal app version -d production
 ```
 
-You can also check the git reference in the admin sidebar on [placecal.org](https://placecal.org/).
+You can also check the version number in the admin sidebar or the footer of [placecal.org](https://placecal.org/).
 
 ## 4. Rollback (if needed)
 
 ```sh
-# Roll back to the previous version
-kamal rollback -d production
+# List the versions still on the server (each version is a full commit SHA)
+kamal app containers -d production
 
-# Or deploy a specific version
+# Roll back to one of them
 kamal rollback <version> -d production
 ```
-
-## 5. Notify
-
-Email [releases@lists.placecal.org](mailto:releases@lists.placecal.org) with the release notes.
 
 ## Manual deploys
 
