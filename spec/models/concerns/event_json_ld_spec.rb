@@ -17,7 +17,7 @@ RSpec.describe EventJsonLd do
     end
 
     it "uses base_url for the event URL" do
-      expect(data["url"]).to eq("#{base_url}/events/#{event.id}")
+      expect(data["url"]).to eq("#{base_url}/events/#{event.to_param}")
     end
 
     it "formats startDate as ISO 8601 with timezone offset" do
@@ -109,6 +109,20 @@ RSpec.describe EventJsonLd do
         expect(organizer["@type"]).to eq("Organization")
         expect(organizer["name"]).to eq(event.organiser.name)
       end
+
+      it "uses the partner's own website as the url" do
+        event.organiser.update!(url: "https://example.org/")
+
+        expect(event.to_json_ld(base_url:)["organizer"]["url"]).to eq("https://example.org/")
+      end
+
+      [nil, ""].each do |url|
+        it "falls back to the partner's page when the website is #{url.inspect}" do
+          event.organiser.update_column(:url, url) # rubocop:disable Rails/SkipsModelValidations
+
+          expect(event.to_json_ld(base_url:)["organizer"]["url"]).to eq("#{base_url}/partners/#{event.organiser.to_param}")
+        end
+      end
     end
 
     context "eventAttendanceMode" do
@@ -153,6 +167,44 @@ RSpec.describe EventJsonLd do
 
       it "omits image when no partner has one" do
         expect(data).not_to have_key("image")
+      end
+    end
+
+    context "offers" do
+      def offer_for(**attributes)
+        create(:event, publisher_url: "https://example.com/event", **attributes).to_json_ld(base_url:)["offers"]
+      end
+
+      def valid?(offer_data)
+        JSON::Validator.fully_validate(schema, data.merge("offers" => offer_data)).empty?
+      end
+
+      it "gives a priced event's ticket link, price and currency" do
+        offer = offer_for(ticket_url: "https://example.com/tickets", price_from: 4, price_currency: "GBP", sold_out: false)
+
+        expect(offer).to eq("@type" => "Offer", "url" => "https://example.com/tickets", "availability" => "https://schema.org/InStock",
+                            "price" => "4.00", "priceCurrency" => "GBP")
+        expect(valid?(offer)).to be(true)
+      end
+
+      it "gives a free event a price of 0 without needing a currency" do
+        offer = offer_for(price_from: 0)
+
+        expect(offer).to eq("@type" => "Offer", "url" => "https://example.com/event", "availability" => "https://schema.org/InStock",
+                            "price" => "0.00")
+        expect(valid?(offer)).to be(true)
+      end
+
+      it "says SoldOut for a sold-out event" do
+        expect(offer_for(sold_out: true)["availability"]).to eq("https://schema.org/SoldOut")
+      end
+
+      it "is the same as before for an event with no ticket data" do
+        expect(offer_for).to eq("@type" => "Offer", "url" => "https://example.com/event", "availability" => "https://schema.org/InStock")
+      end
+
+      it "is left out for an event with no link" do
+        expect(create(:event, publisher_url: nil, price_from: 4, price_currency: "GBP").to_json_ld(base_url:)).not_to have_key("offers")
       end
     end
   end

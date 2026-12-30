@@ -75,6 +75,13 @@ runs:
         sudo rm -rf "$debs/partial" "$debs/lock"
         sudo chown -R "$USER" "$debs"
 
+    # Lets a deb upgrade a package the image ships, e.g. libasound2-data breaking the installed libasound2t64.
     - name: Install
       shell: bash
-      run: sudo dpkg -i "$HOME"/apt-debs/*.deb
+      run: |
+        # Hosts on one image version differ in what's preinstalled, so the cache can lack a dependency; fetch it.
+        if ! sudo dpkg -i --auto-deconfigure "$HOME"/apt-debs/*.deb; then
+          apt_opts=(-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=5)
+          sudo apt-get "${apt_opts[@]}" update
+          sudo apt-get "${apt_opts[@]}" install -f -y --no-install-recommends
+        fi

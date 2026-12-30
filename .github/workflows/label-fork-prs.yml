@@ -1,0 +1,33 @@
+name: Label fork PRs
+
+# PRs from forks get a read-only token, so they are labelled here, from main, once their tests start.
+# Never check out or run a PR's code in this workflow: its token can write.
+on:
+  workflow_run:
+    workflows: [Test and maybe deploy]
+    types: [requested, completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: label-fork-prs
+
+jobs:
+  label:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name != github.repository)
+    permissions:
+      contents: read
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Label open PRs from forks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bin/label-fork-prs

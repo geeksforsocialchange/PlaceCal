@@ -58,8 +58,18 @@ RSpec.describe "Theme slots", type: :request do
     expect(head).to include('<link rel="preconnect" href="https://fonts.example.org" crossorigin>')
     expect(head).to include('<link rel="preconnect" href="https://f.example.net" crossorigin>')
     expect(head).to include('<link rel="preload" as="style" href="https://fonts.example.org/fixture.css">')
-    expect(head).to include('<link rel="stylesheet" href="https://fonts.example.org/fixture.css">')
+    expect(head).to include(%(<link rel="stylesheet" href="https://fonts.example.org/fixture.css" media="print" onload="this.media='all'">))
+    expect(head).to include('<noscript><link rel="stylesheet" href="https://fonts.example.org/fixture.css"></noscript>')
     expect(head.index("preconnect")).to be < head.index('rel="preload"')
+  end
+
+  it "preloads core's fonts only for a theme without its own webfont" do
+    get "http://themed.lvh.me"
+    expect(head_html).not_to match(/rawline|Trocchi/)
+
+    get "http://plain.lvh.me"
+    expect(head_html).to match(%r{<link rel="preload" href="/assets/rawline/rawline-500-[0-9a-f]+\.woff2" as="font"})
+    expect(head_html).to match(%r{<link rel="preload" href="/assets/trocchi/Trocchi-Regular-[0-9a-f]+\.woff2" as="font"})
   end
 
   it "links the theme's icons and theme-color in place of core's" do
@@ -82,6 +92,18 @@ RSpec.describe "Theme slots", type: :request do
     expect(head).to include('<meta property="og:image:width" content="1200">')
     expect(head).to include('<meta property="og:image:height" content="675">')
     expect(head).to match(/<meta property="og:image:alt" content="#{Regexp.escape(themed_site.name)}[^"]*">/)
+  end
+
+  it "uses a theme's share image on partner and event pages, and generated cards otherwise" do
+    theme_image = %r{<meta property="og:image" content="[^"]*/assets/example_theme/}
+
+    ["/events/#{event.to_param}", "/partners/#{event.organiser.slug}"].each do |path|
+      get "http://themed.lvh.me#{path}"
+      expect(head_html).to match(theme_image)
+
+      get "http://plain.lvh.me#{path}"
+      expect(head_html).to include("#{path}/opengraph.png")
+    end
   end
 
   it "builds the web manifest from the theme's icons and colours" do
@@ -111,15 +133,15 @@ RSpec.describe "Theme slots", type: :request do
     expect(response.body).to include("Fixture standfirst for events")
 
     get "http://themed.lvh.me/partners"
-    expect(response.body).to include('hero__standfirst-detail">Fixture detail for partners')
+    expect(Nokogiri::HTML(response.body).at_css('[data-scope="hero"][data-part="standfirst-detail"]')&.text).to eq("Fixture detail for partners")
   end
 
   it "renders the theme's list headings on the index pages" do
     get "http://themed.lvh.me/events"
-    expect(response.body).to include('class="list-heading">Fixture events list heading</h2>')
+    expect(response.body).to include('data-part="list-heading">Fixture events list heading</h2>')
 
     get "http://themed.lvh.me/partners"
-    expect(response.body).to include('class="list-heading">Fixture partners list heading</h2>')
+    expect(response.body).to include('data-part="list-heading">Fixture partners list heading</h2>')
   end
 
   it "renders the theme's nav call to action and menu label" do
@@ -127,13 +149,13 @@ RSpec.describe "Theme slots", type: :request do
 
     expect(response.body).to include('href="https://example.org/donate"')
     expect(response.body).to include("Donate to the fixture")
-    expect(response.body).to include('header__toggle-label">Menu<')
+    expect(Nokogiri::HTML(response.body).at_css("[data-scope='navigation'][data-part='toggle-label']").text).to eq("Menu")
   end
 
   it "opens an off-site call to action in a new tab" do
     get "http://themed.lvh.me/events"
 
-    cta = Nokogiri::HTML(response.body).at_css("a.header__cta-link")
+    cta = Nokogiri::HTML(response.body).at_css("[data-scope='navigation'][data-part='cta'] a")
     expect(cta["target"]).to eq("_blank")
     expect(cta["rel"]).to eq("noopener")
   end
@@ -147,7 +169,7 @@ RSpec.describe "Theme slots", type: :request do
 
     get "http://homely.lvh.me/events"
 
-    cta = Nokogiri::HTML(response.body).at_css("a.header__cta-link")
+    cta = Nokogiri::HTML(response.body).at_css("[data-scope='navigation'][data-part='cta'] a")
     expect(cta["href"]).to eq("/proof")
     expect(cta["target"]).to be_nil
     expect(cta["rel"]).to be_nil
@@ -157,16 +179,16 @@ RSpec.describe "Theme slots", type: :request do
   it "names the menu toggle even on a site whose theme does not label it" do
     get "http://plain.lvh.me/events"
 
-    toggle = Nokogiri::HTML(response.body).at_css("button.header__toggle")
+    toggle = Nokogiri::HTML(response.body).at_css("button[data-scope='navigation'][data-part='toggle']")
     expect(toggle["aria-label"]).to eq(I18n.t("navigation.menu"))
-    expect(toggle.at_css(".header__toggle-label")).to be_nil
+    expect(toggle.at_css("[data-part='toggle-label']")).to be_nil
   end
 
   it "renders the day strip in place of the date picker, linking dated event URLs" do
     get "http://themed.lvh.me/events"
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("day-strip")
+    expect(response.body).to include('data-part="day-strip"')
     expect(response.body).to include("All upcoming")
     expect(response.body).to include("Tomorrow")
     expect(response.body).not_to include("Go to date")
@@ -185,10 +207,11 @@ RSpec.describe "Theme slots", type: :request do
 
     today = Time.zone.today
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include(
-      "/events/#{today.year}/#{today.month}/#{today.day}?period=day&amp;region=#{south.slug}#paginator"
+    hrefs = Nokogiri::HTML(response.body).css("[data-part='day-strip'] a").map { it["href"] }
+    expect(hrefs).to include(
+      "/events/#{today.year}/#{today.month}/#{today.day}?period=day&region=#{south.slug}#paginator",
+      "/events?period=future&region=#{south.slug}#paginator"
     )
-    expect(response.body).to include("/events?period=future&amp;region=#{south.slug}#paginator")
   end
 
   it "applies the theme's event card date format and organiser prefix" do
@@ -197,7 +220,7 @@ RSpec.describe "Theme slots", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("09 Nov")
-    expect(response.body).to include('event__organiser-prefix">by </span>')
+    expect(Nokogiri::HTML(response.body).at_css('[data-scope="event"][data-part="organiser-prefix"]')&.text).to eq("by ")
     expect(response.body).to include("Thu 10 Nov")
   end
 
@@ -205,7 +228,7 @@ RSpec.describe "Theme slots", type: :request do
     get "http://themed.lvh.me/events/#{event.id}"
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include('hero__section">Fixture events section</p>')
+    expect(Nokogiri::HTML(response.body).at_css('[data-scope="hero"][data-part="kicker"]')&.text).to eq("Fixture events section")
     expect(response.body).to include("9th November 2022")
   end
 
@@ -218,7 +241,7 @@ RSpec.describe "Theme slots", type: :request do
     expect(response.body).to include("Example theme fixture proof page")
     expect(response.body).to include(themed_site.name)
 
-    nav_labels = Nokogiri::HTML(response.body).css("nav.header__menu ul li a").map { |a| a.text.strip }
+    nav_labels = Nokogiri::HTML(response.body).css("nav[data-scope='navigation'][data-part='menu'] ul li a").map { |a| a.text.strip }
     expect(nav_labels).to include(I18n.t("example_theme.nav.proof"))
     expect(response.body).to include('href="/proof"')
 
@@ -226,15 +249,6 @@ RSpec.describe "Theme slots", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("<loc>#{themed_site.canonical_url}/proof</loc>")
-  end
-
-  # A theme's branding CSS needs a hook that does not move when an admin
-  # renames the site (#3368).
-  it "marks the branding with the theme name as well as the site slug" do
-    get "http://themed.lvh.me"
-
-    branding = Nokogiri::HTML(response.body).at_css("a.header__branding")
-    expect(branding["class"].split).to include("header__branding--themed", "header__branding--theme-example_theme")
   end
 
   # One negative for every slot at once: this catches a slot leaking onto core
@@ -265,27 +279,26 @@ RSpec.describe "Theme slots", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('id="footer-nav-heading"')
       expect(response.body).not_to include('data-example-theme="footer"')
-      expect(response.body).not_to include("hero__standfirst")
-      expect(response.body).not_to include("list-heading")
-      expect(response.body).not_to include("header__cta")
-      expect(response.body).not_to include("header__toggle-label")
-      expect(response.body).not_to include("header__branding--theme-example_theme")
-      expect(response.body).to include("header__branding--theme-pink")
+      expect(response.body).not_to include('data-part="standfirst"')
+      expect(response.body).not_to include('data-part="list-heading"')
+      expect(response.body).not_to include('data-part="cta"')
+      expect(response.body).not_to include('data-part="toggle-label"')
       expect(response.body).to include("Go to date")
-      expect(response.body).not_to include("day-strip")
-      expect(response.body).to include(" 9 Nov")
-      expect(response.body).not_to include("event__organiser-prefix")
+      expect(response.body).not_to include('data-part="day-strip"')
+      date = Nokogiri::HTML(response.body).at_css("[data-scope='event-row'][data-part='date']")
+      expect([date.at_css("[data-part='day']").text, date.at_css("[data-part='month']").text]).to eq(%w[9 Nov])
+      expect(response.body).not_to include('data-part="organiser-prefix"')
     end
 
     aggregate_failures "show page and partners" do
       get "http://plain.lvh.me/events/#{event.id}"
-      expect(response.body).not_to include("hero__section")
+      expect(response.body).not_to include('data-part="kicker"')
       expect(response.body).to include(" 9 Nov")
 
       # Core sites carry their own partners heading (the outline would skip a
       # level without it); what must not leak is the fixture theme's wording.
       get "http://plain.lvh.me/partners"
-      expect(response.body).to include('class="list-heading">All partners</h2>')
+      expect(response.body).to include('data-part="list-heading">All partners</h2>')
       expect(response.body).not_to include("Fixture partners list heading")
     end
 

@@ -18,7 +18,10 @@ RSpec.describe "Lookbook previews", type: :request do
 
   def render_failure(path)
     get path
-    "#{path} returned #{response.status}" unless response.successful?
+    return "#{path} returned #{response.status}" unless response.successful?
+
+    # A nested render(...) in a preview returns Lookbook's render arguments, which print as an object.
+    "#{path} printed a Ruby object" if response.body.include?("#&lt;")
   rescue StandardError => e
     "#{path} raised #{e.class}: #{e.message.lines.first&.strip}"
   end
@@ -77,7 +80,9 @@ RSpec.describe "Lookbook previews", type: :request do
     get preview_path("sites/event")
     expect(response).to be_successful
     expect(Nokogiri::HTML(response.body).css("lookbook-embed").map { it["scenario"] })
-      .to contain_exactly("list_view", "page_view", "online_event", "repeating_event")
+      .to contain_exactly("list_view", "page_view", "online_event", "online_services", "full_card", "full_page", "repeating_event",
+                          "cancelled_page", "postponed_card", "postponed_page", "long_running_card", "long_running_page",
+                          "tickets_card", "tickets_page")
   end
 
   it "opens on the overview page, and the overview renders" do

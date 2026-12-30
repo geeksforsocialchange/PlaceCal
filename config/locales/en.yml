@@ -18,7 +18,7 @@ en:
   # ===========================================================================
 
   meta:
-    description: "%{site} is a community events calendar where you can find out everything that's happening, all in one place."
+    description: "%{site} is a community events calendar for finding everything happening near you, from local groups and venues, in one place."
 
   site:
     # <title> for the nationwide directory, which has no Site record to name
@@ -76,6 +76,17 @@ en:
       answer_no: "No"
 
   components:
+    # Read by screen readers; the zoom button names replace Leaflet's built-in English ones.
+    map:
+      label: "Map"
+      place: "Map of %{name}"
+      places: "Map of the places listed on this page"
+      directory: "Map of PlaceCal partners"
+      zoom_in: "Zoom in"
+      zoom_out: "Zoom out"
+      cluster:
+        one: "1 partner, zoom in"
+        other: "%{count} partners, zoom in"
     meta:
       permalink: "Permalink"
     timeline:
@@ -86,21 +97,27 @@ en:
       later: "Later"
       this_month: "This month"
       next_7_days: "Next 7 days"
-      week: "%{from} - %{to}"
+      week: "%{from}-%{to}"
+      week_across_months: "%{from} - %{to}"
     event_list:
       truncated: "Showing first 50 events. Use the date picker to see more."
       empty: "No events with this selection."
       skip_to_next: "Skip to next date with events."
+      # Heading over long-running events already on, above the days of a partner's events
+      on_now: "On now"
     profile:
       heading: "Your local contact"
       call_on: "Call on"
       or_email: "Or send an email to"
       email: "Email"
     hero_section:
+      default_title: "PlaceCal is a community events calendar where you can find out everything that's happening, all in one place."
       image_credit: "Image credit: %{credit}"
     details:
       open: "Open to read more"
       close: "Close"
+    field:
+      optional: "optional"
     password_reveal:
       show_label: "Show password"
       hide_label: "Hide password"
@@ -120,6 +137,7 @@ en:
   # contribute their own labels.
   navigation:
     menu: "Menu"
+    skip_to_content: "Skip to main content"
     directory:
       home: "Home"
       partners: "Partners"
@@ -135,6 +153,7 @@ en:
       join: "Get in touch"
       privacy: "Privacy"
       terms: "Terms"
+      accessibility: "Accessibility"
       log_in: "Log in"
       # Screen-reader-only line under the site name. Blank in core so a themed
       # site is not told it is "The Community Calendar"; a theme may set its own.
@@ -174,7 +193,7 @@ en:
     # Toggle value shown when a Components::Filter dropdown has no selection.
     show_all: "Show all"
     search_partners: "Search partners"
-    # Radio labels in the sort/period/repeats dropdown, grouped as they appear
+    # Option labels in the filter-and-sort dropdown, grouped as they appear
     sort:
       time: "Sort by date"
       summary: "Sort by name"
@@ -183,11 +202,12 @@ en:
       week: "Weekly view"
       month: "Monthly view"
       future: "Show all"
-    # "on"/"off" are quoted: YAML would otherwise read them as booleans
-    repeating:
-      "on": "All events"
-      "off": "Only one-off events"
-      "only": "Only repeating events"
+    # Checkboxes for each type of event; long-running ones run more than 3 days, such as exhibitions
+    types:
+      label: "Event types"
+      one_off: "One-off events"
+      repeating: "Regular events"
+      long_running: "Long-running events"
     # Day strip event filter (D22): the Today / Tomorrow / next five days
     # navigation rendered for themes with event_filter_style :day_strip.
     day_strip:
@@ -203,8 +223,11 @@ en:
       from_date: "From %{date}"
       date_format: "%a %-d %b"
       sorted_by_name: "Sorted by name"
-      one_off_only: "One-off events only"
-      repeating_only: "Repeating events only"
+      # One for each unticked event type
+      types_hidden:
+        one_off: "One-off events hidden"
+        repeating: "Regular events hidden"
+        long_running: "Long-running events hidden"
       reset: "Reset filters"
 
   # Region selector shown on local sites with more than one Partnership tag
@@ -254,6 +277,8 @@ en:
       sort_order: "Sort order"
       filter_by_letter: "Filter by letter"
       pagination: "Pagination"
+      previous_page: "Previous page"
+      next_page: "Next page"
     # Shared filter chrome, used by both the partner filter and the events
     # filter form (app/components/directory/partner_filter.rb,
     # neighbourhood_cascade.rb and app/views/directory/events/index.rb).
@@ -335,7 +360,6 @@ en:
       show:
         where: "Where"
         address: "Address"
-        ward: "%{name} ward"
         more_from: "More from %{name}"
         information: "Event information"
         organised_by: "Organised by"
@@ -352,13 +376,25 @@ en:
         title: "PlaceCal Privacy Policy"
         breadcrumb: "Privacy"
         document_title: "Privacy Policy"
+        description: "How PlaceCal collects, uses and looks after personal information, and the choices you have about it."
       terms_of_use:
         title: "PlaceCal Terms of Use"
         breadcrumb: "Terms"
         document_title: "Terms of Use"
+        description: "The terms for using PlaceCal, and the community rules for events, partner listings and talking with the PlaceCal team."
+      sustainability:
+        title: "PlaceCal's climate impact"
+        breadcrumb: "Sustainability"
+        document_title: "Sustainability"
+        description: "How PlaceCal measures and cuts its climate impact, from where it's hosted to how much each page weighs."
+      accessibility:
+        title: "Accessibility statement"
+        breadcrumb: "Accessibility"
+        document_title: "Accessibility statement"
+        description: "How accessible the PlaceCal websites are, what we know doesn't work yet, and how to tell us about a problem."
       our_story:
         heading: "Our story"
-        hero_title: "We set out to examine the causes of social isolation and loneliness within neighbourhoods, and figure out how to combat them."
+        hero_title: "We set out to tackle loneliness in neighbourhoods."
         hero_lede: "PlaceCal grew out of years of work with age-friendly partnerships in Manchester. It started with listening, not building."
         start:
           eyebrow: "How we began"
@@ -451,8 +487,10 @@ en:
         search_button: "Search"
         empty: "No partnerships found."
         clear_search: "Clear search"
+        description: "Explore %{count} partnerships serving %{partners} partners on PlaceCal."
       show:
         kicker: "Partnership"
+        description: "%{name}, a PlaceCal partnership bringing together community partners and events."
         visit: "Visit %{url}"
         partners_heading: "Partners in this partnership"
         see_all_partners: "See all %{count} partners"
@@ -484,10 +522,27 @@ en:
     contact:
       get_in_touch: "Get in touch"
       no_contact: "No contact information — let us know!"
+      # Screen-reader-only end of a social handle link; the icon beside it shows the network visually.
+      on_network: "on %{network}"
       networks:
+        bluesky: "Bluesky"
         facebook: "Facebook"
-        twitter: "Twitter"
         instagram: "Instagram"
+        linkedin: "LinkedIn"
+        mastodon: "Mastodon"
+        threads: "Threads"
+        tiktok: "TikTok"
+        x: "X"
+        youtube: "YouTube"
+        whatsapp: "WhatsApp"
+        telegram: "Telegram"
+        discord: "Discord"
+        linktree: "Linktree"
+        pixelfed: "Pixelfed"
+        bandcamp: "Bandcamp"
+        soundcloud: "SoundCloud"
+        twitch: "Twitch"
+        vimeo: "Vimeo"
     join:
       hero:
         kicker: "Join PlaceCal"
@@ -512,6 +567,8 @@ en:
       for_ai_assistants: "For AI assistants"
       privacy_policy: "Privacy policy"
       terms_of_use: "Terms of use"
+      sustainability: "Sustainability"
+      accessibility: "Accessibility"
       placecal_logo_alt: "PlaceCal logo"
 
   # ===========================================================================
@@ -542,7 +599,12 @@ en:
       events_count_days:
         one: "across %{count} day"
         other: "across %{count} days"
+      # Names the event type checkboxes beside it
       show_label: "Show"
+      event_types:
+        one_off: "One-off"
+        repeating: "Regular"
+        long_running: "Long-running"
       show_more_days:
         one: "Show %{count} more day"
         other: "Show %{count} more days"
@@ -564,6 +626,12 @@ en:
     index:
       page_title: "Partners"
       title: "Our Partners"
+      description: "Browse community groups, venues and services in %{site}, with opening times, contact details, access information and events."
+      # Read out by screen readers when a filter reloads the list.
+      results_summary:
+        zero: "No partners match"
+        one: "1 partner"
+        other: "%{count} partners"
       standfirst: ""
       standfirst_detail: ""
       # Real text, not blank: it is the h2 between the hero h1 and the h3 of
@@ -586,7 +654,10 @@ en:
       go_back: "Back to news"
     index:
       page_title: "News from your area"
+      description: "News and updates from community groups and services in %{site}, including what's new, what's changing and what's coming up near you."
       read_more: "Find out more"
+      # Screen-reader-only end of the read_more link, so each card's link names its article.
+      read_more_about: "about %{title}"
       newer: "Recent news"
       older: "Older news"
       # strftime pattern for the article card date; themes may override
@@ -615,16 +686,62 @@ en:
 
   shared:
     resource_not_found:
-      title: "Not found"
-      body: "The page you were looking for does not exist"
+      kicker: "Error"
+      title: "404: Not Found"
+      body: "The page you were looking for does not exist."
+      home: "Home"
+      events: "Events"
+      partners: "Partners"
+
+  online_address:
+    services:
+      jitsi: "Jitsi"
+      google_meet: "Google Meet"
+      zoom: "Zoom"
+      teams: "Microsoft Teams"
+      webex: "Webex"
+      goto_meeting: "GoTo Meeting"
+      discord: "Discord"
+      youtube: "YouTube"
+      twitch: "Twitch"
+      vimeo: "Vimeo"
+      facebook: "Facebook"
+      instagram: "Instagram"
+      linkedin: "LinkedIn"
+      crowdcast: "Crowdcast"
+      streamyard: "StreamYard"
+      hopin: "Hopin"
 
   # ===========================================================================
   # EVENT EXPORTS (shared by local sites and the directory)
   # ===========================================================================
 
   events:
+    status:
+      cancelled: "Cancelled"
+      postponed: "Postponed"
+    tickets:
+      free: "Free"
+      from: "From %{price}"
+      sold_out: "Sold out"
+      price_sold_out: "%{price}, sold out"
+      # Symbols for ISO 4217 codes; any other currency shows its code before the amount
+      currency_units:
+        GBP: "£"
+        EUR: "€"
+        USD: "$"
+    # Events running more than 3 days show their dates in place of a time range
+    long_running:
+      from_until: "From %{from} until %{to}"
+      range: "%{from} to %{to}"
     index:
+      # Read out by screen readers when a filter or date change reloads the list.
+      results_summary:
+        zero: "No events"
+        one: "1 event"
+        other: "%{count} events"
       page_title: "Events"
+      description: "What's on in %{site}: upcoming events and activities from local groups, venues and services, with dates, times and addresses."
       title: "Events & activities"
       standfirst: ""
       # Blank by design: the event list opens with an h2 per day, so there is
@@ -640,6 +757,9 @@ en:
       # Text before the organiser link in the event list, blank in core
       organiser_prefix: ""
       online: "Online"
+      online_on: "Online on %{service}"
+      # Between the parts of a card's time line, such as its times and its price
+      time_line_separator: ", "
       duration_hours:
         one: "%{count} hour"
         other: "%{count} hours"
@@ -659,22 +779,38 @@ en:
       # A multi-day event's end date, shown before its end time
       end_date_format: "%-d %b"
     show:
+      status_notice:
+        cancelled: "This event has been cancelled."
+        postponed: "This event has been postponed. Check with the organiser for a new date."
       # Section name above the event page title, blank in core
       section: ""
-      # Hero back link (#3368), above the section name and title.
-      back: "All events"
+      # Share and search description for an event with no description of its own.
+      meta_description: "%{summary} on %{date}."
+      meta_description_organiser: "%{summary} on %{date}, run by %{organiser}."
+      meta_description_place: "%{summary} on %{date} at %{place}."
+      meta_description_organiser_place: "%{summary} on %{date}, run by %{organiser} at %{place}."
+      meta_date_format: "%A %-d %B"
       contact_heading: "Contact information"
       visit_webpage: "Visit the webpage for this event"
+      book_tickets: "Book tickets"
       join_meeting: "Join this meeting"
-      address_heading: "Event address"
+      join_on: "Join on %{service}"
+      online_heading: "Online"
+      online_on: "On %{service}"
+      online_event: "Online event"
+      online_details_on_webpage: "Joining details are on the event's webpage."
+      watch_on: "Watch on %{service}"
+      address_heading: "Event location"
       organiser_heading: "Event organiser"
       venue_heading: "Venue"
       # Prompt and link inviting a reader to report a bad listing
       problem_prompt: "Problem with this listing? "
       problem_link: "Let us know."
+      report_problem: "Report a problem with this listing"
       problem_subject: "I think there's a problem with PlaceCal event %{url}"
       # Page actions row (Components::PageActions, #3368).
       organiser_events: "More from %{name}"
+      all_organiser_events: "All events from %{name}"
       # Heading over the organiser's other upcoming events on a site's event page
       more_from: "More from %{name}"
       # Line under the event name in the page header; the name is a link
@@ -711,6 +847,12 @@ en:
       timeline_month_year: "%b %Y"
       timeline_week_start: "%-d"
       timeline_day_month: "%-d %b"
+      # A long-running event's dates, e.g. "17 Jan 2027"
+      long_running: "%-d %b %Y"
+      long_running_no_year: "%-d %b"
+      long_running_day: "%-d"
+      # Full dates in admin notices, e.g. "9 November 2026"
+      day_month_year: "%-d %B %Y"
 
   time:
     formats:
@@ -736,35 +878,15 @@ en:
     events_this_month:
       one: "1 event this month"
       other: "%{count} events this month"
-    powered_by: "Powered by"
     generic:
       statement: "Events and activities by and for your community"
     alt:
-      event: "Details for the event %{name} on PlaceCal"
-      partner: "Details for the partner %{name} on PlaceCal"
+      event: "Details for the event %{name} on %{site}"
+      partner: "Details for the partner %{name} on %{site}"
       partnership: "Details for the partnership %{name} on PlaceCal"
-      site: "%{name}, powered by PlaceCal"
-      directory: "PlaceCal logo"
-
-  # ===========================================================================
-  # ENUMERIZE (Calendar types)
-  # ===========================================================================
-
-  enumerize:
-    calendar:
-      type:
-        google: "Google"
-        outlook: "Outlook"
-        mac_calendar: "Mac Calendar"
-        facebook: "Facebook"
-        other: "Other"
-      strategy:
-        place: "Place (default)"
-        event_override: "Event override"
-        event: "Event"
-        room_number: "Room number"
-        no_location: "No location"
-        online_only: "Online only"
+      site: "%{name} on PlaceCal"
+      page: "%{page} on %{site}"
+      directory: "PlaceCal: events and activities by and for your community"
 
   # ===========================================================================
   # ACTIVERECORD
@@ -775,7 +897,6 @@ en:
   # get-in-touch page and the join site's book-a-demo page)
   # ===========================================================================
   contact_form:
-    optional: "optional"
     choices_legend: "I'd like"
     placeholders:
       name: "Your full name"
@@ -884,16 +1005,17 @@ en:
         <<: *default_attrs
         title: "Title"
         body: "Body"
+        published_at: "Publication Date"
 
       calendar:
         <<: *default_attrs
         source: "Source URL"
         strategy: "Location Strategy"
         notices: "Import Notices"
-        import_mode: "Import Mode"
         public_contact_name: "Contact Name"
         public_contact_email: "Contact Email"
         public_contact_phone: "Contact Phone"
+        default_description: "Default event description"
 
       neighbourhood:
         <<: *default_attrs
@@ -908,9 +1030,7 @@ en:
         tag_ids: ""
         accessibility_info: "Accessibility Information"
         hidden_reason: "Reason for Hiding"
-        facebook: "Facebook"
-        twitter: "X (Twitter)"
-        instagram: "Instagram"
+        social_links: "Social links"
 
       partnership:
         <<: *default_attrs
@@ -951,8 +1071,25 @@ en:
           one: "%{count} error prohibited this %{model} from being saved"
           other: "%{count} errors prohibited this %{model} from being saved"
       models:
+        address:
+          attributes:
+            postcode:
+              not_found: "was not found"
+              unmapped: "has been found but could not be mapped to a neighbourhood at this time"
+              lookup_unavailable: "couldn't be checked because the postcode lookup service isn't responding. Please try again later"
+        event:
+          attributes:
+            base:
+              no_location: "No place or address could be created or found for the event location: %{location}"
+              duplicate: "Unfortunately this event is a duplicate of an existing event for calendar: %{calendar_id} ('%{calendar}')"
         partner:
           attributes:
+            base:
+              default_venue: "This partner is the default location for %{calendars}. Change those calendars' location before deleting it."
+              default_venue_calendar: "%{calendar} (%{organiser})"
+            social_links:
+              not_a_web_address: "has an address that isn't a web link: %{link}. Paste the whole address, starting with https://"
+              too_long: "can have at most %{count} links"
             tag_ids:
               blank: "Select at least one Tag"
             opening_times:

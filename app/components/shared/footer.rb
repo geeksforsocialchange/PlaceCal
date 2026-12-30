@@ -6,9 +6,11 @@ class Components::Shared::Footer < Components::Base
   prop :logo_alt, String
   # [[heading, [[label, href], ...]], ...]
   prop :columns, _Array(Array)
+  # Drops the top margin so a page's closing full-width band meets the footer rule.
+  prop :flush, _Boolean, default: false
 
   def view_template(&brand_extra)
-    footer(class: 'bg-home-background border-t-5 border-rules mt-16 pt-10 pb-6 print:hidden') do
+    footer(class: ['bg-home-background border-t-5 border-rules pt-10 pb-6 print:hidden', ('mt-16' unless @flush)]) do
       div(class: 'container-public grid grid-cols-1 md:grid-cols-footer gap-8') do
         render_brand(&brand_extra)
         @columns.each { |title, links| render_column(title, links) }
@@ -31,10 +33,10 @@ class Components::Shared::Footer < Components::Base
 
   def render_column(title, links)
     div do
-      h2(class: 'allcaps-label text-foreground mb-3') { title }
+      UI::Kicker(as: :h2, tone: :foreground) { title }
       ul(class: 'list-none space-y-1') do
         links.each do |label, href|
-          li { UI::Link(href:, variant: :quiet, class: 'font-serif text-detail') { label } }
+          li { UI::Link(href:, variant: :quiet, size: :detail, font: :serif) { label } }
         end
       end
     end

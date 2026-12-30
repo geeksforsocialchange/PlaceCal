@@ -69,9 +69,9 @@ RSpec.describe "Public Partners", type: :request do
     end
 
     it "names social accounts by handle on a built-in theme" do
-      partner.update!(twitter_handle: "riverside_hub")
+      partner.update!(social_links: ["https://social.coop/@riverside_hub"])
       get partner_url(partner, host: "#{site.slug}.lvh.me")
-      expect(response.body).to include(">@riverside_hub</a>")
+      expect(response.body).to include(">@riverside_hub@social.coop<span class=\"sr-only\"> on Mastodon</span></a>")
     end
 
     it "canonicalises to the directory apex, not the site subdomain" do
@@ -85,6 +85,67 @@ RSpec.describe "Public Partners", type: :request do
       get partner_url(partner, host: "#{site.slug}.lvh.me")
       expect(response.body).to include(
         %("@id":"https://placecal.org/partners/#{partner.slug}")
+      )
+    end
+
+    context "when the site is served on its own domain" do
+      let(:site) { create(:site, slug: "trans-dimension", domain: "transdimension.uk") }
+
+      before { serve_hosts("transdimension.uk") }
+
+      it "canonicalises to the domain, with a JSON-LD @id and permalink to match" do
+        get partner_url(partner, host: "transdimension.uk")
+        permalink = Nokogiri::HTML(response.body).css("[data-scope='meta'] a").find { it.text == I18n.t("components.meta.permalink") }
+        expect(permalink["href"]).to eq("https://transdimension.uk/partners/#{partner.slug}")
+        expect(response.body).to include(
+          %(<link rel="canonical" href="https://transdimension.uk/partners/#{partner.slug}">),
+          %(<meta property="og:url" content="https://transdimension.uk/partners/#{partner.slug}">),
+          %("@id":"https://transdimension.uk/partners/#{partner.slug}")
+        )
+      end
+    end
+
+    it "301-redirects the numeric URL to the slug, keeping its query and format" do
+      get "http://#{site.slug}.lvh.me/partners/#{partner.id}.ics?period=week"
+      expect(response).to have_http_status(:moved_permanently)
+      expect(response).to redirect_to("http://#{site.slug}.lvh.me/partners/#{partner.slug}.ics?period=week")
+    end
+
+    it "keeps the date when redirecting a numeric URL" do
+      get "http://#{site.slug}.lvh.me/partners/#{partner.id}/events/2026/11/6"
+      expect(response).to redirect_to("http://#{site.slug}.lvh.me/partners/#{partner.slug}/events/2026/11/6")
+    end
+
+    it "treats the query as data when redirecting a numeric URL" do
+      get "http://#{site.slug}.lvh.me/partners/#{partner.id}?host=evil.example&only_path=false"
+      expect(URI(response.location).host).to eq("#{site.slug}.lvh.me")
+    end
+
+    it "links the permalink to the slug URL" do
+      get partner_url(partner, host: "#{site.slug}.lvh.me")
+      link = Nokogiri::HTML(response.body).css("[data-scope='meta'] a").find { it.text == I18n.t("components.meta.permalink") }
+      expect(link["href"]).to eq("https://placecal.org/partners/#{partner.slug}")
+    end
+
+    it "keeps feeds out of search results, but not the page" do
+      get partner_url(partner, host: "#{site.slug}.lvh.me", format: :csv)
+      expect(response.headers["X-Robots-Tag"]).to eq("noindex")
+
+      get partner_url(partner, host: "#{site.slug}.lvh.me")
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+    end
+
+    it "keeps the page indexable for crawlers that accept anything" do
+      get partner_url(partner, host: "#{site.slug}.lvh.me"), headers: { "Accept" => "*/*" }
+      expect(response.media_type).to eq("text/html")
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+    end
+
+    it "fills the description out from the partner's description" do
+      partner.update!(summary: "A short summary", description: "A longer description of the group.")
+      get partner_url(partner, host: "#{site.slug}.lvh.me")
+      expect(response.body).to include(
+        %(<meta name="description" content="A short summary. A longer description of the group.">)
       )
     end
 
@@ -115,18 +176,15 @@ RSpec.describe "Public Partners", type: :request do
     it "leaves the way back to the index to the breadcrumb, with no hero back link" do
       get partner_url(partner, host: "#{site.slug}.lvh.me")
 
-      expect(Capybara.string(response.body)).not_to have_css(".hero a[href='#{partners_path}']")
+      expect(Capybara.string(response.body)).not_to have_css("[data-scope='hero'][data-part='root'] a[href='#{partners_path}']")
     end
 
-    # Page actions row (Components::Sites::PageActions, #3368): back, then the feed.
-    it "renders a page actions row with a link back to the partners index and the feed" do
+    it "lists the feed and the permalink in the meta band on a core theme" do
       get partner_url(partner, host: "#{site.slug}.lvh.me")
 
       links = page_actions_links
-      expect(links.map(&:text)).to eq([I18n.t("partners.show.go_back"),
-                                       I18n.t("partners.show.subscribe_ical", name: partner.name)])
-      expect(links.first[:href]).to eq(partners_path)
-      expect(links.last[:href]).to start_with("webcal://").and include(".ics")
+      expect(links.map(&:text)).to eq([I18n.t("partners.show.subscribe_ical", name: partner.name), I18n.t("components.meta.permalink")])
+      expect(links.first[:href]).to start_with("webcal://").and include(".ics")
     end
 
     it "includes Organization JSON-LD structured data" do
@@ -372,18 +430,23 @@ RSpec.describe "Public Partners", type: :request do
       end
     end
 
-    it "renders successfully with repeating param as string" do
+    it "renders successfully with the old repeating param" do
       get partner_url(partner, host: "#{site.slug}.lvh.me", params: { repeating: "on" })
       expect(response).to be_successful
     end
 
-    it "renders successfully with default repeating param" do
+    it "renders successfully with the default event types" do
       get partner_url(partner, host: "#{site.slug}.lvh.me")
       expect(response).to be_successful
     end
 
-    it "renders successfully with repeating off" do
+    it "renders successfully with the old repeating off" do
       get partner_url(partner, host: "#{site.slug}.lvh.me", params: { repeating: "off" })
+      expect(response).to be_successful
+    end
+
+    it "renders successfully with no event type ticked" do
+      get partner_url(partner, host: "#{site.slug}.lvh.me", params: { period: "week", types: [""] })
       expect(response).to be_successful
     end
   end
@@ -438,9 +501,9 @@ RSpec.describe "Public Partners", type: :request do
 
         expect(Capybara.string(events_browser_html).all("a").last.text).to eq("Show 4 more days")
         expect(hrefs.size).to eq(3)
-        expect(hrefs[0]).to eq(partners_path)
-        expect(hrefs[1]).to include(".ics")
-        expect(hrefs[2]).to include(".csv")
+        expect(hrefs[0]).to include(".ics")
+        expect(hrefs[1]).to include(".csv")
+        expect(hrefs[2]).to eq("https://placecal.org/partners/#{partner.slug}")
         expect(response.body.scan(".ics").size).to eq(1)
       end
 
@@ -454,13 +517,13 @@ RSpec.describe "Public Partners", type: :request do
         expect(html).to include("Show 2 more days")
       end
 
-      it "shows a repeating select with the filters.repeating options" do
+      it "shows the one-off and repeating checkboxes, ticked, under a Show label" do
         get partner_url(partner, host: "#{site.slug}.lvh.me")
 
-        expect(response.body).to match(/<select[^>]*name="repeating"/)
-        expect(response.body).to include("All events")
-        expect(response.body).to include("Only one-off events")
-        expect(response.body).to include("Only repeating events")
+        group = Capybara.string(response.body).find("[data-part='events-types'][role='group']")
+        expect(group).to have_css("##{group['aria-labelledby']}", text: "Show")
+        expect(group).to have_checked_field("One-off")
+        expect(group).to have_checked_field("Regular")
       end
     end
 
@@ -507,7 +570,7 @@ RSpec.describe "Public Partners", type: :request do
 
         expect(html.scan("Busy Event").size).to eq(60)
         expect(html).to include("Busy Event 59")
-        expect(html).not_to include("partner-events__more")
+        expect(html).not_to include("more day")
       end
     end
   end
@@ -706,9 +769,10 @@ RSpec.describe "Public Partners", type: :request do
 
       it "shows social media links" do
         get partner_url(partner, host: "lvh.me")
-        expect(response.body).to include("@#{partner.twitter_handle}")
-        expect(response.body).to include("@#{partner.instagram_handle}")
-        expect(response.body).to include("Facebook")
+        partner.social_profiles.each do |link|
+          expect(response.body).to include(%(href="#{link.url}"))
+          expect(response.body).to include("#{link.label}<span class=\"sr-only\"> on #{link.name}</span>")
+        end
       end
     end
 
@@ -716,7 +780,7 @@ RSpec.describe "Public Partners", type: :request do
       let(:partner) do
         create(:partner,
                public_email: nil, public_phone: nil, url: nil,
-               twitter_handle: nil, instagram_handle: nil, facebook_link: nil)
+               social_links: [])
       end
 
       it "hides contact card" do
@@ -913,7 +977,7 @@ RSpec.describe "Public Partners", type: :request do
       let(:partner) do
         create(:partner, summary: nil, description: nil,
                          public_email: nil, public_phone: nil, url: nil,
-                         twitter_handle: nil, instagram_handle: nil, facebook_link: nil)
+                         social_links: [])
       end
 
       it "renders without errors" do
@@ -1004,7 +1068,7 @@ RSpec.describe "Public Partners", type: :request do
         get partners_url(host: "regions.lvh.me")
 
         expect(response).to be_successful
-        expect(response.body).not_to include("region-filter")
+        expect(response.body).not_to include('data-scope="region-filter"')
       end
     end
 
@@ -1017,7 +1081,7 @@ RSpec.describe "Public Partners", type: :request do
       it "shows the region control" do
         get partners_url(host: "regions.lvh.me")
 
-        expect(response.body).to include("region-filter")
+        expect(response.body).to include('data-scope="region-filter"')
       end
 
       it "filters partners to the selected region" do
@@ -1053,8 +1117,10 @@ RSpec.describe "Public Partners", type: :request do
     end
   end
 
-  it "doesn't route the old partner embed URLs" do
-    expect { get "http://#{site.slug}.lvh.me/partners/anything/embed" }.to raise_error(ActionController::RoutingError)
-    expect { get "http://#{site.slug}.lvh.me/places/anything/embed" }.to raise_error(ActionController::RoutingError)
+  it "404s the old partner embed URLs" do
+    get "http://#{site.slug}.lvh.me/partners/anything/embed"
+    expect(response).to have_http_status(:not_found)
+    get "http://#{site.slug}.lvh.me/places/anything/embed"
+    expect(response).to have_http_status(:not_found)
   end
 end

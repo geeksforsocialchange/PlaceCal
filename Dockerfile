@@ -5,7 +5,7 @@
 # Used by Kamal for production deployments
 
 # renovate: datasource=ruby-version depName=ruby
-ARG RUBY_VERSION=4.0.9
+ARG RUBY_VERSION=4.0.10
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 WORKDIR /rails
@@ -34,7 +34,7 @@ RUN apt-get update -qq && \
 
 # Install Node.js from the official dist (arch-aware, checksum-verified).
 # renovate: datasource=node-version depName=node
-ARG NODE_VERSION=26.13.0
+ARG NODE_VERSION=26.15.1
 ENV PATH=/usr/local/node/bin:$PATH
 RUN set -eux; \
     arch="$(dpkg --print-architecture)"; \
@@ -67,6 +67,9 @@ RUN yarn install --frozen-lockfile
 
 # Copy application code
 COPY . .
+
+# Generate the production robots.txt templates
+RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails robots:update
 
 # Precompile bootsnap code for faster boot
 RUN bundle exec bootsnap precompile app/ lib/

@@ -31,7 +31,7 @@ class Views::Directory::Partners::Show < Views::Sites::Partners::Show
   end
 
   def render_directory_events
-    flat = events.respond_to?(:values) ? events.values.flatten : Array(events)
+    flat = ongoing + (events.respond_to?(:values) ? events.values.flatten : Array(events))
     return unless flat.any?
 
     div(class: 'py-4') do
@@ -51,9 +51,10 @@ class Views::Directory::Partners::Show < Views::Sites::Partners::Show
     div(class: 'py-4') do
       UI::RuledHeading(caps: true, rule: :full, size: :lg) { t('directory.partners.show.location') }
       p(class: 'mb-3') { t('directory.partners.show.serves', area: partner_service_area_text(partner)) } if partner.service_areas?
-      div(class: 'grid grid-cols-[1fr_auto] gap-4 items-start') do
+      # Address first so phones show it above the map; wider screens put the map on the left
+      div(class: 'grid gap-4 items-start md:grid-cols-main-auto') do
+        div(class: 'md:order-last') { Shared::Address(address: partner.address) } if partner.address
         Shared::Map(points: map, compact: true) if map
-        Shared::Address(address: partner.address) if partner.address
       end
     end
   end
@@ -63,8 +64,8 @@ class Views::Directory::Partners::Show < Views::Sites::Partners::Show
 
     div(class: 'py-4') do
       UI::RuledHeading(caps: true, rule: :full, size: :lg) { t('directory.partners.show.accessibility_info') }
-      div do
-        raw safe(partner.accessibility_info_html.to_s)
+      div(class: 'markdown-content') do
+        raw safe(OrganiserHtml.call(partner.accessibility_info_html, under: 2))
       end
     end
   end

@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
-# Fetches the latest AI bot list from the ai.robots.txt project and
-# regenerates the production robots.txt templates.
+# Fetches the pinned AI bot list from the ai.robots.txt project and
+# generates the production robots.txt templates.
 #
 # Usage:
 #   RobotsUpdater.call          # fetch + regenerate
 #   rails robots:update         # same, via rake task
 class RobotsUpdater
-  ROBOTS_JSON_URL = 'https://raw.githubusercontent.com/ai-robots-txt/ai.robots.txt/main/robots.json'
+  # Renovate updates this.
+  VERSION = 'v2.3'
+  ROBOTS_JSON_URL = "https://raw.githubusercontent.com/ai-robots-txt/ai.robots.txt/#{VERSION}/robots.json".freeze
 
   # Bots allowed to crawl PlaceCal so events appear in search results.
   #
@@ -63,6 +65,13 @@ class RobotsUpdater
     /\banswer.*quer/i,
     /\bsearch result/i,
     /\bsharing\b/i
+  ].freeze
+
+  TRAINING_OPT_OUT = [
+    '# Opts out of AI training without blocking search or grounding.',
+    '# https://datatracker.ietf.org/doc/draft-kelley-aipref-training-preference-signal/',
+    'User-agent: __usage_ai-training',
+    'Disallow: /'
   ].freeze
 
   ROBOTS_DIR = Rails.root.join('config/robots')
@@ -128,6 +137,8 @@ class RobotsUpdater
     blocked.each { |name| lines << "User-agent: #{name}" }
 
     lines << 'Disallow: /'
+    lines << ''
+    lines.concat(TRAINING_OPT_OUT)
     lines << ''
 
     lines.join("\n")

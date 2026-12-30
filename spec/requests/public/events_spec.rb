@@ -26,6 +26,14 @@ RSpec.describe "Public Events", type: :request do
       expect(response).to be_successful
     end
 
+    it "keeps the listing indexable for crawlers that accept anything, but not its feeds" do
+      get events_url(host: "#{site.slug}.lvh.me"), headers: { "Accept" => "*/*" }
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+
+      get events_url(host: "#{site.slug}.lvh.me", format: :csv)
+      expect(response.headers["X-Robots-Tag"]).to eq("noindex")
+    end
+
     it "displays events" do
       get events_url(host: "#{site.slug}.lvh.me")
       events.each do |event|
@@ -33,21 +41,41 @@ RSpec.describe "Public Events", type: :request do
       end
     end
 
+    it "treats percent signs in directory search queries literally" do
+      literal_match = create(:event, organiser: partner, summary: "Tea dance 50% off", dtstart: 1.day.from_now, address:)
+      wildcard_match = create(:event, organiser: partner, summary: "Tea dance 50 percent off", dtstart: 1.day.from_now, address:)
+
+      get events_url(host: "lvh.me", q: "50%")
+
+      expect(response.body).to include(literal_match.summary)
+      expect(response.body).not_to include(wildcard_match.summary)
+    end
+
+    it "treats underscores in directory search queries literally" do
+      literal_match = create(:event, organiser: partner, summary: "Rock_n_roll dance", dtstart: 1.day.from_now, address:)
+      wildcard_match = create(:event, organiser: partner, summary: "Rock-n-roll dance", dtstart: 1.day.from_now, address:)
+
+      get events_url(host: "lvh.me", q: "Rock_n_roll")
+
+      expect(response.body).to include(literal_match.summary)
+      expect(response.body).not_to include(wildcard_match.summary)
+    end
+
     it "shows the iCal and CSV export links under the events box" do
       get events_url(host: "#{site.slug}.lvh.me")
 
-      meta = Nokogiri::HTML(response.body).at_css(".meta")
+      meta = Nokogiri::HTML(response.body).at_css("[data-scope='meta'][data-part='root']")
       ical_link = meta.css("a").find { |a| a.text.include?("Subscribe") }
       csv_link = meta.css("a").find { |a| a.text.include?("Download as CSV") }
 
       expect(ical_link["href"]).to eq(events_url(host: "#{site.slug}.lvh.me", protocol: "webcal", format: :ics))
-      expect(csv_link["href"]).to eq(events_url(host: "#{site.slug}.lvh.me", format: :csv, period: "future", sort: "time", repeating: "on"))
+      expect(csv_link["href"]).to eq(events_url(host: "#{site.slug}.lvh.me", format: :csv, period: "future", sort: "time"))
     end
 
     it "has no permalink, since the listing has no single page on placecal.org" do
       get events_url(host: "#{site.slug}.lvh.me")
 
-      meta = Nokogiri::HTML(response.body).at_css(".meta")
+      meta = Nokogiri::HTML(response.body).at_css("[data-scope='meta'][data-part='root']")
       expect(meta.css("a").map(&:text)).not_to include("Permalink")
     end
   end
@@ -113,15 +141,119 @@ RSpec.describe "Public Events", type: :request do
       expect(response.body).to include(event.summary)
     end
 
+    it "shows the event details using a link with slug" do
+      get event_url(event.to_param, host: "#{site.slug}.lvh.me")
+      expect(response).to be_successful
+      expect(response.body).to include(event.summary)
+    end
+
     it "shows partner information" do
       get event_url(event, host: "#{site.slug}.lvh.me")
       expect(response.body).to include(partner.name)
     end
 
+    context "with an image" do
+      before { event.update!(image: Rack::Test::UploadedFile.new(file_fixture("good-cat-picture.jpg"), "image/jpeg")) }
+
+      it "shows it beside the description, as a partner page does, named after the event" do
+        get event_url(event, host: "#{site.slug}.lvh.me")
+        img = Nokogiri::HTML(response.body).at_css('[data-scope="event-details"][data-part="aside"] [data-part="image"] img')
+
+        expect(img["src"]).to eq(event.image.url)
+        expect(img["alt"]).to eq("Test Event")
+      end
+
+      it "shows it at the top of the directory page's sidebar" do
+        get event_url(event, host: "lvh.me")
+        first = Nokogiri::HTML(response.body).at_css("aside").element_children.first
+
+        expect(first.at_css("img")["src"]).to eq(event.image.url)
+      end
+    end
+
+    it "shows no image when the event has none" do
+      get event_url(event, host: "#{site.slug}.lvh.me")
+      expect(Nokogiri::HTML(response.body).at_css('[data-scope="event-details"][data-part="image"]')).to be_nil
+    end
+
+    context "with a meeting link" do
+      before { event.update!(online_address: create(:online_address, url: "https://meet.google.com/abc-defg-hij", link_type: "direct")) }
+
+      it "names the service in the hero and on the join button" do
+        get event_url(event, host: "lvh.me")
+        doc = Nokogiri::HTML(response.body)
+        expect(doc.at_css('[data-scope="page-hero"][data-part="root"]').text).to include("Google Meet")
+        expect(doc.at_xpath('//a[normalize-space()="Join on Google Meet"]')["href"]).to eq("https://meet.google.com/abc-defg-hij")
+      end
+    end
+
+    it "names the neighbourhood once, in the sidebar, not again under the address" do
+      get event_url(event, host: "lvh.me")
+
+      where_section = Nokogiri::HTML(response.body).at_xpath('//h2[contains(., "Where")]/..')
+      expect(where_section.text).not_to include(ward.shortname)
+      expect(response.body).to include(ward.shortname)
+    end
+
+    it "canonicalises to the directory apex, not the site subdomain" do
+      get event_url(event, host: "#{site.slug}.lvh.me")
+      expect(response.body).to include(
+        %(<link rel="canonical" href="https://placecal.org/events/#{event.to_param}">),
+        %("@id":"https://placecal.org/events/#{event.to_param}")
+      )
+    end
+
+    context "when the site is served on its own domain" do
+      let(:site) { create(:site, slug: "trans-dimension", domain: "transdimension.uk") }
+
+      before { serve_hosts("transdimension.uk") }
+
+      it "canonicalises to the domain, with a JSON-LD @id to match" do
+        get event_url(event, host: "transdimension.uk")
+        expect(response.body).to include(
+          %(<link rel="canonical" href="https://transdimension.uk/events/#{event.to_param}">),
+          %(<meta property="og:url" content="https://transdimension.uk/events/#{event.to_param}">),
+          %("@id":"https://transdimension.uk/events/#{event.to_param}"),
+          %("@id":"https://transdimension.uk/partners/#{partner.slug}")
+        )
+      end
+
+      it "links the permalink to the domain" do
+        get event_url(event, host: "transdimension.uk")
+        link = Nokogiri::HTML(response.body).css("[data-scope='meta'] a").find { it.text == I18n.t("components.meta.permalink") }
+        expect(link["href"]).to eq("https://transdimension.uk/events/#{event.to_param}")
+      end
+
+      it "names an organiser from outside the site on the directory" do
+        outsider = create(:partner, address: create(:address, neighbourhood: create(:oldtown_ward)))
+        event.update!(organiser: outsider)
+
+        get event_url(event, host: "transdimension.uk")
+        expect(response.body).to include(%("@id":"https://placecal.org/partners/#{outsider.slug}"))
+      end
+    end
+
+    it "keeps feeds out of search results" do
+      get event_url(event, host: "#{site.slug}.lvh.me", format: :ics)
+      expect(response.headers["X-Robots-Tag"]).to eq("noindex")
+    end
+
+    it "keeps the page indexable for crawlers that accept anything" do
+      get event_url(event, host: "#{site.slug}.lvh.me"), headers: { "Accept" => "*/*" }
+      expect(response.media_type).to eq("text/html")
+      expect(response.headers["X-Robots-Tag"]).to be_nil
+    end
+
+    it "leads a very short description with the date" do
+      event.update!(description: "Bring snacks.")
+      get event_url(event, host: "#{site.slug}.lvh.me")
+      description = Nokogiri::HTML(response.body).at_css("meta[name='description']")["content"]
+      expect(description).to start_with("Test Event on ").and end_with("Bring snacks.")
+    end
+
     it "does not noindex upcoming events" do
       get event_url(event, host: "#{site.slug}.lvh.me")
-      expect(response.body).to include(%(<meta name="robots" content="noarchive">))
-      expect(response.body).not_to include("noindex")
+      expect(response.body).not_to include('<meta name="robots"')
     end
 
     it "noindexes past events" do
@@ -132,28 +264,25 @@ RSpec.describe "Public Events", type: :request do
                           address:)
       get event_url(past_event, host: "#{site.slug}.lvh.me")
       expect(response).to be_successful
-      expect(response.body).to include(%(<meta name="robots" content="noindex, noarchive">))
+      expect(response.body).to include(%(<meta name="robots" content="noindex">))
     end
 
     # Page actions row (Components::Sites::PageActions, #3368): organiser's other
     # events, add to calendar, back to the events index.
     describe "the page actions row" do
       def page_actions
-        Nokogiri::HTML(response.body).at_css("nav.page-actions")
+        Nokogiri::HTML(response.body).at_css("nav[data-scope='page-actions']")
       end
 
-      it "links to the organiser's own page, add-to-calendar and the events index" do
+      it "lists add-to-calendar and the permalink in the meta band on a core theme" do
         get event_url(event, host: "#{site.slug}.lvh.me")
 
-        links = page_actions.css("a.page-actions__link")
-        expect(links.map(&:text)).to contain_exactly(
-          I18n.t("events.show.organiser_events", name: partner.name),
-          I18n.t("events.show.add_to_calendar"),
-          I18n.t("events.show.go_back")
-        )
+        links = page_actions.css("a[data-scope='page-actions'][data-part='link']")
+        expect(page_actions["data-variant"]).to eq("meta-band")
+        expect(links.map(&:text)).to include(I18n.t("events.show.add_to_calendar"), I18n.t("components.meta.permalink"))
+        expect(links.map(&:text)).not_to include(I18n.t("events.show.go_back"), I18n.t("events.show.organiser_events", name: partner.name))
         expect(links.find { |a| a.text == I18n.t("events.show.add_to_calendar") }[:href])
           .to eq(event_url(event, host: "#{site.slug}.lvh.me", protocol: :webcal, format: :ics))
-        expect(links.find { |a| a.text == I18n.t("events.show.go_back") }[:href]).to eq(events_path)
       end
 
       # `organiser_id` is NOT NULL at the database level (see db/schema.rb),
@@ -166,7 +295,7 @@ RSpec.describe "Public Events", type: :request do
 
     describe "the more from organiser section" do
       def more_from
-        Nokogiri::HTML(response.body).at_css("section.event__more")
+        Nokogiri::HTML(response.body).at_css("section[data-scope='event-details'][data-part='more']")
       end
 
       it "lists another upcoming event from the same organiser" do
@@ -174,7 +303,7 @@ RSpec.describe "Public Events", type: :request do
         get event_url(event, host: "#{site.slug}.lvh.me")
 
         expect(more_from.at_css("h2").text).to eq(I18n.t("events.show.more_from", name: partner.name))
-        expect(more_from.css("ul.events li").map(&:text)).to contain_exactly(a_string_including("Second Event"))
+        expect(more_from.css("[data-scope='event-row'][data-part='root']").map(&:text)).to contain_exactly(a_string_including("Second Event"))
       end
 
       it "is absent when the organiser has no other upcoming event" do
@@ -194,13 +323,26 @@ RSpec.describe "Public Events", type: :request do
       end
     end
 
-    # Hero back link (#3368): "All events" above the event page hero.
-    it "links the hero back link to the events index" do
-      get event_url(event, host: "#{site.slug}.lvh.me")
+    it "marks every declared event-details part, and declares its tokens, when the event has a venue, a webpage, an online link, an image and a sibling event" do
+      venue = create(:partner, name: "The Venue", address:)
+      full_event = create(:event, organiser: partner, place: venue, publisher_url: "https://example.org/event",
+                                  dtstart: 1.day.from_now, address:, online_address: create(:online_address),
+                                  image: Rack::Test::UploadedFile.new(file_fixture("good-cat-picture.jpg"), "image/jpeg"))
+      create(:event, organiser: partner, dtstart: 2.days.from_now, address:)
+      get event_url(full_event, host: "#{site.slug}.lvh.me")
 
-      back = Nokogiri::HTML(response.body).at_css("a.hero__back")
-      expect(back.text).to eq(I18n.t("events.show.back"))
-      expect(back[:href]).to eq(events_path)
+      html = Nokogiri::HTML(response.body)
+      # contact-name and organiser are for extension themes only; spec/requests/public/event_details_spec.rb covers them
+      expect(html.css('[data-scope="event-details"]').map { it["data-part"] }.uniq).to match_array(PlaceCal::Theming.contract["event-details"][:parts] - %w[contact-name organiser])
+      expect(ThemingTokens.read_by(html, "event-details") - PlaceCal::Theming.contract["event-details"][:tokens]).to be_empty
+    end
+
+    it "has no back link or neighbourhood line in the hero" do
+      get event_url(event, host: "#{site.slug}.lvh.me")
+      html = Nokogiri::HTML(response.body)
+
+      expect(html.at_css('[data-scope="hero"] a[href="/events"]')).to be_nil
+      expect(html.at_css('[data-scope="event"][data-part="detail"][data-variant="neighbourhood"]')).to be_nil
     end
   end
 
@@ -234,7 +376,7 @@ RSpec.describe "Public Events", type: :request do
 
     it "301-redirects to the canonical directory URL" do
       get event_url(offsite_event, host: "#{site.slug}.lvh.me")
-      expect(response).to redirect_to("https://placecal.org/events/#{offsite_event.id}")
+      expect(response).to redirect_to("https://placecal.org/events/#{offsite_event.to_param}")
       expect(response).to have_http_status(:moved_permanently)
     end
 
@@ -245,7 +387,7 @@ RSpec.describe "Public Events", type: :request do
 
     it "preserves the format so ics feed subscriptions keep working" do
       get event_url(offsite_event, host: "#{site.slug}.lvh.me", format: :ics)
-      expect(response).to redirect_to("https://placecal.org/events/#{offsite_event.id}.ics")
+      expect(response).to redirect_to("https://placecal.org/events/#{offsite_event.to_param}.ics")
     end
   end
 
@@ -411,6 +553,128 @@ RSpec.describe "Public Events", type: :request do
     end
   end
 
+  describe "GET /events/:id webpage button" do
+    let(:calendar) { create(:calendar, organiser: partner) }
+    let(:event) do
+      create(:event, organiser: partner, calendar:, address:, dtstart: 1.day.from_now, dtend: 1.day.from_now + 2.hours,
+                     publisher_url: "https://www.eventbrite.co.uk/e/1")
+    end
+
+    def button_text
+      get event_url(event, host: "#{site.slug}.lvh.me")
+      Nokogiri::HTML(response.body).css("a[href='https://www.eventbrite.co.uk/e/1']").map { it.text.strip }
+    end
+
+    it "says Book tickets when the calendar is on a ticketing platform" do
+      calendar.update_column(:importer_used, "eventbrite") # rubocop:disable Rails/SkipsModelValidations
+      expect(button_text).to include(I18n.t("events.show.book_tickets"))
+    end
+
+    it "says visit the webpage for other sources" do
+      calendar.update_column(:importer_used, "ical") # rubocop:disable Rails/SkipsModelValidations
+      expect(button_text).to include(I18n.t("events.show.visit_webpage"))
+    end
+
+    it "says visit the webpage for a cancelled event, even on a ticketing platform" do
+      calendar.update_column(:importer_used, "eventbrite") # rubocop:disable Rails/SkipsModelValidations
+      event.update!(status: "cancelled")
+      expect(button_text).to include(I18n.t("events.show.visit_webpage"))
+    end
+  end
+
+  describe "GET /events/:id ticket details" do
+    let(:calendar) { create(:calendar, organiser: partner) }
+    let(:webpage) { "https://example.org/ceilidh" }
+    let(:checkout) { "https://tickets.example.org/ceilidh" }
+    let(:event) do
+      create(:event, organiser: partner, calendar:, address:, dtstart: 1.day.from_now, dtend: 1.day.from_now + 2.hours, publisher_url: webpage)
+    end
+    let(:book) { I18n.t("events.show.book_tickets") }
+    let(:visit) { I18n.t("events.show.visit_webpage") }
+    let(:td_site) { create(:site, slug: "td-site", theme: "transdimension").tap { it.neighbourhoods << ward } }
+
+    def fetch(host)
+      get event_url(event, host:)
+      Nokogiri::HTML(response.body)
+    end
+
+    # Each button's words and where it goes, in page order
+    def buttons(host)
+      fetch(host).css("a[href='#{webpage}'], a[href='#{checkout}']").map { [it.text.strip, it[:href]] }
+    end
+
+    def importer(key) = calendar.update_column(:importer_used, key) # rubocop:disable Rails/SkipsModelValidations
+
+    before do
+      importer("ical")
+      td_site
+    end
+
+    { "a core site" => "test-site.lvh.me", "Trans Dimension" => "td-site.lvh.me", "the directory" => "lvh.me" }.each do |name, host|
+      context "on #{name}" do
+        it "shows an event with no ticket data as before: the webpage button and no price" do
+          html = fetch(host)
+          expect(buttons(host)).to eq([[visit, webpage]])
+          expect(html.css("[data-variant='tickets'], [data-icon-name='ticket']")).to be_empty
+        end
+
+        it "books from a separate ticket link and keeps the webpage button" do
+          event.update!(ticket_url: checkout)
+          expect(buttons(host)).to eq([[book, checkout], [visit, webpage]])
+        end
+
+        it "books from the ticket link when there is no webpage" do
+          event.update!(ticket_url: checkout, publisher_url: nil)
+          expect(buttons(host)).to eq([[book, checkout]])
+        end
+
+        it "keeps Book tickets on a ticketing platform's webpage with no ticket link" do
+          importer("eventbrite")
+          expect(buttons(host)).to eq([[book, webpage]])
+        end
+
+        it "only links the webpage, in its own words, once sold out" do
+          importer("eventbrite")
+          event.update!(ticket_url: checkout, sold_out: true)
+          expect(buttons(host)).to eq([[visit, webpage]])
+        end
+
+        it "links the ticket page in the webpage's words when sold out with no webpage" do
+          event.update!(ticket_url: checkout, publisher_url: nil, sold_out: true)
+          expect(buttons(host)).to eq([[visit, checkout]])
+        end
+
+        it "says a sold-out event's price and that it's sold out" do
+          event.update!(price_from: 7.5, price_currency: "GBP", sold_out: true)
+          expect(fetch(host).text).to include("From £7.50, sold out")
+        end
+
+        it "says Free for a free event" do
+          event.update!(price_from: 0)
+          expect(fetch(host).at_css("[data-icon-name='ticket']").parent.text.strip).to eq(I18n.t("events.tickets.free"))
+        end
+
+        it "shows nothing for an unknown sold-out state" do
+          event.update!(price_from: 5, price_currency: "GBP", sold_out: nil)
+          html = fetch(host)
+          expect(html.at_css("[data-icon-name='ticket']").parent.text.strip).to eq("From £5")
+          expect(html.text).not_to include(I18n.t("events.tickets.sold_out"))
+        end
+      end
+    end
+
+    it "puts the price on the details line of a site's event page" do
+      event.update!(price_from: 5, price_currency: "GBP")
+      expect(fetch("test-site.lvh.me").at_css("[data-scope='event'][data-part='detail'][data-variant='tickets']").text.strip).to eq("From £5")
+    end
+
+    it "labels the event's row in the events listing" do
+      event.update!(price_from: 5, price_currency: "GBP", sold_out: true)
+      get events_url(host: "test-site.lvh.me")
+      expect(Nokogiri::HTML(response.body).at_css("[data-variant='tickets']").text.strip).to eq(I18n.t("events.tickets.sold_out"))
+    end
+  end
+
   describe "GET /events/:id show content" do
     let(:event) do
       create(:event,
@@ -431,21 +695,15 @@ RSpec.describe "Public Events", type: :request do
     # here skips a level and axe reports heading-order.
     it "shows contact information section with consistent heading level" do
       get event_url(event, host: "#{site.slug}.lvh.me")
-      expect(response.body).to include("Contact information")
-      expect(response.body).to match(%r{<h2[^>]*>Contact information</h2>})
-      expect(response.body).to match(%r{<p class="contact_details__partner"><a href="/partners/[^"]+">})
+      expect(response.body).to include("Get in touch")
+      expect(response.body).to match(%r{<h2[^>]*>Get in touch</h2>})
+      expect(Nokogiri::HTML(response.body).at_css('[data-scope="event-details"][data-part="contact"] a[href^="/partners/"]')).to be_nil
     end
 
-    it "shows event address with consistent heading level" do
+    it "shows event location with consistent heading level" do
       get event_url(event, host: "#{site.slug}.lvh.me")
-      expect(response.body).to include("Event address")
-      expect(response.body).to match(%r{<h2[^>]*>Event address</h2>})
-    end
-
-    it "shows event organiser with consistent heading level" do
-      get event_url(event, host: "#{site.slug}.lvh.me")
-      expect(response.body).to include("Event organiser")
-      expect(response.body).to match(%r{<h2[^>]*>Event organiser</h2>})
+      expect(response.body).to include("Event location")
+      expect(response.body).to match(%r{<h2[^>]*>Event location</h2>})
     end
 
     it "includes Event JSON-LD structured data" do
@@ -456,6 +714,37 @@ RSpec.describe "Public Events", type: :request do
       expect(event_ld).to be_present
       expect(event_ld["name"]).to eq("Community Workshop")
       expect(event_ld["startDate"]).to match(/^\d{4}-\d{2}-\d{2}T/)
+    end
+
+    context "when the event is cancelled" do
+      before { event.update!(status: "cancelled") }
+
+      it "says so above the details and marks it cancelled in the JSON-LD" do
+        get event_url(event, host: "#{site.slug}.lvh.me")
+        expect(response.body).to include(I18n.t("events.show.status_notice.cancelled"))
+        expect(Nokogiri::HTML(response.body).at_css("h1")[:class]).to include("line-through")
+        expect(Nokogiri::HTML(response.body).css(".line-through time.dt-start")).to be_present
+
+        json_ld_blocks = response.body.scan(%r{<script type="application/ld\+json">(.+?)</script>}m)
+        event_ld = json_ld_blocks.map { |m| JSON.parse(m[0]) }.find { |d| d["@type"] == "Event" }
+        expect(event_ld["eventStatus"]).to eq("https://schema.org/EventCancelled")
+      end
+
+      it "marks it cancelled in the iCal feed" do
+        get event_url(event, host: "#{site.slug}.lvh.me", format: :ics)
+        expect(response.body).to include("STATUS:CANCELLED")
+      end
+
+      it "keeps it in the events list, labelled" do
+        get events_url(host: "#{site.slug}.lvh.me")
+        expect(Nokogiri::HTML(response.body).at_css("[data-scope='event-status'][data-variant='cancelled']")).to be_present
+        expect(response.body).to include("Community Workshop")
+      end
+    end
+
+    it "gives an event that is going ahead no status in the iCal feed" do
+      get event_url(event, host: "#{site.slug}.lvh.me", format: :ics)
+      expect(response.body).not_to include("STATUS:")
     end
 
     it "includes site-level WebSite JSON-LD" do
@@ -479,7 +768,6 @@ RSpec.describe "Public Events", type: :request do
       get event_url(99_999, host: "lvh.me")
       expect(response).to have_http_status(:not_found)
       expect(response.body).to include(I18n.t("shared.resource_not_found.title"))
-      expect(response.body).to include("Not found")
     end
   end
 
@@ -487,6 +775,19 @@ RSpec.describe "Public Events", type: :request do
     it "serves directory events page on base domain" do
       get events_url(host: "lvh.me")
       expect(response).to be_successful
+    end
+
+    it "shows the total result count when events are paginated" do
+      create_list(:event, 41,
+                  organiser: partner,
+                  dtstart: 1.day.from_now,
+                  dtend: 1.day.from_now + 2.hours,
+                  address:)
+
+      get events_url(host: "lvh.me", params: { period: "future" })
+
+      expect(response).to be_successful
+      expect(response.body).to include(I18n.t("directory.events.index.results.count", count: 41, period: ""))
     end
 
     it "serves event page on base domain" do
@@ -547,7 +848,7 @@ RSpec.describe "Public Events", type: :request do
     it "still titles the organiser card when the organiser has no contact details" do
       organiser = create(:partner, name: "Contactless Org", address:,
                                    public_email: nil, public_phone: nil, url: nil,
-                                   facebook_link: nil, twitter_handle: nil, instagram_handle: nil)
+                                   social_links: [])
       event = create(:event, organiser:, dtstart: 1.day.from_now, address:)
       get event_url(event, host: "lvh.me")
       expect(response).to be_successful
@@ -590,12 +891,49 @@ RSpec.describe "Public Events", type: :request do
       create(:future_event, organiser: north_partner, summary: "Northern Social")
     end
 
+    context "with the iCal feed" do
+      let(:host) { "regions.lvh.me" }
+
+      before do
+        region_site.tags << south_tag
+        south_partner.tags << south_tag
+        create(:future_event, organiser: south_partner, summary: "Southern Social")
+      end
+
+      it "only has the selected region's events" do
+        get events_url(host:, format: :ics, region: north_tag.slug)
+
+        expect(response.body).to include("Northern Social")
+        expect(response.body).not_to include("Southern Social")
+      end
+
+      it "has every region's events when none is selected" do
+        get events_url(host:, format: :ics)
+
+        expect(response.body).to include("Northern Social", "Southern Social")
+      end
+
+      it "does not reuse one region's feed for another" do
+        get events_url(host:, format: :ics, region: north_tag.slug)
+        get events_url(host:, format: :ics, region: south_tag.slug), headers: { "If-None-Match" => response.headers["ETag"] }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Southern Social")
+      end
+
+      it "subscribes to the region on screen" do
+        get events_url(host:, region: north_tag.slug)
+
+        expect(response.body).to match(%r{href="webcal://#{host}[^"]*/events\.ics\?region=#{north_tag.slug}"})
+      end
+    end
+
     context "when the site has one partnership tag" do
       it "does not show the region control" do
         get events_url(host: "regions.lvh.me")
 
         expect(response).to be_successful
-        expect(response.body).not_to include("region-filter")
+        expect(response.body).not_to include('data-scope="region-filter"')
       end
     end
 
@@ -609,7 +947,7 @@ RSpec.describe "Public Events", type: :request do
       it "shows the region control" do
         get events_url(host: "regions.lvh.me")
 
-        expect(response.body).to include("region-filter")
+        expect(response.body).to include('data-scope="region-filter"')
         expect(response.body).to include("North")
       end
 
@@ -691,7 +1029,7 @@ RSpec.describe "Public Events", type: :request do
     it "shows the filter when events span two neighbourhoods" do
       get events_url(host: "wards.lvh.me", period: "future")
 
-      expect(response.body).to include("filters__group--neighbourhood")
+      expect(response.body).to include('data-scope="filter" data-part="group" data-variant="neighbourhood"')
     end
 
     it "is left out when the theme turns it off", :theme_registry do
@@ -701,7 +1039,7 @@ RSpec.describe "Public Events", type: :request do
       get events_url(host: "wards.lvh.me", period: "future")
 
       expect(response).to be_successful
-      expect(response.body).not_to include("filters__group--neighbourhood")
+      expect(response.body).not_to include('data-scope="filter" data-part="group" data-variant="neighbourhood"')
     end
   end
 end

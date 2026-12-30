@@ -56,7 +56,7 @@ class ApplicationController < ActionController::Base
   end
 
   def resource_not_found
-    render Views::Shared::ResourceNotFound.new, status: :not_found
+    render Views::Shared::ResourceNotFound.new(directory: directory_request?), status: :not_found
   end
 
   def not_acceptable
@@ -68,7 +68,7 @@ class ApplicationController < ActionController::Base
   end
 
   def session_expired
-    flash[:danger] = 'Your session has expired. Please sign in again.'
+    flash[:danger] = t('devise.failure.session_expired')
     redirect_to new_user_session_path
   end
 

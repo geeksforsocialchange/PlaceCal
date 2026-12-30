@@ -128,13 +128,22 @@ module Admin
 
     def destroy
       authorize @partner
-      @partner.destroy
-      respond_to do |format|
-        format.html do
-          flash[:success] = 'Partner was successfully destroyed.'
-          redirect_to admin_partners_url
+      if @partner.destroy
+        respond_to do |format|
+          format.html do
+            flash[:success] = t('.success')
+            redirect_to admin_partners_url
+          end
+          format.json { head :no_content }
         end
-        format.json { head :no_content }
+      else
+        respond_to do |format|
+          format.html do
+            flash[:danger] = t('.failure', errors: @partner.errors.full_messages.to_sentence)
+            redirect_to edit_admin_partner_path(@partner)
+          end
+          format.json { render json: { errors: @partner.errors.full_messages }, status: :unprocessable_content }
+        end
       end
     end
 
@@ -159,8 +168,8 @@ module Admin
       exact_match = Partner.where('lower(name) = ?', name).first
 
       # Find similar partners (fuzzy match) - limit to 5 for performance
-      similar = Partner.where('lower(name) LIKE ?', "%#{name}%")
-                       .or(Partner.where('lower(name) LIKE ?', "%#{name.split.first}%"))
+      similar = Partner.where('lower(name) LIKE ?', "%#{Partner.sanitize_sql_like(name)}%")
+                       .or(Partner.where('lower(name) LIKE ?', "%#{Partner.sanitize_sql_like(name.split.first)}%"))
                        .where.not(id: exact_match&.id)
                        .limit(5)
                        .pluck(:id, :name)
@@ -280,10 +289,10 @@ module Admin
 
     # Override ApplicationController#set_partner with eager loading for admin forms
     def set_partner
-      @partner = Partner.friendly
-                        .includes(:calendars, :users, :facilities, :categories,
-                                  :service_areas, address: :neighbourhood)
-                        .find(params[:id])
+      partners = Partner.friendly.includes(:service_areas, address: :neighbourhood)
+      # Only the edit form's tabs list these; saving never reads them
+      partners = partners.includes(:calendars, :users, :facilities, :categories) if action_name == 'edit'
+      @partner = partners.find(params[:id])
     end
 
     def user_not_authorized

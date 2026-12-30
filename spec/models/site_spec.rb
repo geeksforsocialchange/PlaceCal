@@ -232,11 +232,26 @@ RSpec.describe Site, type: :model do
       expect(external.canonical_url).to eq("https://fruitsaladevents.placecal.org")
     end
 
+    it "keeps partner and event pages on a served domain, else the directory" do
+      expect(described_class.permalink_base_url_for(plain)).to eq(Site::DIRECTORY_URL)
+      expect(described_class.permalink_base_url_for(served)).to eq("https://transdimension.uk")
+      expect(described_class.permalink_base_url_for(external)).to eq(Site::DIRECTORY_URL)
+      expect(described_class.permalink_base_url_for(nil)).to eq(Site::DIRECTORY_URL)
+    end
+
     it "sends people to any domain, served or external" do
       expect(plain.public_url).to eq("https://hulme.placecal.org")
       expect(served.public_url).to eq("https://transdimension.uk")
       expect(served_www.public_url).to eq("https://www.queerleeds.lgbt")
       expect(external.public_url).to eq("https://fruitsaladevents.co.uk")
+    end
+
+    it "links to a partner by slug where PlaceCal serves the site, and by ID on an external website" do
+      partner = build_stubbed(:partner, slug: "t4tunes")
+
+      expect(plain.partner_page_url(partner)).to eq("https://hulme.placecal.org/partners/t4tunes")
+      expect(served.partner_page_url(partner)).to eq("https://transdimension.uk/partners/t4tunes")
+      expect(external.partner_page_url(partner)).to eq("https://fruitsaladevents.co.uk/partners/#{partner.id}")
     end
 
     it "displays the public URL without its scheme" do

@@ -2,9 +2,28 @@
 
 module CalendarImporter::Events
   class LinkedDataEvent < Base
-    EXCLUDED_STATUSES = %w[EventCancelled EventPostponed].freeze
+    imports title: 'name', description: 'description', start_time: 'startDate', end_time: 'endDate', repeats: nil,
+            location: %w[location.address location.name], webpage: 'url', online_link: nil, status: 'eventStatus',
+            image: 'image', source_categories: 'keywords', source_organiser: %w[organizer performer],
+            ticket_url: 'offers.url', price: %w[offers.price offers.lowPrice offers.priceCurrency], sold_out: 'offers.availability'
 
-    attr_reader :uid, :start_time, :end_time, :summary, :description, :location, :status
+    STATUSES = { 'EventCancelled' => 'cancelled', 'EventPostponed' => 'postponed' }.freeze
+    SCHEMA_ORG = %r{\A(https?://schema\.org/|schema:)}
+    # Not in Parsers::Base::CONTEXT, so compacting leaves them under their full IRI
+    KEYWORDS = 'http://schema.org/keywords'
+    PERFORMER = 'http://schema.org/performer'
+    OFFERS = 'http://schema.org/offers'
+    PRICE = 'http://schema.org/price'
+    LOW_PRICE = 'http://schema.org/lowPrice'
+    HIGH_PRICE = 'http://schema.org/highPrice'
+    PRICE_CURRENCY = 'http://schema.org/priceCurrency'
+    AVAILABILITY = 'http://schema.org/availability'
+    SOLD_OUT = %w[SoldOut OutOfStock].freeze
+
+    attr_reader :uid, :start_time, :end_time, :summary, :description, :location
+
+    alias dtstart start_time
+    alias dtend end_time
 
     def initialize(data)
       super
@@ -15,7 +34,7 @@ module CalendarImporter::Events
       @end_time = parse_timestamp(read_value_of(data, 'end_date'))
       @summary = data['name']
       @location = extract_location(data)
-      @status = data['http://schema.org/eventStatus']
+      @event_status = data['http://schema.org/eventStatus']
 
       # Repeating events share a URL, so we need to add the starttime as a param.
       # Otherwise, PlaceCal will assume they're all the same event and update instead of create.
@@ -40,6 +59,8 @@ module CalendarImporter::Events
       return if loc.blank?
 
       address = loc['address']
+      # Some sites (dice.fm) give the address as one line of text, postcode included
+      return address.strip.presence || loc['name'] if address.is_a?(String)
       return loc['name'] unless address.is_a?(Hash)
 
       # Build full address from components
@@ -53,10 +74,6 @@ module CalendarImporter::Events
       components.join(', ').presence || loc['name']
     end
 
-    def attributes
-      valid? && in_future? && not_cancelled? && super
-    end
-
     def valid?
       @url.present? &&
         @start_time.present? &&
@@ -68,18 +85,99 @@ module CalendarImporter::Events
       @start_time.present? && (@start_time > DateTime.now)
     end
 
-    # eventStatus is optional; postponed events have no date set yet, so the startDate shown would be wrong.
-    def not_cancelled?
-      status = @status.is_a?(Hash) ? @status['@id'] : @status
-      EXCLUDED_STATUSES.exclude?(status.to_s.sub(%r{\A(https?://schema\.org/|schema:)}, ''))
-    end
-
-    def occurrences_between(*)
-      [Dates.new(start_time, end_time)]
+    # eventStatus is optional; a postponed event keeps its old startDate, so it's shown on that date as postponed
+    def status
+      value = @event_status.is_a?(Hash) ? @event_status['@id'] : @event_status
+      STATUSES.fetch(value.to_s.sub(SCHEMA_ORG, ''), 'scheduled')
     end
 
     def publisher_url
       @event['url']
+    end
+
+    # schema.org image is a URL, an ImageObject, or a list of either
+    def image_url
+      image = Array.wrap(@event['image_url']).first
+      image.is_a?(Hash) ? image['@id'] || image['url'] : image
+    end
+
+    # keywords is one comma-separated string, or a list of strings or DefinedTerms
+    def source_categories
+      keywords = @event[KEYWORDS]
+      return keywords.split(',') if keywords.is_a?(String)
+
+      Array.wrap(keywords).flat_map { |keyword| named(keyword) }
+    end
+
+    # Older OutSavvy pages name the organiser only as a performer; a performer that is a person or band is the act
+    def source_organiser
+      names_of(@event['organiser']) || names_of(Array.wrap(@event[PERFORMER]).select { |node| organization?(node) })
+    end
+
+    def ticket_url
+      (offers + single_offers).filter_map { |offer| offer['url'].presence }.first
+    end
+
+    # Each ticket's own price, preferring tickets still on sale; an AggregateOffer's lowPrice only without them
+    def price_from
+      priced = single_offers.select { |offer| value_of(offer[PRICE]).present? }
+      on_sale = priced.reject { |offer| sold_out_offer?(offer) }
+      prices = (on_sale.presence || priced).filter_map { |offer| Base.price(value_of(offer[PRICE])) }
+      prices = offers.reject { |offer| placeholder_range?(offer) }.filter_map { |offer| Base.price(value_of(offer[LOW_PRICE])) } if prices.empty?
+      prices.min
+    end
+
+    def price_currency
+      (single_offers + offers).filter_map { |offer| value_of(offer[PRICE_CURRENCY]).presence }.first
+    end
+
+    # Sold out when every stated availability is SoldOut or OutOfStock, which OutSavvy also gives once sales close
+    def sold_out
+      stated = offers.filter_map { |offer| availability(offer) }
+      stated = single_offers.filter_map { |offer| availability(offer) } if stated.empty?
+      stated.all? { |value| SOLD_OUT.include?(value) } if stated.any?
+    end
+
+    private
+
+    def offers
+      Array.wrap(@event[OFFERS]).grep(Hash)
+    end
+
+    # The tickets inside each AggregateOffer, and each offer that has none
+    def single_offers
+      offers.flat_map { |offer| Array.wrap(offer[OFFERS]).grep(Hash).presence || [offer] }
+    end
+
+    # OutSavvy sends a range of 0 to 0 with no tickets when it has nothing to sell
+    def placeholder_range?(offer)
+      [LOW_PRICE, HIGH_PRICE].all? { |key| Base.price(value_of(offer[key]))&.zero? }
+    end
+
+    def sold_out_offer?(offer)
+      SOLD_OUT.include?(availability(offer))
+    end
+
+    def availability(offer)
+      value_of(offer[AVAILABILITY]).to_s.sub(SCHEMA_ORG, '').presence
+    end
+
+    def value_of(value)
+      value.is_a?(Hash) ? value['@value'] || value['@id'] : value
+    end
+
+    def names_of(nodes)
+      Base.clean_list(Array.wrap(nodes).flat_map { |node| named(node) }).join(', ').presence
+    end
+
+    def organization?(node)
+      node.is_a?(Hash) && Array.wrap(node['@type']).any? { |type| type.to_s.sub(SCHEMA_ORG, '') == 'Organization' }
+    end
+
+    def named(node)
+      return [node] unless node.is_a?(Hash)
+
+      Array.wrap(node.key?('@value') ? node['@value'] : node['name']).map { |name| name.is_a?(Hash) ? name['@value'] : name }
     end
   end
 end

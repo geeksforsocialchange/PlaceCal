@@ -94,7 +94,7 @@ class User < ApplicationRecord
 
   has_many :tags_users, dependent: :destroy
   has_many :tags, through: :tags_users
-  has_many :partnerships, -> { where(type: 'Partnership') }, through: :tags_users, source: :tag
+  has_many :partnerships, through: :tags_users, source: :tag, class_name: 'Partnership'
 
   # ==== Uploaders ====
   mount_uploader :avatar, AvatarUploader
@@ -264,6 +264,12 @@ class User < ApplicationRecord
     tags.any? { |tag| tag[:type] == 'Partnership' }
   end
 
+  # Stops at the first role found, unlike admin_roles, as the admin sidebar asks on every page
+  # @return [Boolean]
+  def any_admin_role?
+    root? || national_admin? || editor? || neighbourhood_admin? || partner_admin? || partnership_admin? || site_admin?
+  end
+
   # @return [String] comma-separated list of active admin role names
   def admin_roles
     types = []
@@ -291,7 +297,7 @@ class User < ApplicationRecord
 
     return true unless neighbourhood_admin?
 
-    res = Geocoder.search(postcode).first&.data
+    res = PostcodeLookup.call_or_nil(postcode)
     return false unless res
 
     neighbourhood = Neighbourhood.find_from_postcodesio_response(res)

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # In order for a parser to be recognized, it must be added
-# to the PARSERS constant list in app/models/calendar_parser.rb.
+# to CalendarImporter::CalendarImporter::PARSERS.
 # Parent parser classes should not be added.
 
 module CalendarImporter::Parsers
@@ -9,27 +9,52 @@ module CalendarImporter::Parsers
     include CalendarImporter::Exceptions
 
     PUBLIC = true
+    # A ticketing platform, whose event pages are where people book
+    TICKETING = false
+    # How open the source's format is: one of TIERS
+    TIER = nil
+    TIERS = %i[gold silver bronze].freeze
     NAME = ''
+    # The source's page under HANDBOOK_SOURCES_URL
+    HANDBOOK_PAGE = nil
+    HANDBOOK_SOURCES_URL = 'https://handbook.placecal.org/reference/supported-calendar-sources'
     KEY = ''
 
-    # Third-party event sources intermittently return rate-limit (429) and
-    # server-error (5xx) responses. These are transient upstream failures, not
-    # problems with our request, so they're worth retrying with backoff before
-    # giving up (see AppSignal incidents #311/#331 for the Eventbrite case that
-    # motivated this). 408 Request Timeout is included as a transient network
-    # hiccup. This is the HTTParty (status-code) view of "transient"; the
-    # RestClient/SDK exception-class equivalent is Eventbrite::TRANSIENT_HTTP_ERRORS
-    # — keep the two in sync when adding a status.
+    # Upstream hiccups (timeout, rate limit, server errors) worth retrying with backoff
     TRANSIENT_HTTP_STATUSES = [408, 429, 500, 502, 503, 504].freeze
     HTTP_MAX_RETRIES = 3
     HTTP_RETRY_BACKOFF = 2 # seconds, multiplied by the attempt number
     HTTP_MAX_REDIRECTS = 5
     JSON_LD_CONTEXT_HOSTS = %w[schema.org www.schema.org].freeze
 
+    def self.handbook_url
+      "#{HANDBOOK_SOURCES_URL}/#{self::HANDBOOK_PAGE}" if self::HANDBOOK_PAGE
+    end
+
     def self.requires_api_token?
       false
     end
-    Output = Struct.new(:events, :checksum_changed, :checksum, :notices)
+
+    # @return [Hash] this source's entry in the public sources list
+    def self.as_source
+      field_map = event_class.field_map
+      {
+        key: self::KEY, name: self::NAME, domains: self::DOMAINS, handbook_page: self::HANDBOOK_PAGE,
+        tier: self::TIER, ticketing: self::TICKETING, requires_api_token: requires_api_token?,
+        imports: CalendarImporter::Events::Base::FIELDS.keys.select { |field| field_map[field].present? }
+      }
+    end
+
+    # @return [Class] the CalendarImporter::Events class this parser builds its events from
+    def self.event_class
+      raise NotImplementedError
+    end
+
+    # Parsers that read an API skip the check that the source page is reachable.
+    def self.skips_source_check?
+      requires_api_token?
+    end
+    Output = Struct.new(:events, :checksum_changed, :checksum)
 
     CONTEXT = {
       'geo' => 'http://schema.org/geo',
@@ -68,17 +93,8 @@ module CalendarImporter::Parsers
       calendar.source =~ allowlist_pattern
     end
 
-    # Run a block, retrying transient HTTP failures with a linear backoff before
-    # giving up. Two retry triggers are supported so this works across the
-    # different HTTP clients the parsers use:
-    #
-    #   retry_on: a list of exception classes to retry (e.g. RestClient's typed
-    #             5xx/429 errors, raised by the Eventbrite SDK).
-    #   retry_if: a predicate on the block's return value (e.g. an HTTParty
-    #             response whose .code is a transient status).
-    #
-    # Once retries are exhausted the last exception is re-raised (or the last
-    # result returned) so the caller decides how to degrade.
+    # Retries exceptions in retry_on, and results retry_if matches, with a linear backoff.
+    # Once retries run out it re-raises the last exception or returns the last result.
     def self.with_http_retries(context, retry_on: [], retry_if: nil, max_retries: HTTP_MAX_RETRIES)
       attempt = 0
 
@@ -116,6 +132,7 @@ module CalendarImporter::Parsers
       @from = options.delete(:from)
       @to = options.delete(:to)
       @force_import = options.delete(:force_import)
+      @report = options.delete(:report) || CalendarImporter::ImportReport.new
     end
 
     # Downloads the feed and parses it unless its checksum is unchanged (or the import is forced).
@@ -123,15 +140,13 @@ module CalendarImporter::Parsers
       data = download_calendar
       checksum = digest(data)
       checksum_changed = @calendar.last_checksum != checksum
-      return Output.new([], false, checksum, []) if !@force_import && !checksum_changed
+      return Output.new([], false, checksum) if !@force_import && !checksum_changed
 
-      Output.new(import_events_from(data), checksum_changed, checksum, notices)
+      Output.new(import_events_from(data), checksum_changed, checksum)
     end
 
-    # Problems with individual events that were skipped while parsing the feed
-    def notices
-      @notices ||= []
-    end
+    # @return [CalendarImporter::ImportReport] where problems with individual events skipped while parsing are added
+    attr_reader :report
 
     # @abstract Subclass is expect to implmement #download_calendar
     # @!method download_calendar
@@ -249,11 +264,12 @@ module CalendarImporter::Parsers
     end
 
     def self.parse_ld_json(url)
+      parse_ld_json_document(Nokogiri::HTML(read_http_source(url)))
+    end
+
+    def self.parse_ld_json_document(doc)
       register_schema_org_context!
 
-      response_body = read_http_source(url)
-
-      doc = Nokogiri::HTML(response_body)
       data_nodes = doc.xpath('//script[@type="application/ld+json"]')
 
       data_nodes.reduce([]) do |out, node|

@@ -11,8 +11,7 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
       pointer: today,
       period: "day",
       sort: "time",
-      repeating: "on",
-      today_url: "/events/2022/11/8?period=day&sort=time&repeating=on#paginator",
+      today_url: "/events/2022/11/8?period=day&sort=time#paginator",
       today: false
     }
   end
@@ -88,30 +87,44 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
       expect(page).to have_css("input[type='hidden'][name='sort'][value='time']", visible: :all)
     end
 
-    it "includes repeating hidden field" do
+    it "carries no event type fields for the default, beyond the panel's own blank one" do
       render_inline(described_class.new(**base_attrs))
 
-      expect(page).to have_css("input[type='hidden'][name='repeating'][value='on']", visible: :all)
+      expect(page.all("input[type='hidden'][name='types[]']", visible: :all).map(&:value)).to eq([""])
+    end
+
+    it "carries the ticked event types, one set for the date picker" do
+      render_inline(described_class.new(**base_attrs, types: EventTypes.new(%w[one_off long_running])))
+
+      picker = page.all("input[type='hidden'][name='types[]'][data-date-picker-target='types']", visible: :all)
+      expect(picker.map(&:value)).to eq(%w[one_off long_running])
+    end
+
+    it "carries a blank event type when none are ticked" do
+      render_inline(described_class.new(**base_attrs, types: EventTypes.new([])))
+
+      picker = page.all("input[type='hidden'][name='types[]'][data-date-picker-target='types']", visible: :all)
+      expect(picker.map(&:value)).to eq([""])
     end
   end
 
   describe "active state on the filter toggle" do
-    it "is absent with the default sort, period and repeating" do
+    it "is absent with the default sort, period and event types" do
       render_inline(described_class.new(**base_attrs))
 
-      expect(page).to have_no_css(".filters__toggle-button--active")
+      expect(page).to have_no_css("[data-part='toggle-button'][data-state='active']")
     end
 
     it "marks the toggle when the sort is not the default" do
       render_inline(described_class.new(**base_attrs, sort: "summary"))
 
-      expect(page).to have_css("button.filters__toggle-button--active")
+      expect(page).to have_css("button[data-part='toggle-button'][data-state='active']")
     end
 
-    it "marks the toggle when only one-off events are shown" do
-      render_inline(described_class.new(**base_attrs, repeating: "off"))
+    it "marks the toggle when an event type is unticked" do
+      render_inline(described_class.new(**base_attrs, types: EventTypes.new(%w[one_off repeating])))
 
-      expect(page).to have_css("button.filters__toggle-button--active")
+      expect(page).to have_css("button[data-part='toggle-button'][data-state='active']")
     end
   end
 
@@ -125,7 +138,7 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
     it "is absent with the defaults" do
       render_inline(described_class.new(**base_attrs, period: "future"))
 
-      expect(page).to have_no_css(".filters__applied")
+      expect(page).to have_no_css("[data-scope='event-filter'][data-part='applied']")
     end
 
     it "sends the picker to a single day" do
@@ -137,14 +150,15 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
     it "names a picked date on the from-this-date listing" do
       render_inline(described_class.new(**base_attrs, period: "future", pointer: today + 5))
 
-      expect(page).to have_css(".filters__applied", text: "From Sun 13 Nov")
+      expect(page).to have_css("[data-scope='event-filter'][data-part='applied']", text: "From Sun 13 Nov")
       expect(page).to have_link("Reset filters", href: "/events#paginator")
     end
 
-    it "names the day, the sort and the repeats setting, with a reset link" do
-      render_inline(described_class.new(**base_attrs, sort: "summary", repeating: "off"))
+    it "names the day, the sort and the hidden event types, with a reset link" do
+      render_inline(described_class.new(**base_attrs, sort: "summary", types: EventTypes.new(%w[repeating])))
 
-      expect(page).to have_css(".filters__applied", text: "Showing today, Sorted by name, One-off events only")
+      expect(page).to have_css("[data-scope='event-filter'][data-part='applied']",
+                               text: "Showing today, Sorted by name, One-off events hidden, Long-running events hidden")
       expect(page).to have_link("Reset filters", href: "/events#paginator")
     end
   end
@@ -213,32 +227,31 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
       end
     end
 
-    describe "repeating options" do
-      it "renders All events option" do
+    describe "event type checkboxes" do
+      it "offers a labelled group of checkboxes, all ticked by default" do
         render_inline(described_class.new(**base_attrs))
 
-        expect(page).to have_field("repeating_on", type: "radio")
-        expect(page).to have_text("All events")
+        group = page.find("[data-part='group'][data-variant='types'][role='group'][aria-label='Event types']")
+        expect(group).to have_checked_field("One-off events", type: "checkbox")
+        expect(group).to have_checked_field("Regular events", type: "checkbox")
+        expect(group).to have_checked_field("Long-running events", type: "checkbox")
+        expect(group).to have_css("input[type='hidden'][name='types[]'][value='']", visible: :all)
       end
 
-      it "renders Only one-off events option" do
-        render_inline(described_class.new(**base_attrs))
+      it "ticks only the chosen types" do
+        render_inline(described_class.new(**base_attrs, types: EventTypes.new(%w[long_running])))
 
-        expect(page).to have_field("repeating_off", type: "radio")
-        expect(page).to have_text("Only one-off events")
+        expect(page).to have_unchecked_field("One-off events")
+        expect(page).to have_unchecked_field("Regular events")
+        expect(page).to have_checked_field("Long-running events")
       end
 
-      it "renders Only repeating events option" do
+      it "draws the checkboxes and the radio buttons at one size in the theme's colour" do
         render_inline(described_class.new(**base_attrs))
 
-        expect(page).to have_field("repeating_only", type: "radio")
-        expect(page).to have_text("Only repeating events")
-      end
-
-      it "checks current repeating option" do
-        render_inline(described_class.new(**base_attrs))
-
-        expect(page).to have_checked_field("repeating_on")
+        inputs = page.all("[data-part='dropdown'] input[type='radio'], [data-part='dropdown'] input[type='checkbox']", visible: :all)
+        expect(inputs.map { it[:type] }.uniq).to contain_exactly("radio", "checkbox")
+        expect(inputs.map { it[:class].split }).to all(include("size-4", "accent-primary"))
       end
     end
   end
@@ -304,19 +317,19 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
     it "shows neighbourhood filter when multiple neighbourhoods have events" do
       render_inline(described_class.new(**future_attrs, site:))
 
-      expect(page).to have_selector("button span.filters__toggle-label", text: "Neighbourhood")
+      expect(page).to have_selector("button span[data-part='toggle-label']", text: "Neighbourhood")
     end
 
     it "shows selected neighbourhood name when a neighbourhood is selected" do
       render_inline(described_class.new(**future_attrs, site:, selected_neighbourhood: ward1.id.to_s))
 
-      expect(page).to have_selector("button span.filters__toggle-value", text: ward1.name)
+      expect(page).to have_selector("button span[data-part='toggle-value']", text: ward1.name)
     end
 
-    it "gives the neighbourhood dropdown its own group class alongside filters__group" do
+    it "marks the neighbourhood dropdown's group with its variant" do
       render_inline(described_class.new(**future_attrs, site:))
 
-      expect(page).to have_css("div.filters__group.filters__group--neighbourhood")
+      expect(page).to have_css("div[data-scope='filter'][data-part='group'][data-variant='neighbourhood']")
     end
 
     it "does not show neighbourhood filter when only one neighbourhood has events" do
@@ -333,7 +346,7 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
 
       render_inline(described_class.new(**future_attrs, site: single_site))
 
-      expect(page).not_to have_selector("button span.filters__toggle-label", text: "Neighbourhood")
+      expect(page).not_to have_selector("button span[data-part='toggle-label']", text: "Neighbourhood")
     end
 
     context "with the event_neighbourhood_filter theme setting" do
@@ -345,7 +358,7 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
         Current.theme = PlaceCal::Theme.new(:fixture)
         render_inline(described_class.new(**future_attrs, site:, query:))
 
-        expect(page).to have_css("div.filters__group--neighbourhood")
+        expect(page).to have_css("div[data-scope='filter'][data-part='group'][data-variant='neighbourhood']")
         expect(query).to have_received(:neighbourhoods_with_counts)
       end
 
@@ -353,7 +366,7 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
         Current.theme = PlaceCal::Theme.new(:fixture).tap { |theme| theme.event_neighbourhood_filter false }
         render_inline(described_class.new(**future_attrs, site:, query:))
 
-        expect(page).to have_no_css(".filters__group--neighbourhood")
+        expect(page).to have_no_css("[data-scope='filter'][data-part='group'][data-variant='neighbourhood']")
         expect(query).not_to have_received(:neighbourhoods_with_counts)
       end
     end
@@ -374,7 +387,7 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
     it "renders seven day links plus All upcoming" do
       render_inline(described_class.new(**day_strip_attrs))
 
-      expect(page).to have_css("nav.day-strip a", count: 8)
+      expect(page).to have_css("nav[data-part='day-strip'] a", count: 8)
       expect(page).to have_link("Today")
       expect(page).to have_link("Tomorrow")
       expect(page).to have_link("All upcoming")
@@ -395,11 +408,17 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
       expect(page).to have_link("All upcoming", href: "/events?period=future#paginator")
     end
 
-    it "carries non-default sort and repeating in the links" do
-      render_inline(described_class.new(**day_strip_attrs, sort: "summary", repeating: "off"))
+    it "carries non-default sort and event types in the links" do
+      render_inline(described_class.new(**day_strip_attrs, sort: "summary", types: EventTypes.new(%w[one_off repeating])))
 
-      expect(page).to have_link("Today", href: "/events/2022/11/8?period=day&repeating=off&sort=summary#paginator")
-      expect(page).to have_link("All upcoming", href: "/events?period=future&repeating=off&sort=summary#paginator")
+      expect(page).to have_link("Today", href: "/events/2022/11/8?period=day&sort=summary&types%5B%5D=one_off&types%5B%5D=repeating#paginator")
+      expect(page).to have_link("All upcoming", href: "/events?period=future&sort=summary&types%5B%5D=one_off&types%5B%5D=repeating#paginator")
+    end
+
+    it "carries a blank event type in the links when none are ticked" do
+      render_inline(described_class.new(**day_strip_attrs, types: EventTypes.new([])))
+
+      expect(page).to have_link("All upcoming", href: "/events?period=future&types%5B%5D=#paginator")
     end
 
     it "highlights the current day" do
@@ -423,18 +442,18 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
       expect(page).to have_css("a[aria-current='true']", text: "All upcoming")
     end
 
-    it "gives the All upcoming item its own class hook, leaving day items with theirs" do
+    it "marks the All upcoming item with its own variant of the day strip item" do
       render_inline(described_class.new(**day_strip_attrs))
 
-      expect(page).to have_css("li.day-strip__all", count: 1)
-      expect(page).to have_css("nav.day-strip li.shrink-0", count: 8)
+      expect(page).to have_css("li[data-part='day-strip-item'][data-variant='all']", count: 1)
+      expect(page).to have_css("li[data-part='day-strip-item']", count: 8)
     end
 
     it "does not render the toggles row" do
       render_inline(described_class.new(**day_strip_attrs))
 
       expect(page).to have_no_button("Pick a date")
-      expect(page).to have_no_css("div.filters__toggles")
+      expect(page).to have_no_css("div[data-part='toggles']")
     end
   end
 
@@ -442,7 +461,7 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
     it "is the default when no theme asks for the day strip" do
       render_inline(described_class.new(**base_attrs))
 
-      expect(page).not_to have_css("nav.day-strip")
+      expect(page).not_to have_css("nav[data-part='day-strip']")
       expect(page).to have_button("Go to date")
     end
 
@@ -450,7 +469,7 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
       render_inline(described_class.new(**base_attrs))
 
       expect(page).to have_no_button("Pick a date")
-      expect(page).to have_no_css("div.filters__toggles")
+      expect(page).to have_no_css("div[data-part='toggles']")
     end
   end
 
@@ -464,16 +483,16 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
     it "renders the day strip" do
       render_inline(described_class.new(**base_attrs))
 
-      expect(page).to have_css("nav.day-strip")
+      expect(page).to have_css("nav[data-part='day-strip']")
       expect(page).to have_link("Today")
       expect(page).to have_link("All upcoming")
     end
 
-    it "renders the sort and date toggles side by side in filters__toggles" do
+    it "renders the sort and date toggles side by side in the toggles row" do
       render_inline(described_class.new(**base_attrs))
 
-      expect(page).to have_css("div.filters__toggles button", text: "Filter and sort")
-      expect(page).to have_css("div.filters__toggles button", text: "Pick a date")
+      expect(page).to have_css("div[data-part='toggles'] button", text: "Filter and sort")
+      expect(page).to have_css("div[data-part='toggles'] button", text: "Pick a date")
     end
 
     it "labels the date toggle Pick a date instead of Go to date" do
@@ -497,11 +516,11 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
   end
 
   describe "filter groups" do
-    it "groups the sort, period and repeating options separately" do
+    it "groups the sort, period and event type options separately" do
       render_inline(described_class.new(**base_attrs))
 
-      groups = page.all("div.filters__group").map { |group| group.all("input[type='radio']").map { |radio| radio[:name] }.uniq }
-      expect(groups).to eq([["sort"], ["period"], ["repeating"]])
+      groups = page.all("div[data-scope='event-filter'][data-part='group']").map { |group| group.all("input:not([type='hidden'])").map { |input| input[:name] }.uniq }
+      expect(groups).to eq([["sort"], ["period"], ["types[]"]])
     end
   end
 
@@ -526,18 +545,18 @@ RSpec.describe Components::Sites::EventFilter, type: :component do
       end
     end
 
-    context "with repeating off" do
-      let(:attrs) { base_attrs.merge(repeating: "off") }
+    context "with repeating events unticked" do
+      let(:attrs) { base_attrs.merge(types: EventTypes.new(%w[one_off long_running])) }
 
-      it "checks hide repeats option" do
+      it "leaves the repeating box unticked" do
         render_inline(described_class.new(**attrs))
 
-        expect(page).to have_checked_field("repeating_off")
+        expect(page).to have_unchecked_field("types_repeating")
       end
     end
   end
 
-  # Components::RegionFilter's own rendering is covered by its component spec.
+  # Components::Sites::RegionFilter's own rendering is covered by its component spec.
   # What is EventFilter's is carrying the selection through the filter forms.
   describe "region filter" do
     let(:north) { create(:partnership, name: "North") }

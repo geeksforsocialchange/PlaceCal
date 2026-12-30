@@ -19,10 +19,7 @@ module PartnerJsonLd
     data['email'] = public_email if public_email.present?
     data['image'] = image.url if image?
 
-    same_as = [twitter_url, instagram_url]
-    same_as << "https://facebook.com/#{facebook_link}" if facebook_link.present?
-    same_as = same_as.compact
-    data['sameAs'] = same_as if same_as.any?
+    data['sameAs'] = social_links if social_links.any?
 
     if address
       postal_address = address.to_json_ld
@@ -112,10 +109,10 @@ module PartnerJsonLd
     data['event'] = upcoming.map do |event|
       entry = {
         '@type' => 'Event',
-        '@id' => "#{base_url}/events/#{event.id}",
+        '@id' => "#{base_url}/events/#{event.to_param}",
         'name' => event.summary,
         'startDate' => event.dtstart.in_time_zone('Europe/London').iso8601,
-        'eventStatus' => 'https://schema.org/EventScheduled',
+        'eventStatus' => event.json_ld_event_status,
         'eventAttendanceMode' => event.json_ld_attendance_mode
       }
       entry['endDate'] = event.dtend.in_time_zone('Europe/London').iso8601 if event.dtend

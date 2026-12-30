@@ -1,290 +1,156 @@
 # frozen_string_literal: true
 
-# Table on wide screens, stacked cards under 900px. No JavaScript.
 class Views::Join::Pricing < Views::Join::Base
-  TIER_KEYS = %i[community organisation institution].freeze
-
-  # Same illustrations the rollout steps use on the old Our Story page.
-  ROLLOUT_ART = %w[
-    home/our_story/training.png
-    home/our_story/not_together.png
-    home/our_story/use_existing_tools.png
-    home/our_story/current_software.png
-  ].freeze
+  PACKAGES = %i[you_run we_run].freeze
+  EXTRAS = { theme: :app_window, apps: :code, development: :users, translation: :languages }.freeze
+  THEME_EXAMPLE_URL = 'https://transdimension.uk'
 
   def view_template
     content_for(:title) { t('join.pricing.title') }
     content_for(:description) { t('join.pricing.description') }
 
     render_hero
-    render_tiers
+    render_packages
+    render_includes
+    render_joining
     render_extras
-    render_rollout
     render_faq
+    render_cta(heading: t('join.pricing.cta.heading'), body: t('join.pricing.cta.body'))
   end
 
   private
 
   def render_hero
-    section(class: 'bg-secondary py-10') do
-      div(class: 'container-public') do
-        breadcrumb([t('join.nav.pricing')], on_secondary: true)
-        div(class: 'flex items-center justify-between gap-8') do
-          div do
-            div(class: 'allcaps-label text-foreground-dark mb-2') { t('join.pricing.eyebrow') }
-            h1(class: 'join-headline m-0') { t('join.pricing.title') }
+    Join::Section(band: :salmon) do
+      Join::Columns() do |c|
+        c.column(8) do
+          UI::Stack(gap: :md) do
+            UI::Kicker() { t('join.pricing.eyebrow') }
+            h1(class: 'join-headline text-foreground-darker') { t('join.pricing.heading') }
+            UI::Text(variant: :intro) { t('join.pricing.lede') }
           end
-          image_tag('home/our_story/collective_ownership.png', alt: '',
-                                                               class: 'hidden md:block shrink-0 w-36 xl:w-48 h-auto')
         end
       end
     end
   end
 
-  def render_tiers
-    section(class: 'py-10') do
-      div(class: 'container-public') do
-        render_compare_table
-        render_tier_cards
-        render_starter_strip
-        div(class: 'text-center mt-7') do
-          UI::Button(variant: :join, size: :lg, href: join_demo_path) { t('join.pricing.cta') }
-        end
+  def render_packages
+    Join::Section(aria_label: t('join.pricing.aria_label')) do
+      Join::Columns(align: :stretch) do |c|
+        PACKAGES.each { |key| c.column(6, fill: true) { render_package(key) } }
       end
     end
   end
 
-  # Hidden under 900px so it never squishes: the cards take over there.
-  def render_compare_table
-    div(class: 'hidden lg:block') do
-      table(class: 'w-full border-collapse table-fixed') do
-        caption(class: 'sr-only') { t('join.pricing.table.caption') }
-        colgroup do
-          col(class: 'w-1/4')
-          TIER_KEYS.each { col }
+  def render_package(key)
+    scope = "join.pricing.packages.#{key}"
+    UI::Card(tag: :article, variant: :cream, padding: :xl) do
+      UI::Stack(gap: :sm_md) do
+        UI::Heading(size: :section, tone: :strong, spacing: :none) { t("#{scope}.name") }
+        UI::Cluster(gap: :xl, row_gap: :xs, align: :baseline) do
+          price(t("#{scope}.setup_price"), t('join.pricing.setup'))
+          price(t("#{scope}.monthly_price"), t('join.pricing.monthly'))
         end
-        thead do
-          tr do
-            td
-            TIER_KEYS.each { |tier| render_tier_column_header(tier) }
-          end
-        end
-        tbody do
-          t('join.pricing.rows').each { |row| render_compare_row(row) }
-          tr do
-            th(scope: 'colgroup', colspan: 4,
-               class: 'allcaps-label text-secondary-strong text-left px-4 pt-6 pb-2 border-b-2 border-rules') do
-              t('join.pricing.table.support_heading')
+        UI::Text(tone: :strong) { strong { t("#{scope}.who") } }
+        UI::Text() { t("#{scope}.what") }
+        dl(class: 'm-0 mt-2') do
+          t("#{scope}.rows").each do |row|
+            div(class: 'flex justify-between gap-4 py-3 border-t-2 border-rules') do
+              dt(class: 'font-regular') { row[:label] }
+              dd(class: 'm-0 font-bold text-foreground-dark text-right') { row[:value] }
             end
           end
-          t('join.pricing.support_rows').each { |row| render_compare_row(row) }
         end
       end
     end
   end
 
-  def render_tier_column_header(tier)
-    th(scope: 'col', class: 'text-left align-top px-4 pb-4 border-b-2 border-foreground') do
-      div(class: 'allcaps-label text-secondary-strong') { t("join.pricing.tiers.#{tier}.name") }
-      p(class: 'font-serif text-base leading-tight text-foreground mt-2 mb-2.5 min-h-[2.4em]') do
-        t("join.pricing.tiers.#{tier}.who")
-      end
-      div(class: 'font-serif text-stat leading-none text-foreground whitespace-nowrap') do
-        span(class: 'text-detail text-tertiary') { "#{t('join.pricing.from')} " } if tier_from?(tier)
-        plain t("join.pricing.tiers.#{tier}.price")
-        span(class: 'text-detail text-tertiary') { t('join.pricing.per_month') }
-      end
-      div(class: 'text-sm text-tertiary mt-2 whitespace-nowrap') { t("join.pricing.tiers.#{tier}.setup") }
+  def price(amount, label)
+    p(class: 'm-0 font-serif text-subhead leading-tight text-foreground-dark') do
+      plain amount
+      whitespace
+      span(class: 'font-sans font-bold text-detail text-foreground') { label }
     end
   end
 
-  def render_compare_row(row)
-    tr do
-      th(scope: 'row', class: 'text-left align-top font-bold text-foreground text-base px-4 py-3.5 border-b border-rules') do
-        row[:label]
-      end
-      row[:values].each do |value|
-        td(class: 'align-top px-4 py-3.5 border-b border-rules text-base leading-normal') do
-          case value
-          when true then included_mark
-          when false then excluded_mark
-          else plain value
+  def render_includes
+    Join::Section(band: :tint) do
+      UI::Stack(gap: :xl) do
+        section_heading(t('join.pricing.includes.heading'))
+        Join::Columns(as: :ul) do |c|
+          t('join.pricing.includes.items').each do |item|
+            c.column(4, as: :li) { p(class: 'm-0 pt-5 border-t-4 border-primary font-serif text-xl leading-snug') { item } }
           end
         end
       end
     end
   end
 
-  def included_mark
-    tick
-    span(class: 'sr-only') { t('join.pricing.table.included') }
-  end
-
-  def excluded_mark
-    span(class: 'text-rules text-md', aria_hidden: 'true') { '–' }
-    span(class: 'sr-only') { t('join.pricing.table.not_included') }
-  end
-
-  def tick(size: 20)
-    svg(width: size.to_s, height: size.to_s, viewBox: '0 0 24 24', fill: 'none',
-        stroke: 'currentColor', stroke_width: '2.5', stroke_linecap: 'round', stroke_linejoin: 'round',
-        class: 'inline-flex shrink-0 text-secondary-deep', aria_hidden: 'true') do |s|
-      s.polyline(points: '20 6 9 17 4 12')
-    end
-  end
-
-  # Mobile (<900px): one stacked card per paid tier. No buttons on cards.
-  def render_tier_cards
-    div(class: 'grid gap-4 lg:hidden') do
-      TIER_KEYS.each { |tier| render_tier_card(tier) }
-    end
-  end
-
-  def render_tier_card(tier)
-    UI::Card(tag: :article, padding: :lg, class: 'flex flex-col') do
-      div(class: 'allcaps-label text-secondary-strong') { t("join.pricing.tiers.#{tier}.name") }
-      p(class: 'font-serif text-lg leading-snug text-foreground mt-2.5 mb-3') do
-        t("join.pricing.tiers.#{tier}.who_card")
-      end
-      div(class: 'font-serif text-3xl leading-none text-foreground') do
-        span(class: 'block text-detail text-tertiary mb-0.5') { t('join.pricing.from') } if tier_from?(tier)
-        plain t("join.pricing.tiers.#{tier}.price")
-        span(class: 'text-detail text-tertiary') { " #{t('join.pricing.per_month')}" }
-      end
-      div(class: 'text-sm text-tertiary mt-1.5 pb-4 border-b-2 border-rules mb-4') do
-        t("join.pricing.tiers.#{tier}.setup_card")
-      end
-      div(class: 'text-sm text-tertiary mb-4') do
-        b(class: 'font-serif font-regular text-md text-foreground') { t("join.pricing.tiers.#{tier}.spec_strong") }
-        plain t("join.pricing.tiers.#{tier}.spec_rest")
-      end
-      ul(class: 'list-none p-0 m-0 flex flex-col gap-2.5') do
-        t("join.pricing.tiers.#{tier}.bullets").each do |bullet|
-          li(class: 'flex gap-2.5 text-detail leading-snug') do
-            tick(size: 18)
-            plain bullet
+  def render_joining
+    Join::Section() do
+      Join::Columns() do |c|
+        c.column(8) do
+          UI::Stack(gap: :md, align: :start) do
+            section_heading(t('join.pricing.joining.heading'))
+            t('join.pricing.joining.paragraphs').each { |paragraph| UI::Text(measure: :prose_md) { paragraph } }
+            UI::Button(variant: :ink_outline, href: "#{apex_url}/partnerships") { t('join.pricing.joining.cta') }
           end
         end
-      end
-    end
-  end
-
-  # The free tier is deliberately pulled out of the comparison, not a
-  # fourth column.
-  def render_starter_strip
-    UI::Card(variant: :featured, tag: :aside, padding: :lg, class: 'mt-6 flex flex-col lg:flex-row lg:items-center gap-x-10 gap-y-3') do
-      div(class: 'shrink-0') do
-        div(class: 'allcaps-label text-secondary-strong') { t('join.pricing.starter.name') }
-        div(class: 'font-serif text-2xl leading-tight text-foreground') { t('join.pricing.starter.price') }
-      end
-      div do
-        t('join.pricing.starter.body').each_with_index do |paragraph, index|
-          p(class: "text-base leading-relaxed text-foreground max-w-(--width-prose) mb-0 #{index.zero? ? 'mt-0' : 'mt-2.5'}") do
-            paragraph
-          end
-        end
+        c.column(4) { Join::Quote(text: t('join.pricing.joining.quote'), by: t('join.pricing.joining.quote_by')) }
       end
     end
   end
 
   def render_extras
-    section(class: 'py-10 bg-cream') do
-      div(class: 'container-public') do
-        UI::Heading(class: 'mt-0 mb-7') { t('join.pricing.extras.heading') }
-        div(class: 'grid lg:grid-cols-2 gap-4') do
-          t('join.pricing.extras.addons').each { |addon| render_addon(addon) }
-          render_training_addon
-        end
-      end
-    end
-  end
-
-  def render_addon(addon)
-    UI::Card(padding: :lg, class: 'flex flex-col') do
-      UI::Heading(level: 3, size: :subhead, class: 'mt-0 mb-1.5') { addon[:title] }
-      p(class: 'text-base leading-relaxed text-tertiary mt-0 mb-4') { addon[:body] }
-      div(class: 'font-serif text-xl text-foreground mt-auto') do
-        plain t('join.pricing.extras.poa')
-        small(class: 'block font-sans text-sm font-semibold text-tertiary mt-0.5') do
-          t('join.pricing.extras.poa_note')
-        end
-      end
-    end
-  end
-
-  def render_training_addon
-    training = t('join.pricing.extras.training')
-    UI::Card(padding: :lg, class: 'flex flex-col') do
-      UI::Heading(level: 3, size: :subhead, class: 'mt-0 mb-1.5') { training[:title] }
-      p(class: 'text-base leading-relaxed text-tertiary mt-0 mb-2') { training[:body] }
-      ul(class: 'list-none p-0 mt-auto mb-0') do
-        training[:rows].each do |row|
-          muted = row[:standard] ? 'text-tertiary' : ''
-          li(class: 'flex justify-between items-baseline py-2 border-b border-rules last:border-b-0 text-detail') do
-            span(class: muted) { row[:label] }
-            span(class: "font-serif text-md #{muted}") { row[:amount] }
+    Join::Section(band: :cream) do
+      UI::Stack(gap: :xl) do
+        Join::Columns() do |c|
+          c.column(8) do
+            UI::Stack(gap: :md) do
+              section_heading(t('join.pricing.extras.heading'))
+              UI::Text() { t('join.pricing.extras.intro') }
+            end
           end
         end
-      end
-    end
-  end
-
-  # The shared four-step rollout as a vertical timeline: a tan spine down
-  # the rail, trimmed to start and end at the first and last circles.
-  def render_rollout
-    section(class: 'py-10') do
-      div(class: 'container-public') do
-        UI::Heading(class: 'mt-0 mb-4') { t('join.rollout.heading') }
-        div(class: 'max-w-(--width-prose-lg)') do
-          t('join.rollout.steps').each_with_index do |step, index|
-            render_rollout_step(step, index)
-          end
+        Join::Columns(align: :stretch) do |c|
+          EXTRAS.each { |key, icon_name| c.column(6, fill: true) { render_extra(key, icon_name) } }
         end
       end
     end
   end
 
-  def render_rollout_step(step, index)
-    div(class: 'group/step grid grid-cols-rollout md:grid-cols-rollout-wide gap-x-5 md:gap-x-9 items-center py-6') do
-      div(class: 'relative self-stretch row-span-2 md:row-span-1 flex justify-center') do
-        # The spine runs through the row padding so the steps join up, and stops at the first and last circles.
-        span(class: 'absolute -inset-y-6 group-first/step:top-1/2 group-last/step:bottom-1/2 left-1/2 -translate-x-1/2 w-0.5 bg-rules')
-        div(class: 'relative z-1 self-center size-11 md:size-14 rounded-full bg-secondary text-foreground-dark grid place-items-center font-serif text-lg md:text-2xl') do
-          plain (index + 1).to_s
-        end
-      end
-      div(class: 'col-start-2 md:col-start-auto mb-3 md:mb-0 flex justify-start md:justify-center') do
-        image_tag(ROLLOUT_ART[index], alt: '', class: 'w-32 md:w-42 h-auto') if ROLLOUT_ART[index]
-      end
-      div(class: 'col-start-2 md:col-start-auto') do
-        UI::Heading(level: 3, size: :subhead, class: 'mt-0 mb-1') { step[:title] }
-        p(class: 'text-base leading-relaxed text-tertiary m-0') { step[:body] }
+  def render_extra(key, icon_name)
+    UI::Card(padding: :lg) do
+      UI::Stack(gap: :sm) do
+        span(class: 'text-secondary-strong') { icon(icon_name, size: '8') }
+        UI::Heading(level: 3, size: :card, tone: :strong) { t("join.pricing.extras.#{key}.title") }
+        UI::Text() { extra_body(key) }
       end
     end
   end
 
-  # Native details/summary, no JS; the first item starts open.
+  def extra_body(key)
+    return t("join.pricing.extras.#{key}.body") unless key == :theme
+
+    link = view_context.link_to(t('join.pricing.extras.theme.link_text'), THEME_EXAMPLE_URL, class: UI::Link.css)
+    raw(t('join.pricing.extras.theme.body_html', link:))
+  end
+
   def render_faq
-    section(class: 'py-10 bg-cream') do
-      div(class: 'container-public') do
-        UI::Heading(class: 'mt-0 mb-4') { t('join.pricing.faq.heading') }
-        div(class: 'max-w-(--width-prose-lg)') do
-          t('join.pricing.faq.items').each_with_index do |item, index|
-            details(class: 'group border-b-2 border-rules', open: index.zero?) do
-              summary(class: 'cursor-pointer list-none py-4 font-serif text-lg text-foreground flex justify-between items-center gap-4 ' \
-                             'details-marker:hidden') do
-                plain item[:question]
-                span(class: 'font-sans font-bold text-2xl text-secondary-strong transition-transform group-open:rotate-45', aria_hidden: 'true') { '+' }
+    Join::Section() do
+      Join::Columns() do |c|
+        c.column(4) { UI::Stack() { section_heading(t('join.pricing.faq.heading')) } }
+        c.column(8) do
+          dl(class: 'm-0 flex flex-col gap-7') do
+            t('join.pricing.faq.items').each do |item|
+              div do
+                dt(class: 'font-serif text-xl leading-snug text-foreground-dark') { item[:question] }
+                dd(class: 'm-0 mt-1.5 max-w-(--width-prose-md)') { item[:answer] }
               end
-              p(class: 'mt-0 pb-4 text-base leading-relaxed text-tertiary max-w-(--width-prose)') { item[:answer] }
             end
           end
         end
       end
     end
-  end
-
-  def tier_from?(tier)
-    I18n.exists?("join.pricing.tiers.#{tier}.from")
   end
 end

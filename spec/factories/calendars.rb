@@ -9,10 +9,11 @@
 #  calendar_state       :string           default("idle")
 #  checksum_updated_at  :datetime
 #  critical_error       :text
+#  default_description  :text
+#  feed_empty_since     :datetime
 #  import_started_at    :datetime
 #  importer_mode        :string           default("auto")
 #  importer_used        :string
-#  is_working           :boolean          default(TRUE), not null
 #  last_checksum        :string
 #  last_import_at       :datetime
 #  name                 :string           not null

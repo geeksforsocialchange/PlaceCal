@@ -6,6 +6,7 @@ module MapHelper
       {}.tap do |pin|
         pin[:position] = [mrkr[:lat], mrkr[:lon]]
         pin[:anchor] = link_to(mrkr[:name], partner_path(mrkr[:id]), data: { turbo_frame: '_top', turbo_action: 'replace' }) if mrkr[:id]
+        pin[:label] = mrkr[:name] if mrkr[:name].present?
       end
     end
 
@@ -17,18 +18,25 @@ module MapHelper
       shadowUrl: image_path('icons/map/map-shadow.png'),
       markers: group_colocated_markers(data_for_markers),
       styleUrl: map_style_url,
-      styleClass: map_style_class(data_for_markers, style_mode, compact_mode)
+      styleClass: map_style_class(data_for_markers, style_mode, compact_mode),
+      zoomIn: t('components.map.zoom_in'),
+      zoomOut: t('components.map.zoom_out')
     }.to_json.html_safe
   end
 
-  SINGLE_CLASSES = %w[map--single border-5 border-rules rounded-card overflow-hidden z-0].freeze
+  # :multiple or :single, from the style asked for or else the number of points.
+  def map_layout(points, style_mode)
+    style_mode == :multi || (style_mode != :single && points.compact.length > 1) ? :multiple : :single
+  end
+
+  SINGLE_CLASSES = %w[border-5 border-rules rounded-card overflow-hidden z-0].freeze
   # A multi-point map keeps its full height even when compact.
-  MULTIPLE_CLASSES = %w[h-(--height-map-full) border-t-10 border-map-stripe-second shadow-map-stripe].freeze
+  MULTIPLE_CLASSES = %w[h-(--height-map-full)].freeze
 
   private
 
   def map_style_class(points, style_mode, compact_mode)
-    multiple = style_mode == :multi || (style_mode != :single && points.length > 1)
+    multiple = map_layout(points, style_mode) == :multiple
     # One class per entry: the leaflet controller adds them with classList.add.
     out = multiple ? MULTIPLE_CLASSES.dup : SINGLE_CLASSES.dup
     out << 'h-(--height-map-compact)' if compact_mode && !multiple
@@ -40,8 +48,10 @@ module MapHelper
       next group.first if group.length == 1
 
       anchors = group.filter_map { |m| m[:anchor] }
+      labels = group.filter_map { |m| m[:label] }
       merged = { position: }
       merged[:anchor] = safe_join(anchors, tag.br) if anchors.any?
+      merged[:label] = labels.join(', ') if labels.any?
       merged
     end
   end

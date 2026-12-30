@@ -41,7 +41,7 @@ on:
         type: string
         default: main
       chrome:
-        description: "Install headless Chrome, for an extension with system specs"
+        description: "Install Playwright's Chromium, for an extension with system specs"
         required: false
         type: boolean
         default: false
@@ -148,7 +148,7 @@ jobs:
         run: echo "version=$(cat PlaceCal/.ruby-version)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Ruby (version from core's .ruby-version)
-        uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ steps.ruby.outputs.version }}
           bundler-cache: true
@@ -157,7 +157,7 @@ jobs:
       # The request specs render core's layout, which links core's built CSS,
       # so core's assets have to be built the way core's own CI builds them.
       - name: Set up Node for core
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: PlaceCal/.node-version
           cache: yarn
@@ -172,32 +172,27 @@ jobs:
         run: |
           bin/yarn run build:all
 
-      # No yarn cache here: the post-job save would collide with the key the
-      # core step above already saved under, and log a cache warning for
-      # nothing. Core's node_modules is the bigger of the two.
-      - name: Set up Node for the extension
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: theme/package.json
-
+      # Core's Node runs the whole job, so a theme's stale engines pin mustn't fail it.
       - name: Install the extension's JS dependencies
         working-directory: theme
+        env:
+          YARN_IGNORE_ENGINES: "true"
         run: yarn install --frozen-lockfile
 
       # An extension ships its CSS prebuilt, so the Dockerfile needs no build
       # step for it. That only holds if the committed build is current.
       - name: Fail if the committed CSS build is stale
         working-directory: theme
+        env:
+          YARN_IGNORE_ENGINES: "true"
         run: yarn run css-check
 
-      # Only for an extension with system specs, which drive headless Chrome
-      # through Selenium the way core's system suite does.
-      - name: Install Chrome for the system specs
+      # Only for an extension with system specs, which drive Playwright's
+      # Chromium the way core's system suite does.
+      - name: Install Playwright Chromium for the system specs
         if: inputs.chrome
-        id: setup-chrome
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # latest
-        with:
-          chrome-version: stable
+        working-directory: PlaceCal
+        run: yarn playwright install --with-deps --only-shell chromium
 
       - name: RuboCop
         working-directory: theme
@@ -210,5 +205,3 @@ jobs:
       - name: RSpec
         working-directory: theme
         run: bundle exec rspec
-        env:
-          BROWSER_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}

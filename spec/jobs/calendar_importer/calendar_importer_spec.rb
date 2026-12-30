@@ -3,7 +3,26 @@
 require "rails_helper"
 
 RSpec.describe CalendarImporter::CalendarImporter do
+  describe "PARSERS" do
+    let(:keys) { described_class::PARSERS.map { |parser| parser::KEY } }
+
+    it "gives every parser a key" do
+      expect(described_class::PARSERS.select { |parser| parser::KEY.blank? }).to be_empty
+    end
+
+    it "gives every parser a different key" do
+      expect(keys.tally.select { |_key, count| count > 1 }.keys).to be_empty
+    end
+  end
+
   describe "#parser" do
+    it "reads a Luma calendar feed as iCal without fetching it" do
+      calendar = Calendar.new(source: "https://api.lu.ma/ics/get?entity=calendar&id=cal-8tfFZUVfInFAcNa", importer_mode: "auto")
+
+      expect(described_class.new(calendar).parser).to eq(CalendarImporter::Parsers::Ics)
+      expect(a_request(:any, /.*/)).not_to have_been_made
+    end
+
     context "with webcal calendars" do
       let(:url) { "webcal://p24-calendars.icloud.com/published/2/WvhkIr4F3oBQrToPU-lkO6WwDTpzNTpENs-Qtbo48FhhrAfDp3gkIal2XPd5eUVO0LLERrehetRzj43c6zvbotf9_DNI6heKXBejvAkz8JQ" }
 
@@ -71,29 +90,6 @@ RSpec.describe CalendarImporter::CalendarImporter do
           events = output.events
 
           expect(events.count).to eq(0)
-        end
-      end
-    end
-
-    context "with manchester uni calendars" do
-      let(:url) { "http://events.manchester.ac.uk/f3vf/calendar/tag:martin_harris_centre/view:list/p:q_details/calml.xml" }
-
-      it "imports manchester uni calendars" do
-        VCR.use_cassette("Martin_Harris_Centre", allow_playback_repeats: true) do
-          calendar = create(:calendar, name: "Martin Harris Centre", source: url)
-
-          parser_class = described_class.new(calendar).parser
-          output = parser_class.new(calendar).calendar_to_events
-          events = output.events
-
-          expect(events.count).to eq(3)
-          expect(events.first.summary).to eq("Technical tours of the Martin Harris Centre for Music and Drama")
-          expect(events.last.summary).to eq("KIDNAP@20: The Art of Incarceration")
-
-          # Feed gives bare local times; during BST they must come out as +01:00, not UTC
-          first = events.first.occurrences_between(nil, nil).first
-          expect(first.start_time).to eq(Time.zone.parse("2018-07-04 10:00:00"))
-          expect(first.start_time.utc_offset).to eq(3600)
         end
       end
     end
@@ -287,14 +283,62 @@ RSpec.describe CalendarImporter::CalendarImporter do
       end
     end
 
+    it "auto-detects when the importer mode is blank" do
+      VCR.use_cassette("heart_of_torbay") do
+        calendar = create(:calendar, name: "Heart of Torbay", source: "https://www.heartoftorbaycic.com/events", importer_mode: "auto")
+        calendar.importer_mode = ""
+
+        expect(described_class.new(calendar).parser::KEY).to eq("ld-json")
+      end
+    end
+
     it "raises error for unhandled calendar sources" do
       VCR.use_cassette("gfsc_studio") do
         calendar = build(:calendar, name: "GFSC Studio", source: "https://gfsc.studio", importer_mode: "auto")
 
         expect do
-          described_class.new(calendar).parser
+          described_class.new(calendar).check_source!
         end.to raise_error(CalendarImporter::Exceptions::UnsupportedFeed)
       end
+    end
+  end
+
+  describe "manual selection" do
+    let(:columba_ics) { "https://events.manchester.ac.uk/f3vf/calendar/tag:whitworth/view:list/p:q_details/calendar.ics" }
+
+    it "picks the parser whose key is the importer mode" do
+      calendar = build(:calendar, source: columba_ics, importer_mode: "ical")
+      expect(described_class.new(calendar).parser).to eq(CalendarImporter::Parsers::Ics)
+    end
+
+    it "detects the parser when the mode's importer has been removed" do
+      calendar = build(:calendar, source: columba_ics, importer_mode: "manchester-uni")
+      expect(described_class.new(calendar).parser).to eq(CalendarImporter::Parsers::Ics)
+    end
+  end
+
+  describe "ticketing platforms" do
+    it "are the sources whose event pages sell tickets" do
+      ticketing = described_class::PARSERS.select { it::TICKETING }.map { it::KEY }
+      expect(ticketing).to contain_exactly("eventbrite", "outsavvy", "residentadvisor", "ticket-solve", "ticketsource", "tickettailor")
+    end
+  end
+
+  describe ".new" do
+    it "makes no HTTP request" do
+      calendar = build(:calendar, source: "https://example.com/events.ics")
+
+      described_class.new(calendar)
+
+      expect(a_request(:any, //)).not_to have_been_made
+    end
+  end
+
+  describe "a set importer mode on a URL for a parser that skips the source check" do
+    it "picks the parser the URL matches" do
+      calendar = build(:calendar, source: "https://www.tickettailor.com/events/testorg", importer_mode: "ical")
+
+      expect(described_class.new(calendar).parser).to eq(CalendarImporter::Parsers::Tickettailor)
     end
   end
 
@@ -303,7 +347,7 @@ RSpec.describe CalendarImporter::CalendarImporter do
       calendar = build(:calendar, source: "")
 
       expect do
-        described_class.new(calendar)
+        described_class.new(calendar).check_source!
       end.to raise_error(CalendarImporter::Exceptions::UnsupportedFeed, /missing/)
     end
 
@@ -311,7 +355,7 @@ RSpec.describe CalendarImporter::CalendarImporter do
       calendar = build(:calendar, source: "hts://example,com")
 
       expect do
-        described_class.new(calendar)
+        described_class.new(calendar).check_source!
       end.to raise_error(CalendarImporter::Exceptions::UnsupportedFeed, /not a valid URL/)
     end
   end
@@ -322,6 +366,7 @@ RSpec.describe CalendarImporter::CalendarImporter do
 
       # This should not make any HTTP requests - if it did, VCR would raise
       importer = described_class.new(calendar)
+      importer.check_source!
       expect(importer.parser).to eq(CalendarImporter::Parsers::Tickettailor)
     end
 
@@ -329,7 +374,16 @@ RSpec.describe CalendarImporter::CalendarImporter do
       calendar = build(:calendar, source: "https://www.ticketsource.co.uk/some-venue")
 
       importer = described_class.new(calendar)
+      importer.check_source!
       expect(importer.parser).to eq(CalendarImporter::Parsers::Ticketsource)
+    end
+
+    it "skips HTTP reachability check for Resident Advisor URLs" do
+      calendar = build(:calendar, source: "https://ra.co/promoters/73787")
+
+      importer = described_class.new(calendar)
+      importer.check_source!
+      expect(importer.parser).to eq(CalendarImporter::Parsers::ResidentAdvisor)
     end
 
     it "still performs HTTP reachability check for other URLs" do
@@ -337,7 +391,7 @@ RSpec.describe CalendarImporter::CalendarImporter do
         calendar = build(:calendar, source: "https://example.com/")
 
         expect do
-          described_class.new(calendar)
+          described_class.new(calendar).check_source!
         end.to raise_error(CalendarImporter::Exceptions::InaccessibleFeed)
       end
     end

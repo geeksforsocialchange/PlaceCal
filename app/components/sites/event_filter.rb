@@ -1,10 +1,33 @@
 # frozen_string_literal: true
 
 class Components::Sites::EventFilter < Components::Base
+  theme_scope :event_filter,
+              parts: {
+                toggles: 'The row holding the filter-and-sort toggle and the date toggle, in the day-strip style.',
+                filter: 'The wrapper of one filter: the neighbourhood filter or the filter-and-sort menu.',
+                form: 'The form inside each filter.',
+                toggle: 'The row holding a toggle button: the date picker or the filter-and-sort menu.',
+                toggle_button: 'A toggle button. The variant says which. On filter-and-sort, the state says when something is applied ' \
+                               'and aria-expanded whether the panel is open.',
+                link: 'The underlined label inside a toggle button, and the Today link.',
+                dropdown: 'The filter-and-sort panel. The state says whether it is open.',
+                group: 'One group of options in the panel: the sort and period radio buttons, or the event type checkboxes.',
+                option: 'One radio button or checkbox, and its label.',
+                label: 'An option\'s label.',
+                applied: 'The line saying what is applied, with its reset link. Only when something is.',
+                applied_reset: 'The link that clears what is applied.',
+                day_strip: 'The strip of day links, each a pill, ending with All upcoming.',
+                day_strip_list: 'The list of days inside the strip.',
+                day_strip_item: 'One day of the strip, holding its pill. The last is All upcoming (see the variant).'
+              },
+              variants: { toggle_button: %i[date sort], group: %i[sort period types], day_strip_item: %i[all] },
+              states: { toggle_button: %i[active], dropdown: %i[open closed] },
+              tokens: %i[--color-background --color-foreground --color-primary --color-rules --color-rules-dark --font-sans --shadow-dropdown]
+
   prop :pointer, Date
   prop :period, _Nilable(String), default: nil
   prop :sort, _Nilable(String), default: nil
-  prop :repeating, _Nilable(String), default: nil
+  prop :types, ::EventTypes, default: -> { ::EventTypes.all }
   prop :today_url, String
   prop :today, _Boolean, default: false
   prop :site, _Nilable(::Site), default: nil
@@ -29,7 +52,7 @@ class Components::Sites::EventFilter < Components::Base
   end
 
   def view_template
-    RegionFilter(tags: @region_tags, selected: @selected_region)
+    Sites::RegionFilter(tags: @region_tags, selected: @selected_region)
     case Current.theme.event_filter_style
     when :day_strip_with_date_picker
       render_toggles_row
@@ -57,14 +80,14 @@ class Components::Sites::EventFilter < Components::Base
   # (#3368: the day-strip-with-date-picker style needs "Filter events" and
   # "Pick a date" next to each other, with the day strip underneath).
   def render_toggles_row
-    div(class: 'filters__toggles') do
+    div(**part(:toggles)) do
       render_sort_filter
       render_date_toggle
     end
   end
 
   def render_date_picker
-    div(class: "#{Sites::Filter::TOGGLE} pointer-coarse:relative", data: { controller: 'date-picker' }) do
+    div(**part(:toggle, class: "#{Sites::Filter::TOGGLE} pointer-coarse:relative", data: { controller: 'date-picker' })) do
       render_today_link
       render_goto_date_button
       render_date_picker_fields
@@ -75,9 +98,8 @@ class Components::Sites::EventFilter < Components::Base
   # button and hidden field, minus the Today link, since the day strip
   # already carries a Today button of its own.
   def render_date_toggle
-    div(class: "#{Sites::Filter::TOGGLE} pointer-coarse:relative", data: { controller: 'date-picker' }) do
-      render_goto_date_button(button_class: 'filters__toggle-button--date',
-                              label: t('filters.pick_a_date'))
+    div(**part(:toggle, class: "#{Sites::Filter::TOGGLE} pointer-coarse:relative", data: { controller: 'date-picker' })) do
+      render_goto_date_button(variant: :date, label: t('filters.pick_a_date'))
       render_date_picker_fields
     end
   end
@@ -85,14 +107,14 @@ class Components::Sites::EventFilter < Components::Base
   def render_today_link
     return if @today
 
-    link_to(t('filters.today'), @today_url, class: "#{Sites::Breadcrumb::LINK} filters__link mr-2", data: { turbo_frame: 'events-browser', turbo_action: 'advance' })
+    link_to(t('filters.today'), @today_url, **part(:link, class: "#{Sites::Breadcrumb::LINK} mr-2", data: { turbo_frame: 'events-browser', turbo_action: 'advance' }))
   end
 
-  def render_goto_date_button(button_class: nil, label: t('filters.go_to_date'))
-    button(type: 'button', class: [button_class, Sites::Filter::TOGGLE_BUTTON].compact.join(' '), data: { action: 'click->date-picker#open' }) do
+  def render_goto_date_button(variant: nil, label: t('filters.go_to_date'))
+    button(**part(:toggle_button, variant:, type: 'button', class: Sites::Filter::TOGGLE_BUTTON, data: { action: 'click->date-picker#open' })) do
       raw(view_context.icon(:triangle_down, size: nil, css_class: Sites::Filter::TOGGLE_ICON))
       whitespace
-      span(class: 'filters__link border-b-2 border-rules-dark') { label }
+      span(**part(:link, class: 'border-b-2 border-rules-dark')) { label }
     end
   end
 
@@ -108,40 +130,32 @@ class Components::Sites::EventFilter < Components::Base
     hidden_field_tag(:period, day_strip_with_date_picker? ? 'day' : @period, id: nil,
                                                                              data: { date_picker_target: 'period' })
     hidden_field_tag(:sort, @sort, id: nil, data: { date_picker_target: 'sort' })
-    hidden_field_tag(:repeating, @repeating, id: nil, data: { date_picker_target: 'repeating' })
+    @types.field_values.each { hidden_field_tag('types[]', it, id: nil, data: { date_picker_target: 'types' }) }
     hidden_field_tag(:region, @selected_region.slug, id: nil) if @selected_region
   end
 
   # D22: Today / Tomorrow / next five days plus "All upcoming", linking to the
-  # existing dated event URLs. No new query parameters; sort and repeating ride
+  # existing dated event URLs. No new query parameters; sort and the event filters ride
   # along only when they differ from the controller defaults.
   def render_day_strip
-    nav(class: 'day-strip min-w-0 overflow-x-auto', aria: { label: t('filters.day_strip.label') }) do
-      ul(class: 'flex list-none gap-2 whitespace-nowrap p-0 m-0') do
+    nav(**part(:day_strip, class: 'min-w-0 overflow-x-auto', aria: { label: t('filters.day_strip.label') })) do
+      UI::Cluster(as: :ul, gap: :sm, align: :stretch, wrap: false, **part(:day_strip_list, class: 'whitespace-nowrap')) do
         day_strip_dates.each_with_index do |date, index|
-          li(class: 'shrink-0') { render_day_strip_day(date, index) }
+          li(**part(:day_strip_item, class: 'shrink-0')) { render_day_strip_day(date, index) }
         end
-        li(class: 'shrink-0 day-strip__all') { render_day_strip_all_upcoming }
+        li(**part(:day_strip_item, variant: :all, class: 'shrink-0')) { render_day_strip_all_upcoming }
       end
     end
   end
 
   def render_day_strip_day(date, index)
-    current = @period == 'day' && @pointer == date
-    link_to(day_strip_label(date, index),
-            day_strip_day_url(date),
-            class: day_strip_link_class(current),
-            aria: { current: current ? 'date' : nil },
-            data: { turbo_frame: 'events-browser', turbo_action: 'advance' })
+    UI::Pill(variant: :segment, selected: @period == 'day' && @pointer == date, current: 'date', href: day_strip_day_url(date),
+             data: { turbo_frame: 'events-browser', turbo_action: 'advance' }) { day_strip_label(date, index) }
   end
 
   def render_day_strip_all_upcoming
-    current = @period == 'future'
-    link_to(t('filters.day_strip.all_upcoming'),
-            "#{events_path(**day_strip_params, period: 'future')}#paginator",
-            class: day_strip_link_class(current),
-            aria: { current: current ? 'true' : nil },
-            data: { turbo_frame: 'events-browser', turbo_action: 'advance' })
+    UI::Pill(variant: :segment, selected: @period == 'future', current: 'true', href: "#{events_path(**day_strip_params, period: 'future')}#paginator",
+             data: { turbo_frame: 'events-browser', turbo_action: 'advance' }) { t('filters.day_strip.all_upcoming') }
   end
 
   def day_strip_dates
@@ -168,28 +182,18 @@ class Components::Sites::EventFilter < Components::Base
   def day_strip_params
     params = {}
     params[:sort] = @sort if @sort.present? && @sort != 'time'
-    params[:repeating] = @repeating if @repeating.present? && @repeating != 'on'
+    params.merge!(@types.to_params)
     params[:region] = @selected_region.slug if @selected_region
     params
   end
 
-  def day_strip_link_class(current)
-    base = 'day-strip__link with-no-sass inline-flex items-center rounded-sm border-2 px-3 py-1.5 text-sm font-bold no-underline transition-colors'
-    state = if current
-              'bg-foreground text-background border-foreground'
-            else
-              'bg-background text-foreground border-rules hover:border-foreground'
-            end
-    "#{base} #{state}"
-  end
-
   def render_neighbourhood_filter
-    div(class: 'filters', data: { controller: 'event-filter' }) do
-      raw(view_context.form_tag('', method: :get, class: 'filters__form relative', enforce_utf8: false, data: { turbo_frame: 'events-browser', turbo_action: 'advance' }) do
+    div(**part(:filter, data: { controller: 'event-filter' })) do
+      raw(view_context.form_tag('', method: :get, **part(:form, class: 'relative', enforce_utf8: false, data: { turbo_frame: 'events-browser', turbo_action: 'advance' })) do
         safe_join([
           view_context.hidden_field_tag(:period, @period),
           view_context.hidden_field_tag(:sort, @sort),
-          view_context.hidden_field_tag(:repeating, @repeating),
+          *@types.field_values.map { view_context.hidden_field_tag('types[]', it, id: nil) },
           (@selected_region ? view_context.hidden_field_tag(:region, @selected_region.slug, id: nil) : nil),
           view_context.render(Components::Sites::Filter.new(
                                 name: 'neighbourhood',
@@ -199,8 +203,7 @@ class Components::Sites::EventFilter < Components::Base
                                 controller: 'event-filter',
                                 toggle_action: 'toggleNeighbourhood',
                                 submit_action: 'submitNeighbourhood',
-                                reset_action: 'resetNeighbourhood',
-                                group_class: 'filters__group--neighbourhood'
+                                reset_action: 'resetNeighbourhood'
                               ))
         ].compact)
       end)
@@ -208,15 +211,15 @@ class Components::Sites::EventFilter < Components::Base
   end
 
   def render_sort_filter
-    div(class: 'filters', data: { controller: 'filters' }) do
+    div(**part(:filter, data: { controller: 'filters' })) do
       raw(build_sort_filter_form)
     end
   end
 
   def build_sort_filter_form
-    view_context.form_tag('', method: :get, class: 'filters__form relative', enforce_utf8: false,
-                              data: { turbo_frame: 'events-browser', turbo_action: 'advance',
-                                      filters_target: 'form', action: 'change->filters#submit' }) do
+    view_context.form_tag('', method: :get, **part(:form, class: 'relative', enforce_utf8: false,
+                                                          data: { turbo_frame: 'events-browser', turbo_action: 'advance',
+                                                                  filters_target: 'form', action: 'change->filters#submit' })) do
       buf = ActiveSupport::SafeBuffer.new
       buf << view_context.hidden_field_tag(:region, @selected_region.slug, id: nil) if @selected_region
       buf << build_sort_toggle
@@ -226,18 +229,18 @@ class Components::Sites::EventFilter < Components::Base
   end
 
   def build_sort_toggle
-    button_class = 'filters__toggle-button--active' if filters_active?
-    view_context.content_tag(:div, class: Sites::Filter::TOGGLE) do
-      view_context.content_tag(:button, type: 'button', class: [button_class, Sites::Filter::TOGGLE_BUTTON].compact.join(' '), data: { action: 'click->filters#toggle' }) do
+    view_context.content_tag(:div, **part(:toggle, class: Sites::Filter::TOGGLE)) do
+      view_context.content_tag(:button, **part(:toggle_button, variant: :sort, state: (:active if filters_active?), type: 'button', class: Sites::Filter::TOGGLE_BUTTON,
+                                                               aria: { expanded: 'false' }, data: { action: 'click->filters#toggle' })) do
         safe_join([view_context.icon(:triangle_down, size: nil, css_class: Sites::Filter::TOGGLE_ICON), ' ',
-                   view_context.content_tag(:span, t('filters.filter_and_sort'), class: 'filters__link border-b-2 border-rules-dark')])
+                   view_context.content_tag(:span, t('filters.filter_and_sort'), **part(:link, class: 'border-b-2 border-rules-dark'))])
       end
     end
   end
 
   # Something other than the defaults is applied, so the closed toggle can say so.
   def filters_active?
-    @sort != 'time' || (@repeating.present? && @repeating != 'on') || @period == 'week'
+    @sort != 'time' || !@types.all? || @period == 'week'
   end
 
   # What is applied, in words, with a way back to the plain listing. The
@@ -246,10 +249,10 @@ class Components::Sites::EventFilter < Components::Base
     parts = applied_filters
     return if parts.empty?
 
-    div(class: 'filters__applied') do
+    div(**part(:applied)) do
       span { parts.join(', ') }
       link_to(t('filters.applied.reset'), "#{events_path(**region_params)}#paginator",
-              class: "#{Sites::Breadcrumb::LINK} filters__applied-reset", data: { turbo_frame: 'events-browser', turbo_action: 'advance' })
+              **part(:applied_reset, class: Sites::Breadcrumb::LINK, data: { turbo_frame: 'events-browser', turbo_action: 'advance' }))
     end
   end
 
@@ -259,8 +262,7 @@ class Components::Sites::EventFilter < Components::Base
     parts << t('filters.applied.from_date', date: applied_date_label) if @period != 'day' && pointer_moved?
     parts << t('filters.period.week') if @period == 'week'
     parts << t('filters.applied.sorted_by_name') if @sort == 'summary'
-    parts << t('filters.applied.one_off_only') if @repeating == 'off'
-    parts << t('filters.applied.repeating_only') if @repeating == 'only'
+    @types.hidden.each { parts << t("filters.applied.types_hidden.#{it}") }
     parts
   end
 
@@ -283,7 +285,7 @@ class Components::Sites::EventFilter < Components::Base
   end
 
   def build_sort_dropdown
-    view_context.content_tag(:div, class: Sites::Filter::DROPDOWN, data: { filters_target: 'dropdown' }) do
+    view_context.content_tag(:div, **part(:dropdown, state: :closed, class: Sites::Filter::DROPDOWN, data: { filters_target: 'dropdown' })) do
       render_filter_groups
     end
   end
@@ -294,19 +296,19 @@ class Components::Sites::EventFilter < Components::Base
     buf << view_context.tag.hr(class: DROPDOWN_RULE)
     buf << render_period_group
     buf << view_context.tag.hr(class: DROPDOWN_RULE)
-    buf << render_repeating_group
+    buf << render_types_group
     buf
   end
 
   def render_sort_group
-    view_context.content_tag(:div, class: 'filters__group') do
+    view_context.content_tag(:div, **part(:group, variant: :sort)) do
       render_radio('sort', 'time', @sort == 'time', t('filters.sort.time')) +
         render_radio('sort', 'summary', @sort == 'summary', t('filters.sort.summary'))
     end
   end
 
   def render_period_group
-    view_context.content_tag(:div, class: 'filters__group') do
+    view_context.content_tag(:div, **part(:group, variant: :period)) do
       buf = render_radio('period', 'day', @period == 'day', t('filters.period.day')) +
             render_radio('period', 'week', @period == 'week', t('filters.period.week'))
       buf += render_radio('period', 'month', @period == 'month', t('filters.period.month')) if @show_monthly
@@ -314,18 +316,24 @@ class Components::Sites::EventFilter < Components::Base
     end
   end
 
-  def render_repeating_group
-    view_context.content_tag(:div, class: 'filters__group') do
-      render_radio('repeating', 'on', @repeating == 'on', t('filters.repeating.on')) +
-        render_radio('repeating', 'off', @repeating == 'off', t('filters.repeating.off')) +
-        render_radio('repeating', 'only', @repeating == 'only', t('filters.repeating.only'))
+  # The blank types[] keeps "none ticked" apart from a form that sent no types at all.
+  def render_types_group
+    view_context.content_tag(:div, **part(:group, variant: :types, role: 'group', aria: { label: t('filters.types.label') })) do
+      view_context.hidden_field_tag('types[]', '', id: nil) + safe_join(::EventTypes::ALL.map { render_type_checkbox(it) })
+    end
+  end
+
+  def render_type_checkbox(type)
+    view_context.content_tag(:div, **part(:option, class: Sites::Filter::OPTION)) do
+      view_context.check_box_tag('types[]', type, @types.include?(type), id: "types_#{type}", class: Sites::Filter::CHOICE_INPUT) +
+        view_context.label_tag("types_#{type}", t("filters.types.#{type}"), **part(:label))
     end
   end
 
   def render_radio(name, value, checked, label_text)
-    view_context.content_tag(:div, class: Sites::Filter::OPTION) do
-      view_context.radio_button_tag(name, value, checked, class: 'peer') +
-        view_context.label_tag("#{name}_#{value}", label_text, class: 'peer-checked:font-bold')
+    view_context.content_tag(:div, **part(:option, class: Sites::Filter::OPTION)) do
+      view_context.radio_button_tag(name, value, checked, class: "peer #{Sites::Filter::CHOICE_INPUT}") +
+        view_context.label_tag("#{name}_#{value}", label_text, **part(:label, class: 'peer-checked:font-bold'))
     end
   end
 

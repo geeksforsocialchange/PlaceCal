@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 class Components::Sites::Footer < Components::Base
+  theme_scope :footer,
+              parts: { root: 'The site footer.' },
+              tokens: %i[--color-background --color-foreground --color-primary --color-rules --color-rules-dark --color-tertiary-light
+                         --font-weight-bold --font-weight-extra-bold --leading-normal --text-sm --text-detail --text-base --text-2xl --tracking-wide]
+
   include Phlex::Rails::Helpers::MailTo
 
   prop :site, _Nilable(::Site), :positional, default: nil
@@ -13,19 +18,19 @@ class Components::Sites::Footer < Components::Base
   HR = 'col-span-full w-full border-3 border-tertiary-light'
 
   def view_template
-    footer(class: 'footer bg-foreground text-background text-detail leading-normal py-12 print:hidden') do
+    footer(**part(:root, class: 'bg-foreground text-background text-detail leading-normal py-12 print:hidden')) do
       div(class: 'container-public') do
-        div(class: footer_inner_class) { render_footer_content }
+        UI::Grid(cols: footer_cols) { render_footer_content }
       end
     end
   end
 
   private
 
-  def footer_inner_class
-    return 'grid gap-4 lg:grid-cols-3' unless @site&.site_admin
+  def footer_cols
+    return { lg: 3 } unless @site&.site_admin
 
-    'grid gap-4 md:grid-cols-2 lg:grid-cols-3'
+    { md: 2, lg: 3 }
   end
 
   def render_footer_content
@@ -76,6 +81,7 @@ class Components::Sites::Footer < Components::Base
   # with, so the footer is never empty.
   def nav_links
     links = Array(@navigation).presence&.dup || core_nav_links
+    links << [t('navigation.site.accessibility'), accessibility_path]
     links << [t('navigation.site.privacy'), privacy_path] unless links.any? { |(_label, path)| path == privacy_path }
     links << [t('navigation.site.terms'), terms_of_use_path]
     links << [t('navigation.site.log_in'), new_user_session_path]

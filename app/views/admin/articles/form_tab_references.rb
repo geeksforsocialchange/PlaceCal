@@ -31,6 +31,7 @@ class Views::Admin::Articles::FormTabReferences < Views::Admin::Base
         field_name: 'article[partner_ids][]',
         items: article.partners,
         options: disabled_fields.include?(:partner_ids) ? [] : options_for_partners,
+        permitted_ids: managed_ids(article, options_for_partners),
         icon_name: :partner,
         icon_color: 'bg-emerald-100 text-emerald-600',
         empty_text: t('admin.empty.none_assigned', items: Partner.model_name.human(count: 2).downcase),
@@ -56,7 +57,9 @@ class Views::Admin::Articles::FormTabReferences < Views::Admin::Base
       StackedListSelector(
         field_name: 'article[tag_ids][]',
         items: article.tags,
-        options: disabled_fields.include?(:tag_ids) ? [] : options_for_tags,
+        options: disabled_fields.include?(:tag_ids) ? [] : options_for_partnerships,
+        permitted_ids: managed_ids(article, options_for_partnerships),
+        remove_last_warning: t('admin.articles.references.remove_last_partnership'),
         icon_name: :partnership,
         icon_color: 'bg-purple-100 text-purple-600',
         empty_text: t('admin.empty.none_assigned', items: Partnership.model_name.human(count: 2).downcase),
@@ -65,5 +68,10 @@ class Views::Admin::Articles::FormTabReferences < Views::Admin::Base
         read_only: disabled_fields.include?(:tag_ids)
       )
     end
+  end
+
+  # nil lets every item be removed; otherwise items outside the list are locked.
+  def managed_ids(article, options)
+    options.map(&:last) unless policy(article).manages_all_articles?
   end
 end

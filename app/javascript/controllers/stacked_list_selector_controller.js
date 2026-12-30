@@ -95,10 +95,13 @@ export default class extends Controller {
 	}
 
 	addItem(id, name) {
-		const template = this.templateTarget.innerHTML;
-		const html = template.replace(/ITEM_ID/g, id).replace(/ITEM_NAME/g, name);
+		const item = this.templateTarget.content.firstElementChild.cloneNode(true);
+		item.dataset.itemId = id;
+		item.dataset.itemName = name;
+		item.querySelector("input").value = id;
+		item.querySelector("span").textContent = name;
 
-		this.listTarget.insertAdjacentHTML("beforeend", html);
+		this.listTarget.append(item);
 		this.notifyFormChange();
 	}
 

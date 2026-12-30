@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # In order for a parser to be recognized, it must be added
-# to the PARSERS constant list in app/models/calendar_parser.rb.
+# to CalendarImporter::CalendarImporter::PARSERS.
 # Parent parser classes should not be added.
 
 module CalendarImporter::Parsers
@@ -31,14 +31,19 @@ module CalendarImporter::Parsers
 
     # These constants are only used for the frontend interface
     NAME = 'Generic iCal / .ics'
+    HANDBOOK_PAGE = 'ical-generic'
+    TIER = :gold
     KEY = 'ical'
     DOMAINS = %w[
       calendar.google.com
       outlook.office365.com
       outlook.live.com
       ics.teamup.com
+      lu.ma
       webcal://
     ].freeze
+
+    def self.event_class = CalendarImporter::Events::IcsEvent
 
     # Outlook names zones the Windows way, which icalendar can't resolve, so repeats keep one fixed offset
     WINDOWS_TIME_ZONES = {
@@ -61,9 +66,8 @@ module CalendarImporter::Parsers
         gcal: %r{^https?://calendar\.google\.com.*},
         outlook: %r{^https?://outlook\.(office365|live)\.com/owa/calendar/.*},
         webcal: %r{^webcal://},
-        mossley: %r{^https?://mossleycommunitycentre\.org\.uk},
         teamup: %r{^https?://ics\.teamup\.com/feed/.*},
-        consortium: %r{^https://www\.consortium\.lgbt/events/.*},
+        luma: %r{^https://api\.lu\.ma/ics/get\?},
         generic: %r{^https?://.*\.ics$}
       }
       Regexp.union(allowlists.values)
@@ -94,7 +98,8 @@ module CalendarImporter::Parsers
       parser = SkippingParser.new(with_iana_time_zones(data))
       calendars = parser.parse
       parser.skipped.each do |event, error|
-        notices << I18n.t('admin.calendars.importer.unreadable_event_dates', event: event.summary.to_s.presence || event.uid.to_s, error:)
+        report.add(:unreadable_event_dates, 'admin.calendars.importer.unreadable_event_dates',
+                   values: { event: event.summary.to_s.presence || event.uid.to_s, error: }, uid: event.uid.to_s, title: event.summary.to_s)
       end
       calendars
     rescue RuntimeError, *SkippingParser::DATE_ERRORS => e
@@ -109,7 +114,7 @@ module CalendarImporter::Parsers
       start_time = DateTime.parse(event.dtstart.value_ical) if event.dtstart
       end_time = DateTime.parse(event.dtend.value_ical) if event.dtend
 
-      CalendarImporter::Events::IcsEvent.new(event, start_time, end_time, overrides:)
+      self.class.event_class.new(event, start_time, end_time, overrides:)
     end
 
     # All-day and floating times have no zone, and icalendar-recurrence would read them in the process zone

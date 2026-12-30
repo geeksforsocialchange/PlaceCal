@@ -180,14 +180,27 @@ RSpec.describe "bin/extension-dev-gemfile" do
       LOCK
     end
 
+    let(:mossley_git_section) do
+      <<~LOCK
+        GIT
+          remote: https://github.com/geeksforsocialchange/placecal-theme-mossley.git
+          revision: 328783a6b312996de973b224bbf8095fb20b597c
+          tag: v0.1.1
+          specs:
+            placecal-theme-mossley (0.1.1)
+              rails (>= 8.0)
+
+      LOCK
+    end
+
     # A checkout beside core with the gemspec the seed reads the version and
     # dependencies from.
-    def write_checkout
-      dir = File.join(core, "theme")
+    def write_checkout(dir_name = "theme", name = "placecal-theme-transdimension")
+      dir = File.join(core, dir_name)
       FileUtils.mkdir_p(dir)
-      File.write(File.join(dir, "placecal-theme-transdimension.gemspec"), <<~GEMSPEC)
+      File.write(File.join(dir, "#{name}.gemspec"), <<~GEMSPEC)
         Gem::Specification.new do |spec|
-          spec.name = "placecal-theme-transdimension"
+          spec.name = "#{name}"
           spec.version = "0.4.0"
           spec.summary = "test"
           spec.authors = ["test"]
@@ -216,6 +229,24 @@ RSpec.describe "bin/extension-dev-gemfile" do
               rails (>= 8.0)
 
       SECTION
+    end
+
+    # Bundler 4 compares the order too, and fails a frozen install on a mismatch.
+    it "puts the path section after the remaining git sections" do
+      File.write(File.join(core, "Gemfile.lock"), mossley_git_section + core_lock)
+      _out, err, status = run("placecal-theme-transdimension=theme")
+
+      expect(status).to be_success, err
+      expect(File.read(lockfile).scan(/^(?:GIT|PATH|GEM)$/)).to eq(%w[GIT PATH GEM])
+    end
+
+    it "orders several path sections by path" do
+      write_checkout("a-theme", "placecal-theme-mossley")
+      File.write(File.join(core, "Gemfile.lock"), mossley_git_section + core_lock)
+      _out, err, status = run("placecal-theme-transdimension=theme", "placecal-theme-mossley=a-theme")
+
+      expect(status).to be_success, err
+      expect(File.read(lockfile).scan(/^PATH\n  remote: (.*)$/).flatten).to eq(%w[a-theme theme])
     end
 
     it "leaves an existing lockfile alone" do

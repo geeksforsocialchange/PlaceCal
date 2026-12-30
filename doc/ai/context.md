@@ -28,13 +28,13 @@ When working on this project:
 
 ## Pull requests
 
-Every PR gets exactly one Release Drafter category label, or it lands uncategorised in the release notes: `enhancement`, `fix`, `security`, `maintenance` or `docs` (see `.github/release-drafter.yml`). The autolabeler only matches title prefixes like `fix`, `feat` and `chore`, so add the label yourself with `gh pr create --label <label>` or `gh pr edit <number> --add-label <label>`. `enhancement` makes the next release a minor version; the others are patches.
+Every PR gets exactly one Release Drafter category label, or it lands uncategorised in the release notes: `enhancement`, `fix`, `security`, `maintenance`, `dependencies` or `docs` (see `.github/release-drafter.yml`). `dependencies` is for PRs that only update a dependency or pin (Renovate and the extension pin PRs label themselves); code tidying, refactors and tooling are `maintenance`. The autolabeler adds a label from the PR's title and branch prefixes (see `autolabeler:` in that file) on top of any label already there, so name the branch to match the category: `feat/`, `fix/`, `docs/`, `chore/` or `refactor/`. Most descriptive titles match nothing, so add the label yourself with `gh pr create --label <label>` or `gh pr edit <number> --add-label <label>`, then check the PR has one label once the autolabeler has run. `enhancement` makes the next release a minor version; the others are patches.
 
 ## Releases
 
 Production deploys only when a GitHub release is published; merging to `main` deploys staging. Release Drafter keeps a draft release whose body is the categorised list of merged PRs.
 
-- **Notes:** before publishing, add a short plain-language summary of the release (a few sentences or bullets on what changed for people using PlaceCal) at the top of the draft body, above Release Drafter's `## What's changed` list. Keep that list and the "Full changelog" link exactly as generated; never replace the body with only the summary.
+- **Notes:** before publishing, add a short plain-language summary of the release (a few sentences or bullets on what changed for people using PlaceCal) at the top of the draft body, above Release Drafter's categorised list. Keep that list and the "Full changelog" link exactly as generated; never replace the body with only the summary.
 - **Publishing:** set `tag_name` and `target_commitish` to the full SHA of the commit to release in the same API call that publishes, then check the tag exists (`gh api repos/:owner/:repo/git/ref/tags/<tag>`).
 - **Version:** any `enhancement` PR makes it a minor release; otherwise it's a patch.
 
@@ -130,8 +130,8 @@ Both admin and public interfaces use **importmap-rails** with native ES modules 
 - **Source**: `app/tailwind/public_tailwind.css`, the entry point: Tailwind, Leaflet's CSS from npm, the `@source` list, then the partials in `app/tailwind/public/`:
   - `_theme.css`: design tokens (the override contract themes rely on)
   - `_themes.css`: the built-in colour themes, picked by `data-theme` on `<html>`
-  - `_fonts.css`, `_variants.css` (custom variants), `_base.css` (element defaults), `_utilities.css` (named utilities)
-  - `components/`: the few unlayered component rules, one file per component, imported in a fixed order
+  - `_fonts.css`, `_variants.css` (custom variants), `_base.css` (element defaults), `_utilities.css` (named utilities, grouped into containers and sizing, type, grids and decorations)
+  - `components/`: CSS for markup utilities can't reach, one file per component, such as `_map.css` for Leaflet's markup and markers (unlayered, to beat Leaflet's own unlayered CSS) and `_markdown.css` for rendered markdown (in the `components` layer, with its link hover in `base`)
 - **Output**: `app/assets/builds/public_tailwind.css`, built by `yarn build`
 - MapLibre's CSS loads from jsDelivr at the version `config/importmap.rb` pins, added by the map's Stimulus controller
 - `yarn build` also copies Leaflet's images from npm into `app/assets/builds/images/`, where Leaflet's CSS looks for them

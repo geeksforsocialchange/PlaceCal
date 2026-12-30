@@ -2,32 +2,39 @@
 
 module CalendarImporter::Events
   class EventbriteEvent < Base
-    def initialize(event)
-      @event = event
-    end
+    imports title: 'name.text', description: 'description.html', start_time: 'start.utc', end_time: 'end.utc',
+            repeats: nil, location: %w[venue.name venue.address], webpage: 'url', online_link: %w[online_event url],
+            status: nil, image: 'logo.original.url', source_categories: nil, source_organiser: nil,
+            ticket_url: nil, price: 'is_free', sold_out: nil
 
     def uid
       @event['id']
     end
 
     def summary
-      @event['name']['text']
+      @event.dig('name', 'text')
     end
 
     def description
-      @event['description']['html']
+      @event.dig('description', 'html')
     end
 
     def publisher_url
       @event['url']
     end
 
-    # The venue only arrives via the `expand=venue` expansion. The SDK defines
-    # `venue` as a relationship, so the resource always responds to it while
-    # `[]` raises for the absent key. Read the raw attribute hash instead, which
-    # simply lacks the key when Eventbrite omits the venue (e.g. online events).
+    def image_url
+      @event.dig('logo', 'original', 'url')
+    end
+
+    # The event list gives no prices, only whether the event is free
+    def price_from
+      0 if @event['is_free'] == true
+    end
+
+    # Absent or null for events with no venue, such as online ones
     def place
-      @place ||= @event.to_h['venue']
+      @place ||= @event['venue']
     end
 
     def location
@@ -50,22 +57,15 @@ module CalendarImporter::Events
     end
 
     def dtstart
-      DateTime.parse(@event['start']['utc'])
+      DateTime.parse(@event.dig('start', 'utc'))
     rescue StandardError
       nil
     end
 
     def dtend
-      DateTime.parse(@event['end']['utc'])
+      DateTime.parse(@event.dig('end', 'utc'))
     rescue StandardError
       nil
-    end
-
-    def occurrences_between(*)
-      # TODO: Expand when multi-day events supported
-      @occurrences = []
-      @occurrences << Dates.new(dtstart, dtend)
-      @occurrences
     end
 
     def online_event_id

@@ -11,7 +11,6 @@ RSpec.describe Components::Sites::Timeline, type: :component do
       pointer: today,
       period: "day",
       sort: "time",
-      repeating: "on",
       path: "events"
     }
   end
@@ -21,7 +20,7 @@ RSpec.describe Components::Sites::Timeline, type: :component do
       it "renders timeline buttons" do
         render_inline(described_class.new(**base_attrs))
 
-        expect(page).to have_css("ol.paginator__buttons")
+        expect(page).to have_css("ol[data-scope='timeline'][data-part='root']")
       end
 
       it "renders navigation arrows" do
@@ -44,6 +43,13 @@ RSpec.describe Components::Sites::Timeline, type: :component do
         expect(page).to have_css("li.active")
       end
 
+      it "renders each period as a segment pill, the current one a link marked current" do
+        render_inline(described_class.new(**base_attrs))
+
+        expect(page).to have_css("li[data-paginator-target='button'] a[data-variant='segment']", count: 7)
+        expect(page).to have_css("li.active a[aria-current='page'][href^='/events/2022/11/8?']", text: "Today")
+      end
+
       it "shows Today label for current date" do
         render_inline(described_class.new(**base_attrs))
 
@@ -63,7 +69,7 @@ RSpec.describe Components::Sites::Timeline, type: :component do
       it "renders timeline buttons" do
         render_inline(described_class.new(**attrs))
 
-        expect(page).to have_css("ol.paginator__buttons")
+        expect(page).to have_css("ol[data-scope='timeline'][data-part='root']")
       end
 
       it "shows Next 7 days for current week" do
@@ -76,7 +82,7 @@ RSpec.describe Components::Sites::Timeline, type: :component do
         render_inline(described_class.new(**attrs))
 
         # Should show date range format like "15 - 21 Nov"
-        expect(page).to have_text(/\d+ - \d+ \w+/)
+        expect(page).to have_text(/\d+-\d+ \w+/)
       end
     end
 
@@ -86,7 +92,7 @@ RSpec.describe Components::Sites::Timeline, type: :component do
       it "renders timeline buttons" do
         render_inline(described_class.new(**attrs))
 
-        expect(page).to have_css("ol.paginator__buttons")
+        expect(page).to have_css("ol[data-scope='timeline'][data-part='root']")
       end
 
       it "shows This month for current month" do
@@ -111,7 +117,7 @@ RSpec.describe Components::Sites::Timeline, type: :component do
       it "generates URLs with month period" do
         render_inline(described_class.new(**attrs))
 
-        expect(page).to have_link(href: %r{/events/\d+/\d+/\d+\?period=month&sort=time&repeating=on#paginator})
+        expect(page).to have_link(href: %r{/events/\d+/\d+/\d+\?period=month&sort=time#paginator})
       end
     end
 
@@ -132,7 +138,7 @@ RSpec.describe Components::Sites::Timeline, type: :component do
       it "renders timeline with Upcoming tab" do
         render_inline(described_class.new(**attrs))
 
-        expect(page).to have_css("ol.paginator__buttons")
+        expect(page).to have_css("ol[data-scope='timeline'][data-part='root']")
         expect(page).to have_text("Upcoming")
       end
 
@@ -184,7 +190,7 @@ RSpec.describe Components::Sites::Timeline, type: :component do
       it "does not render" do
         render_inline(described_class.new(**attrs))
 
-        expect(page).not_to have_css("ol.paginator__buttons")
+        expect(page).not_to have_css("ol[data-scope='timeline'][data-part='root']")
       end
     end
   end
@@ -193,7 +199,13 @@ RSpec.describe Components::Sites::Timeline, type: :component do
     it "generates correct URLs with all params" do
       render_inline(described_class.new(**base_attrs))
 
-      expect(page).to have_link(href: %r{/events/2022/11/\d+\?period=day&sort=time&repeating=on#paginator})
+      expect(page).to have_link(href: %r{/events/2022/11/\d+\?period=day&sort=time#paginator})
+    end
+
+    it "carries unticked event types in the URLs" do
+      render_inline(described_class.new(**base_attrs, types: EventTypes.new(%w[long_running])))
+
+      expect(page.all("a").map { it[:href] }).to all(end_with("&sort=time&types%5B%5D=long_running#paginator"))
     end
 
     context "with custom path" do
@@ -213,7 +225,7 @@ RSpec.describe Components::Sites::Timeline, type: :component do
 
       it "parses string dates" do
         expect { render_inline(described_class.new(**attrs)) }.not_to raise_error
-        expect(page).to have_css("ol.paginator__buttons")
+        expect(page).to have_css("ol[data-scope='timeline'][data-part='root']")
       end
     end
 

@@ -1,6 +1,13 @@
 # frozen_string_literal: true
 
 class Views::Layouts::Application < Phlex::HTML
+  # Search engines show about this many characters of a description.
+  DESCRIPTION_LENGTH = 160
+  # Our limit for a title, as search engines cut long ones off.
+  TITLE_LENGTH = 70
+  # Dropped from canonicals. Any other param may be a filter, so it stays.
+  TRACKING_PARAMS = /\A(utm_\w+|fbclid|gclid|msclkid|mc_cid|mc_eid|trk)\z/
+
   include Phlex::Rails::Layout
   include Phlex::Rails::Helpers::Routes
   include Phlex::Rails::Helpers::ContentFor
@@ -10,6 +17,15 @@ class Views::Layouts::Application < Phlex::HTML
   include Phlex::Rails::Helpers::CurrentPage
   include Phlex::Rails::Helpers::Request
   include Components
+  include PlaceCal::Theming::Hooks
+
+  theme_scope :layout, parts: {
+    skip_link: 'The first link on the page, hidden until focused, that jumps to the main content.',
+    page: 'The page column holding the header, the main content and the footer.',
+    main: 'The main element holding the flash messages and the page content.'
+  }
+
+  MAIN_ID = 'main-content'
 
   # I18n translate helper, theme-aware (PlaceCal::ThemeTranslation), so a theme
   # can override page metadata strings for its own sites (#3368 D19).
@@ -23,10 +39,7 @@ class Views::Layouts::Application < Phlex::HTML
         stylesheet_link_tag 'public_tailwind', media: 'all', 'data-turbo-track': 'reload'
         Shared::ThemeHead(theme:)
         raw content_for(:theme_head) if content_for?(:theme_head)
-        preload_font('rawline/rawline-500.woff2')
-        preload_font('rawline/rawline-700.woff2')
-        preload_font('rawline/rawline-800.woff2')
-        preload_font('trocchi/Trocchi-Regular.woff2')
+        preload_core_fonts unless theme.font_stylesheet
         render_meta
         shim_url = asset_path('es-module-shims.js')
         script do
@@ -38,23 +51,26 @@ class Views::Layouts::Application < Phlex::HTML
         meta(name: 'turbo-refresh-method', content: 'morph')
       end
 
-      # app/assets/stylesheets/base/layout.scss
       body do
-        # Outside .page so it spans the viewport, not the page column.
+        a(href: "##{MAIN_ID}", **part(:skip_link, class: [
+                                        'sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50',
+                                        'focus:rounded-card focus:bg-foreground focus:px-4 focus:py-2',
+                                        'focus:font-bold focus:text-background focus-visible:-outline-offset-4'
+                                      ])) { t('navigation.skip_to_content') }
+        # Outside the page column so it spans the viewport.
         Join::WipBanner() if join_site?
-        div(class: [
-              'page',
-              *(if site.nil?
-                  ['max-w-home bg-background border-none mx-auto']
-                else
-                  [
-                    'max-w-xl bg-background mx-auto',
-                    # tailwind border-n is px, not multiples of --spacing
-                    'xl:border xl:border-x-[calc(--spacing(8))]',
-                    'xl:border-foreground'
-                  ]
-                end)
-            ]) do
+        div(**part(:page, class: [
+                     *(if site.nil?
+                         ['max-w-home bg-background border-none mx-auto']
+                       else
+                         [
+                           'max-w-xl bg-background mx-auto',
+                           # tailwind border-n is px, not multiples of --spacing
+                           'xl:border xl:border-x-[calc(--spacing(8))]',
+                           'xl:border-foreground'
+                         ]
+                       end)
+                   ])) do
           if join_site?
             Join::Header()
           else
@@ -62,12 +78,13 @@ class Views::Layouts::Application < Phlex::HTML
                                region_tags: view_context.region_tags, selected_region: view_context.current_region)
           end
           # FIXME: move main elem into component to save excess divs
-          main do
+          # tabindex lets Safari and Chrome move focus here from the skip link; it needs no ring of its own.
+          main(id: MAIN_ID, tabindex: '-1', **part(:main, class: 'focus:outline-none')) do
             Shared::Flash()
             yield
           end
           if join_site?
-            Join::Footer()
+            Join::Footer(flush: content_for?(:join_footer_flush))
           elsif site.nil?
             Directory::Footer()
           elsif (footer_class = theme.footer_class)
@@ -93,7 +110,7 @@ class Views::Layouts::Application < Phlex::HTML
     title_text = compute_title
     description_text = compute_description
 
-    title { title_text }
+    title { fit_title(title_text) }
     meta(property: 'og:title', content: title_text)
     meta(property: 'og:site_name', content: site&.name || 'PlaceCal')
 
@@ -112,17 +129,14 @@ class Views::Layouts::Application < Phlex::HTML
     meta(name: 'twitter:card', content: 'summary_large_image')
     meta(name: 'twitter:site', content: '@PlaceCal')
     meta(name: 'twitter:creator', content: '@gfscstudio')
-    # Pages served on multiple site subdomains (partners, events) set
-    # :canonical to their directory-apex permalink so Google consolidates the
-    # duplicates onto placecal.org instead of splitting authority per subdomain.
-    # og:url follows it — all URL-identity signals should name the same page.
-    canonical_href = content_for?(:canonical) ? content_for(:canonical) : request.original_url
+    # Partner and event pages show on several hosts, so they name their own canonical.
+    canonical_href = content_for?(:canonical) ? content_for(:canonical) : default_canonical
     meta(property: 'og:url', content: canonical_href)
     link(rel: 'canonical', href: canonical_href)
     # Views can tighten robots via content_for (e.g. past events set noindex
     # so thousands of stale event pages don't dilute the site in the index).
     robots_content = content_for?(:robots) ? content_for(:robots) : default_robots
-    meta(name: 'robots', content: robots_content)
+    meta(name: 'robots', content: robots_content) if robots_content
 
     unless join_site?
       json_ld = site ? site.to_json_ld : Site.directory_json_ld(request.base_url)
@@ -138,27 +152,41 @@ class Views::Layouts::Application < Phlex::HTML
   def render_og_image
     return if request.subdomain == 'admin' || devise_page?
 
-    if content_for?(:image)
-      meta(property: 'og:image', content: image_url(content_for(:image)))
-      meta(property: 'og:image:alt', content: content_for(:image_alt)) if content_for?(:image_alt)
-    elsif site && (theme_og = theme.og_image_for_render)
-      # A theme may ship its own static share image (#3368 D1)
+    if site && (theme_og = theme.og_image_for_render)
+      # A theme's own static share image (#3368 D1) replaces every generated card
       meta(property: 'og:image', content: image_url(theme_og[:path]))
       meta(property: 'og:image:alt', content: t('og_image.alt.site', name: site.name))
       meta(property: 'og:image:width', content: theme_og[:width].to_s) if theme_og[:width]
       meta(property: 'og:image:height', content: theme_og[:height].to_s) if theme_og[:height]
+    elsif content_for?(:image)
+      meta(property: 'og:image', content: image_url(content_for(:image)))
+      meta(property: 'og:image:alt', content: content_for(:image_alt)) if content_for?(:image_alt)
+    elsif content_for?(:og_page)
+      render_page_og_image(content_for(:og_page).to_s)
     elsif site
       # Generated share card for site homepages and other site pages (#2077)
-      meta(property: 'og:image', content: og_image_url)
-      meta(property: 'og:image:alt', content: t('og_image.alt.site', name: site.name))
-      meta(property: 'og:image:width', content: '1200')
-      meta(property: 'og:image:height', content: '630')
+      render_generated_og_image(og_image_url, t('og_image.alt.site', name: site.name))
     else
-      meta(property: 'og:image', content: image_url('og/wide.png'))
-      meta(property: 'og:image:alt', content: t('og_image.alt.directory'))
-      meta(property: 'og:image:width', content: '1920')
-      meta(property: 'og:image:height', content: '1080')
+      # The directory's generated card; the join site points at it on the apex, which serves it
+      render_generated_og_image(directory_url_for(og_image_path), t('og_image.alt.directory'))
     end
+  end
+
+  # A listing or static page's own card. The directory's are served on the apex, like its main card.
+  def render_page_og_image(page)
+    url = site ? page_og_image_url(page:) : directory_url_for(page_og_image_path(page:))
+    render_generated_og_image(url, t('og_image.alt.page', page: captured_title, site: site&.name || 'PlaceCal'))
+  end
+
+  def render_generated_og_image(url, alt)
+    meta(property: 'og:image', content: url)
+    meta(property: 'og:image:alt', content: alt)
+    meta(property: 'og:image:width', content: OgImage::BaseCard::WIDTH.to_s)
+    meta(property: 'og:image:height', content: OgImage::BaseCard::HEIGHT.to_s)
+  end
+
+  def directory_url_for(path)
+    "#{::Site::DIRECTORY_URL.chomp('/')}#{path}"
   end
 
   # A theme may supply its own favicons, touch icon and Safari mask icon
@@ -191,6 +219,13 @@ class Views::Layouts::Application < Phlex::HTML
     site&.name || t('site.title_default')
   end
 
+  # Gives up the site name first, so a long title keeps its own words.
+  def fit_title(text)
+    return text.squish if text.squish.length <= TITLE_LENGTH
+
+    (captured_title || text).squish.truncate(TITLE_LENGTH, separator: ' ')
+  end
+
   # `content_for(:title)` comes back as an already-escaped SafeBuffer, because
   # the block was captured through Phlex. Interpolating it into a plain String
   # drops the safe flag and the <title> element then escapes it a second time,
@@ -208,12 +243,29 @@ class Views::Layouts::Application < Phlex::HTML
     controller.respond_to?(:devise_controller?) && controller.devise_controller?
   end
 
+  # Unescaped first like the title, so truncating can't cut an entity in half.
   def compute_description
-    if content_for?(:description)
-      content_for(:description).to_s
-    else
-      t('meta.description', site: site&.name)
-    end
+    text = content_for?(:description) ? CGI.unescapeHTML(content_for(:description).to_s) : default_description
+    text.squish.truncate(DESCRIPTION_LENGTH, separator: ' ')
+  end
+
+  def default_canonical
+    path = request.path == '/' ? '/' : request.path.chomp('/')
+    query = request.query_parameters.reject { |key, _| key.match?(TRACKING_PARAMS) }
+    query = query.except('region') unless view_context.current_region
+    query.empty? ? "#{request.base_url}#{path}" : "#{request.base_url}#{path}?#{query.to_query}"
+  end
+
+  def default_description
+    return t('join.home.description') if join_site?
+    return t('directory.home.description') unless site
+
+    site.og_description || t('meta.description', site: site.name)
+  end
+
+  # A theme with its own webfont doesn't use these, and preloading them would hold up its first paint
+  def preload_core_fonts
+    %w[rawline/rawline-500.woff2 rawline/rawline-700.woff2 rawline/rawline-800.woff2 trocchi/Trocchi-Regular.woff2].each { preload_font(it) }
   end
 
   def preload_font(path)
@@ -252,9 +304,9 @@ class Views::Layouts::Application < Phlex::HTML
     view_context.instance_variable_get(:@navigation)
   end
 
-  # Temporary: the join site stays out of search results until its copy is agreed.
+  # Temporary for the join site, until its copy is agreed.
   def default_robots
-    join_site? ? 'noindex, noarchive' : 'noarchive'
+    'noindex' if join_site? || devise_page?
   end
 
   # The join marketing site shares this layout (and its nil-site page chrome)

@@ -1,19 +1,28 @@
 # frozen_string_literal: true
 
 class Components::Sites::Timeline < Components::Base
+  theme_scope :timeline,
+              parts: {
+                root: 'The list of period tabs, with an arrow at each end.',
+                arrow: 'The previous or next arrow at each end of the list.'
+              },
+              tokens: %i[--color-primary --color-foreground --color-background --font-weight-bold]
+
   DEFAULT_STEPS = 7
 
-  LIST = 'paginator__buttons relative grid grid-cols-paginator gap-1 md:gap-2 list-none m-0 px-10 pb-2 font-bold'
-  TAB = 'border-2 border-primary rounded-full text-center hover:bg-primary'
-  TAB_LINK = 'with-no-sass text-foreground no-underline flex items-center justify-center size-full py-1 px-4 whitespace-nowrap'
-  ARROW = 'paginator__arrow absolute top-0 size-9 p-0 bg-primary hover:bg-foreground'
-  ARROW_LINK = 'with-no-sass flex items-center justify-center size-full'
+  # The side padding is an arrow's width plus the gap, so each arrow sits as far from the tabs as they do from each other
+  LIST = 'relative flex flex-wrap gap-1 md:gap-2 list-none m-0 px-10 md:px-11 pb-2 font-bold'
+  # Each tab takes its label's width plus an equal share of the row, and is as tall as the arrows
+  TAB = 'grid flex-auto h-9'
+  ARROW = 'absolute top-0 size-9 p-0 rounded-full overflow-hidden bg-primary hover:bg-foreground'
+  ARROW_LINK = 'flex items-center justify-center size-full text-inherit'
   ARROW_ICON = 'size-4 text-background'
+  TURBO = { turbo_frame: 'events-browser', turbo_action: 'advance' }.freeze
 
   prop :pointer, _Union(Date, String)
   prop :period, _Nilable(String), default: nil
   prop :sort, _Nilable(String), default: nil
-  prop :repeating, _Nilable(String), default: nil
+  prop :types, ::EventTypes, default: -> { ::EventTypes.all }
   prop :path, _Nilable(String), default: nil
   prop :show_upcoming, _Boolean, default: false
   prop :date_period, _Nilable(String), default: nil
@@ -30,26 +39,27 @@ class Components::Sites::Timeline < Components::Base
   def view_template
     return unless renderable?
 
-    ol(class: LIST, data: { controller: 'paginator' }) do
+    ol(**part(:root, class: LIST, data: { controller: 'paginator' })) do
       buttons.each do |btn|
         li_attrs = { class: btn[:css] }
         btn[:data].each do |k, v|
           li_attrs[:"data-#{k.to_s.dasherize}"] = v
         end
-        li(**li_attrs) do
-          a(href: btn[:link], class: btn[:link_css], aria_label: btn[:label], data: { turbo_frame: 'events-browser', turbo_action: 'advance' }) do
-            if btn[:svg]
-              raw(btn[:svg])
-            else
-              plain btn[:text]
-            end
-          end
-        end
+        li_attrs = part(:arrow, **li_attrs) if btn[:svg]
+        li(**li_attrs) { btn[:svg] ? render_arrow(btn) : render_tab(btn) }
       end
     end
   end
 
   private
+
+  def render_arrow(btn)
+    a(href: btn[:link], class: btn[:link_css], aria_label: btn[:label], data: TURBO) { raw(btn[:svg]) }
+  end
+
+  def render_tab(btn)
+    UI::Pill(variant: :segment, selected: btn[:active], href: btn[:link], data: TURBO, class: 'h-full py-0') { btn[:text] }
+  end
 
   def renderable?
     %w[day week month upcoming].include?(@period)
@@ -64,13 +74,13 @@ class Components::Sites::Timeline < Components::Base
                css: "#{ARROW} left-0", link_css: "#{ARROW_LINK} pr-0.5", data: {} }
 
     if @show_upcoming
-      pages << { text: t('components.timeline.upcoming'), link: upcoming_url, css: tab_class(@period == 'upcoming'), link_css: TAB_LINK,
+      pages << { text: t('components.timeline.upcoming'), link: upcoming_url, active: @period == 'upcoming', css: tab_class(@period == 'upcoming'),
                  data: { paginator_target: 'button' } }
     end
 
     current = window_start
     date_steps.times do
-      pages << { text: format_date(current), link: url_for(current), css: tab_class(date_tab_active?(current)), link_css: TAB_LINK,
+      pages << { text: format_date(current), link: url_for(current), active: date_tab_active?(current), css: tab_class(date_tab_active?(current)),
                  data: { paginator_target: 'button' } }
       current = step_forward(current)
     end
@@ -80,7 +90,7 @@ class Components::Sites::Timeline < Components::Base
   end
 
   def tab_class(active)
-    active ? "#{TAB} active bg-primary" : TAB
+    active ? "#{TAB} active" : TAB
   end
 
   def date_steps
@@ -177,13 +187,14 @@ class Components::Sites::Timeline < Components::Base
 
     return t('components.timeline.next_7_days') if date == today
 
-    from = I18n.l(date, format: date.month == end_date.month ? :timeline_week_start : :timeline_day_month)
-    t('components.timeline.week', from:, to: I18n.l(end_date, format: :timeline_day_month))
+    return t('components.timeline.week', from: I18n.l(date, format: :timeline_week_start), to: I18n.l(end_date, format: :timeline_day_month)) if date.month == end_date.month
+
+    t('components.timeline.week_across_months', from: I18n.l(date, format: :timeline_day_month), to: I18n.l(end_date, format: :timeline_day_month))
   end
 
   def upcoming_url
     today = Time.zone.today
-    "/#{@path}/#{today.year}/#{today.month}/#{today.day}?period=upcoming&sort=#{@sort}&repeating=#{@repeating}#paginator"
+    "/#{@path}/#{today.year}/#{today.month}/#{today.day}?#{query('upcoming')}#paginator"
   end
 
   def url_for(date)
@@ -193,6 +204,8 @@ class Components::Sites::Timeline < Components::Base
       today = Time.zone.today
       d = d.year == today.year && d.month == today.month ? today : d.beginning_of_month
     end
-    "/#{@path}/#{d.year}/#{d.month}/#{d.day}?period=#{period_for_url}&sort=#{@sort}&repeating=#{@repeating}#paginator"
+    "/#{@path}/#{d.year}/#{d.month}/#{d.day}?#{query(period_for_url)}#paginator"
   end
+
+  def query(period) = { period:, sort: @sort, **@types.to_params }.to_query
 end

@@ -1,0 +1,39 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Labels open PRs from forks using .github/release-drafter.yml. Plain Ruby; DRY_RUN=1 only prints.
+
+require 'json'
+require 'open3'
+require 'yaml'
+require_relative '../lib/placecal/pr_labels'
+
+REPO = ENV.fetch('GITHUB_REPOSITORY')
+
+def gh_api(*args)
+  out, status = Open3.capture2('gh', 'api', *args)
+  abort "gh api #{args.join(' ')} failed" unless status.success?
+  JSON.parse(out)
+end
+
+def open_prs
+  (1..).each_with_object([]) do |page, prs|
+    batch = gh_api("repos/#{REPO}/pulls?state=open&per_page=100&page=#{page}")
+    prs.concat(batch)
+    return prs if batch.size < 100
+  end
+end
+
+rules = PlaceCal::PrLabels.new(YAML.load_file(File.join(__dir__, '../.github/release-drafter.yml')))
+
+open_prs.each do |pr|
+  next if pr.dig('head', 'repo', 'full_name') == REPO
+
+  labels = rules.missing(title: pr['title'], branch: pr['head']['ref'], labels: pr['labels'].map { |l| l['name'] })
+  next if labels.empty?
+
+  puts "##{pr['number']}: #{labels.join(', ')}"
+  next if ENV['DRY_RUN'] == '1'
+
+  gh_api("repos/#{REPO}/issues/#{pr['number']}/labels", *labels.flat_map { |label| ['-f', "labels[]=#{label}"] })
+end

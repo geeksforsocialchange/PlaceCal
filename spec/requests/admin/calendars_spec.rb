@@ -56,6 +56,19 @@ RSpec.describe "Admin::Calendars", type: :request do
         expect(response).to be_successful
         expect(response.body).to include(calendar.name)
       end
+
+      it "lists each event's source categories and source organiser, or that the source gave none", :aggregate_failures do
+        create(:event, calendar:, summary: "Tagged", source_categories: %w[Music Dance], source_organiser: "Folk Club")
+        create(:event, calendar:, summary: "Untagged")
+
+        get admin_calendar_url(calendar, host: admin_host)
+
+        page = Nokogiri::HTML(response.body)
+        cells = page.css("tbody tr").to_h { |row| [row.css("td")[1].text.strip, row.css("td").to_a.last(2).map { |cell| cell.text.strip }] }
+        expect(page.css("thead th").map { |heading| heading.text.strip }).to include("Source categories", "Source organiser")
+        expect(cells["Tagged"]).to eq(["Music, Dance", "Folk Club"])
+        expect(cells["Untagged"]).to eq(["None given", "None given"])
+      end
     end
   end
 
@@ -78,6 +91,12 @@ RSpec.describe "Admin::Calendars", type: :request do
         get new_admin_calendar_url(host: admin_host)
         expect(response.body).to include(partner1.name)
         expect(response.body).to include(partner2.name)
+      end
+
+      it "lists the supported calendar sources" do
+        get new_admin_calendar_url(host: admin_host)
+        expect(response.body).to include("<strong>TicketSource</strong>")
+        expect(response.body).to include("ticketsource.com")
       end
 
       it "preselects partner when partner_id provided" do
@@ -135,6 +154,11 @@ RSpec.describe "Admin::Calendars", type: :request do
     it "shows the edit form" do
       get edit_admin_calendar_url(calendar, host: admin_host)
       expect(response).to be_successful
+    end
+
+    it "lists the supported calendar sources" do
+      get edit_admin_calendar_url(calendar, host: admin_host)
+      expect(response.body).to include("<strong>Eventbrite</strong>")
     end
 
     it "shows current importer selection" do
@@ -211,6 +235,18 @@ RSpec.describe "Admin::Calendars", type: :request do
       expect(json["warning_message"]).to include("API key")
       expect(json["importer_key"]).to eq("tickettailor")
       expect(json["importer_name"]).to eq("Ticket Tailor")
+    end
+
+    it "recognises a ticketsource.com venue page without fetching it" do
+      post test_source_admin_calendars_url(host: admin_host),
+           params: { source: "https://www.ticketsource.com/mcr-balfolk/" },
+           as: :json
+
+      json = response.parsed_body
+      expect(json["valid"]).to be true
+      expect(json["importer_key"]).to eq("ticketsource")
+      expect(json["warning_message"]).to include("API key")
+      expect(a_request(:any, /ticketsource\.com/)).not_to have_been_made
     end
 
     it "returns error for invalid URLs" do
@@ -318,6 +354,20 @@ RSpec.describe "Admin::Calendars", type: :request do
 
       calendar.reload
       expect(calendar.importer_mode).to eq("eventbrite")
+    end
+
+    it "saves a default event description" do
+      put admin_calendar_url(calendar, host: admin_host),
+          params: { calendar: { default_description: "Details are on our Discord." } }
+
+      expect(calendar.reload.default_description).to eq("Details are on our Discord.")
+    end
+
+    it "shows the default event description field on the calendar's edit page" do
+      get edit_admin_calendar_url(calendar, host: admin_host)
+
+      expect(response.body).to include(I18n.t("admin.calendars.fields.default_description_hint").gsub('"', "&quot;"))
+      expect(Nokogiri::HTML(response.body).at_css("textarea[name='calendar[default_description]']")).to be_present
     end
 
     it "does not move the calendar to a partner outside the user's scope" do

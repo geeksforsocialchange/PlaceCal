@@ -3,14 +3,23 @@
 class Components::Shared::ContactDetails < Components::Base
   include Phlex::Rails::Helpers::MailTo
 
+  theme_scope :contact_details,
+              parts: {
+                root: 'The local-site list of contact lines. The directory card and rows variants have no hooks.',
+                item: 'One contact line, its icon then its link; the variant says which. Each line only when the partner has it.'
+              },
+              variants: { item: %i[phone email website social] },
+              tokens: %i[--color-foreground --color-primary]
+
+  # Addresses have no spaces to break at, so they must wrap anywhere to fit 320px
+  ADDRESS_LINK = 'min-w-0 wrap-anywhere'
+
   prop :partner, ::Partner
   prop :email, _Nilable(String), default: nil
   prop :phone, _Nilable(String), default: nil
   prop :url, _Nilable(String), default: nil
-  # :tailwind renders a self-contained "Get in touch" card; :tailwind_rows
-  # renders just the icon rows for embedding in another card (e.g. the event
-  # page's organiser SidebarCard).
-  prop :variant, _Union(:sites, :tailwind, :tailwind_rows), default: :sites
+  # :card is a self-contained "Get in touch" card; :rows is just the icon rows, for embedding in another card.
+  prop :variant, _Union(:sites, :card, :rows), default: :sites
   # :network reads the social links as "Facebook" etc. (sites variant only); the handle moves to the title.
   prop :social_labels, _Union(:handle, :network), default: :handle
 
@@ -22,8 +31,8 @@ class Components::Shared::ContactDetails < Components::Base
 
   def view_template
     case @variant
-    when :tailwind then render_tailwind
-    when :tailwind_rows then render_tailwind_rows
+    when :card then render_card
+    when :rows then render_rows
     when :sites then render_sites
     end
   end
@@ -32,45 +41,53 @@ class Components::Shared::ContactDetails < Components::Base
 
   # ── Directory variant ──
 
-  def render_tailwind
+  def render_card
     return unless contact?
 
     UI::Card(variant: :panel, padding: :sm) do
       sidebar_heading(t('directory.contact.get_in_touch'))
-      render_tailwind_rows
+      render_rows
     end
   end
 
-  def render_tailwind_rows
+  def render_rows
     return unless contact?
 
-    div(class: 'flex flex-col gap-2') do
-      tailwind_row(:contact_phone, @phone, "tel:#{@phone}") if @phone.present?
-      tailwind_row(:contact_email, @email, "mailto:#{@email}") if @email.present?
-      tailwind_row(:contact_website, strip_url(@url), @url) if @url.present?
-      tailwind_row(:contact_facebook, 'Facebook', "https://facebook.com/#{@partner.facebook_link}") if @partner.facebook_link.present?
-      tailwind_row(:contact_twitter, "@#{@partner.twitter_handle}", "https://twitter.com/#{@partner.twitter_handle}") if @partner.twitter_handle.present?
-      tailwind_row(:contact_instagram, "@#{@partner.instagram_handle}", "https://www.instagram.com/#{@partner.instagram_handle}/") if @partner.instagram_handle.present?
+    UI::Stack(gap: :sm) do
+      contact_row(:contact_phone, @phone, "tel:#{@phone}") if @phone.present?
+      contact_row(:contact_email, @email, "mailto:#{@email}") if @email.present?
+      contact_row(:contact_website, strip_url(@url), @url) if @url.present?
+      @partner.social_profiles.each { contact_row(it.icon, it.label, it.url, network: network_for(it)) }
     end
   end
 
-  def tailwind_row(icon_name, label, href)
-    UI::Link(href:, variant: :quiet, target: '_blank', rel: 'noopener', class: 'flex items-center gap-2.5 text-sm') do
+  def contact_row(icon_name, label, href, network: nil)
+    UI::Link(href:, variant: :quiet, target: '_blank', rel: 'noopener', size: :sm, class: 'flex items-center gap-2.5') do
       raw(view_context.icon(icon_name, size: '4'))
-      span(class: 'truncate') { label }
+      span(class: 'min-w-0 wrap-anywhere') do
+        plain label
+        network_name(network) if network
+      end
     end
+  end
+
+  def network_name(network)
+    span(class: 'sr-only') { " #{t('directory.contact.on_network', network:)}" }
+  end
+
+  # An unrecognised site's label already starts with its host
+  def network_for(link)
+    link.name if link.known_platform?
   end
 
   # ── Local-site variant ──
 
   def render_sites
-    p(class: 'contact_details grid grid-cols-auto-main gap-x-2 items-center') do
+    p(**part(:root, class: 'grid grid-cols-auto-main gap-x-2 items-center')) do
       render_phone
       render_email
       render_website
-      render_facebook
-      render_twitter
-      render_instagram
+      @partner.social_profiles.each { social_link(it) }
       plain t('directory.contact.no_contact') unless contact?
     end
   end
@@ -78,7 +95,7 @@ class Components::Shared::ContactDetails < Components::Base
   def render_phone
     return if @phone.blank?
 
-    span(class: 'contact_details__item contents') do
+    span(**part(:item, variant: :phone, class: 'contents')) do
       raw(view_context.icon(:contact_phone, size: '4', css_class: 'mt-1'))
       if @partner.valid_public_phone?
         link_to(@phone, "tel:#{@phone}", target: '_blank', rel: 'noopener')
@@ -91,53 +108,38 @@ class Components::Shared::ContactDetails < Components::Base
   def render_email
     return if @email.blank?
 
-    span(class: 'contact_details__item contents') do
+    span(**part(:item, variant: :email, class: 'contents')) do
       raw(view_context.icon(:contact_email, size: '4', css_class: 'mt-1'))
-      mail_to(@email, @email, target: '_blank')
+      mail_to(@email, @email, target: '_blank', class: ADDRESS_LINK)
     end
   end
 
   def render_website
     return if @url.blank?
 
-    span(class: 'contact_details__item contents') do
+    span(**part(:item, variant: :website, class: 'contents')) do
       raw(view_context.icon(:contact_website, size: '4', css_class: 'mt-1'))
-      link_to(strip_url(@url), @url, target: '_blank', rel: 'noopener')
+      link_to(strip_url(@url), @url, target: '_blank', rel: 'noopener', class: ADDRESS_LINK)
     end
   end
 
-  def render_facebook
-    return if @partner.facebook_link.blank?
-
-    social_link(:facebook, @partner.facebook_link, "https://facebook.com/#{@partner.facebook_link}")
-  end
-
-  def render_twitter
-    return if @partner.twitter_handle.blank?
-
-    social_link(:twitter, "@#{@partner.twitter_handle}", "https://twitter.com/#{@partner.twitter_handle}")
-  end
-
-  def render_instagram
-    return if @partner.instagram_handle.blank?
-
-    social_link(:instagram, "@#{@partner.instagram_handle}", "https://www.instagram.com/#{@partner.instagram_handle}/")
-  end
-
-  def social_link(network, handle, href)
-    span(class: 'contact_details__item contact_details__item--social contents') do
-      raw(view_context.icon(:"contact_#{network}", size: '4', css_class: 'mt-1'))
+  def social_link(link)
+    span(**part(:item, variant: :social, class: 'contents')) do
+      raw(view_context.icon(link.icon, size: '4', css_class: 'mt-1'))
       if @social_labels == :network
-        link_to(t("directory.contact.networks.#{network}"), href, title: handle, target: '_blank', rel: 'noopener')
+        link_to(link.name, link.url, title: link.label, target: '_blank', rel: 'noopener')
       else
-        link_to(handle, href, target: '_blank', rel: 'noopener')
+        a(href: link.url, target: '_blank', rel: 'noopener', class: ADDRESS_LINK) do
+          plain link.label
+          network = network_for(link)
+          network_name(network) if network
+        end
       end
     end
   end
 
   def contact?
-    @phone.present? || @email.present? || @url.present? ||
-      @partner.facebook_link.present? || @partner.twitter_handle.present? || @partner.instagram_handle.present?
+    @phone.present? || @email.present? || @url.present? || @partner.social_links.any?
   end
 
   def strip_url(target_url)

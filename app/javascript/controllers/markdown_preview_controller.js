@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import DOMPurify from "dompurify";
 
 // Markdown preview controller for article body editing
 // Provides live side-by-side markdown preview with formatting toolbar
@@ -303,8 +304,15 @@ export default class extends Controller {
 		// Simple client-side markdown rendering
 		// For full compatibility, we'd use a library like marked.js
 		// This covers common cases for basic markdown
-		let html = this.parseMarkdown(markdown);
-		this.outputTarget.innerHTML = html;
+		// Data attributes would let previewed text run Stimulus actions
+		this.outputTarget.innerHTML = DOMPurify.sanitize(
+			this.parseMarkdown(markdown),
+			{
+				ALLOWED_ATTR: ["alt", "class", "href", "rel", "src", "target"],
+				ALLOW_DATA_ATTR: false,
+				ALLOW_ARIA_ATTR: false,
+			},
+		);
 	}
 
 	parseMarkdown(text) {
@@ -312,7 +320,8 @@ export default class extends Controller {
 		let html = text
 			.replace(/&/g, "&amp;")
 			.replace(/</g, "&lt;")
-			.replace(/>/g, "&gt;");
+			.replace(/>/g, "&gt;")
+			.replace(/"/g, "&quot;");
 
 		// Code blocks (fenced) - do this early to protect content
 		html = html.replace(
