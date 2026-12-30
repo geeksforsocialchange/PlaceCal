@@ -8,11 +8,8 @@ Every pull request merged to `main` is automatically deployed to [placecal-stagi
 
 When several are merged close together, only the newest commit on `main` is deployed, and it includes the others. If its tests fail, staging stays as it was until a later commit passes.
 
-1. For each PR in the [draft release](https://github.com/geeksforsocialchange/PlaceCal/releases):
-   - **Bug fix**: Check the bug is fixed on staging. Screenshot it and comment on the issue.
-   - **New feature**: Screenshot/video the feature on staging and comment on the PR.
+1. Check each change in the [draft release](https://github.com/geeksforsocialchange/PlaceCal/releases) on staging.
 2. Open new issues for anything that doesn't look right.
-3. Add the `verified` label to resolved issues.
 
 ## 2. Deploy to production
 
