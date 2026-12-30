@@ -234,6 +234,7 @@ class Partner < ApplicationRecord
   delegate :neighbourhood_id, to: :address, allow_nil: true
 
   # ==== Callbacks ====
+  before_destroy :log_unlinked_records, prepend: true
   before_destroy :check_not_default_venue, prepend: true
   after_destroy :destroy_unshared_address
   after_commit :refresh_neighbourhood_partners_count
@@ -437,6 +438,12 @@ class Partner < ApplicationRecord
   private
 
   # ==== Private methods ====
+
+  # Deleting a partner clears it from calendars and other partners without running their callbacks
+  def log_unlinked_records
+    hosted_calendars.each { ChangeLogEntry.log!(it, 'place_id', [id, nil]) unless it.organiser_id == id }
+    children.each { ChangeLogEntry.log!(it, 'parent_id', [id, nil]) }
+  end
 
   # Another organiser's calendar that needs a default place would be left invalid without it
   def check_not_default_venue

@@ -198,7 +198,7 @@ class Address < ApplicationRecord
   def log_change_on_partners
     return unless %i[street_address street_address2 street_address3 city postcode].any? { saved_change_to_attribute?(it) }
 
-    partners.each { ChangeLogEntry.log_field!(it, :address_id) }
+    partners.each { ChangeLogEntry.log!(it, 'address_id') }
   end
 
   # Set the (lat,lon) and neighbourhood from address data.

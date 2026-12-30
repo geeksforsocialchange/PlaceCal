@@ -51,6 +51,6 @@ class SitesNeighbourhood < ApplicationRecord
   private
 
   def change_log_links
-    [[site, 'neighbourhoods', neighbourhood_id]]
+    [[site, 'neighbourhoods', :neighbourhood_id]]
   end
 end

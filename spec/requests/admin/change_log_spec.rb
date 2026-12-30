@@ -117,6 +117,20 @@ RSpec.describe "Admin change log", type: :request do
       expect(log_text).to include("Name number 0").or include("Name number 1")
     end
 
+    it "keeps one save together when it runs over the end of a page" do
+      ward = create(:riverside_ward)
+      sign_in root
+      stub_const("ChangeLogQuery::PAGE_SIZE", 2)
+      patch admin_partner_url(partner, host: admin_host),
+            params: { partner: { name: "Community Kitchen", service_areas_attributes: { "0" => { neighbourhood_id: ward.id } } } }
+      partner.reload.update!(url: "https://example.org")
+      get admin_change_log_url(host: admin_host)
+
+      expect(log_text).to include("URL changed")
+      expect(log_text).not_to include("Community Cafe to Community Kitchen")
+      expect(log_text).not_to include("Service areas")
+    end
+
     it "is closed to everyone else" do
       sign_in create(:partner_admin, partner:)
       get admin_change_log_url(host: admin_host)
@@ -131,6 +145,15 @@ RSpec.describe "Admin change log", type: :request do
       post admin_users_url(host: admin_host), params: { user: { email: "new@example.org", first_name: "New", last_name: "Person", role: "citizen" } }
 
       expect(User.find_by(email: "new@example.org").invited_by).to eq(root)
+    end
+
+    it "is recorded when an admin is invited along with a new partner" do
+      sign_in root
+      partner = { name: "New Club", service_areas_attributes: { "0" => { neighbourhood_id: create(:riverside_ward).id } },
+                  invited_admin: { email: "new@example.org", first_name: "New", last_name: "Person" } }
+      post admin_partners_url(host: admin_host), params: { partner: }
+
+      expect(User.find_by(email: "new@example.org")).to have_attributes(invited_by: root, partners: [Partner.find_by(name: "New Club")])
     end
 
     it "is cleared when the inviter's account is deleted" do

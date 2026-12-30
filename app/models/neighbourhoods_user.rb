@@ -37,6 +37,6 @@ class NeighbourhoodsUser < ApplicationRecord
   private
 
   def change_log_links
-    [[user, 'neighbourhoods', neighbourhood_id]]
+    [[user, 'neighbourhoods', :neighbourhood_id]]
   end
 end

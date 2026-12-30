@@ -123,6 +123,14 @@ RSpec.describe ChangeLogEntry do
     expect(changes_to(partner)).to eq([{ "address_id" => nil }])
   end
 
+  it "keeps who made a change out of the event history" do
+    event = create(:event)
+    event.update!(summary: "New name")
+
+    expect(event.versions.pluck(:whodunnit)).to all(be_nil)
+    expect(event.versions.last.event).to eq("update")
+  end
+
   describe "linked records" do
     let(:partner) { create(:partner) }
     let(:user) { create(:citizen_user) }
@@ -157,6 +165,36 @@ RSpec.describe ChangeLogEntry do
       partner.update!(service_areas_attributes: [{ id: partner.service_areas.sole.id, _destroy: "1" }])
 
       expect(changes_to(partner)).to eq([{ "service_areas" => { "added" => [ward.id] } }, { "service_areas" => { "removed" => [ward.id] } }])
+    end
+
+    it "logs neighbourhood admins changed from the neighbourhood" do
+      ward = create(:riverside_ward)
+      ward.update!(user_ids: [user.id])
+      ward.reload.update!(user_ids: [])
+
+      expect(changes_to(user)).to eq([{ "neighbourhoods" => { "added" => [ward.id] } }, { "neighbourhoods" => { "removed" => [ward.id] } }])
+      expect(User).to exist(user.id)
+    end
+
+    it "logs an existing service area being changed to another one" do
+      old_ward = create(:riverside_ward)
+      new_ward = create(:oldtown_ward)
+      service_area = create(:service_area, partner:, neighbourhood: old_ward)
+      described_class.delete_all
+      service_area.update!(neighbourhood: new_ward)
+
+      expect(changes_to(partner)).to eq([{ "service_areas" => { "removed" => [old_ward.id], "added" => [new_ward.id] } }])
+    end
+
+    it "logs a deleted venue or site admin on the calendar and site that used them" do
+      calendar = create(:calendar, place: partner, strategy: "event")
+      site = create(:site, site_admin: user)
+      described_class.delete_all
+      Partner.find(partner.id).destroy!
+      User.find(user.id).destroy!
+
+      expect(changes_to(calendar)).to eq([{ "place_id" => [partner.id, nil] }])
+      expect(changes_to(site)).to eq([{ "site_admin_id" => [user.id, nil] }])
     end
 
     it "logs an admin's account being deleted on their partner, and keeps the partner" do
@@ -215,6 +253,16 @@ RSpec.describe ChangeLogEntry do
 
       expect(admins.reload.object_changes).to eq("users" => nil, "name" => %w[a b])
       expect(created.reload.object_changes).to eq("name" => [nil, "b"])
+    end
+
+    it "leaves automatic changes as they are, and changes nothing the second time" do
+      automatic = entry("update", 2.years)
+      automatic.update_columns(whodunnit: nil) # rubocop:disable Rails/SkipsModelValidations
+      entry("update", 2.years, changes: { "users" => { "removed" => [actor.id] } })
+      described_class.prune!
+
+      expect(automatic.reload.names_removed).to be(false)
+      expect { described_class.prune! }.not_to(change { described_class.order(:id).map(&:attributes) })
     end
 
     it "deletes changes to users" do

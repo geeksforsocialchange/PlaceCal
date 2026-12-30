@@ -46,6 +46,6 @@ class ServiceArea < ApplicationRecord
   private
 
   def change_log_links
-    [[partner, 'service_areas', neighbourhood_id]]
+    [[partner, 'service_areas', :neighbourhood_id]]
   end
 end

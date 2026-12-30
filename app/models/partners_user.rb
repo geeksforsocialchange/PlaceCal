@@ -32,6 +32,6 @@ class PartnersUser < ApplicationRecord
   private
 
   def change_log_links
-    [[partner, 'users', user_id], [user, 'partners', partner_id]]
+    [[partner, 'users', :user_id], [user, 'partners', :partner_id]]
   end
 end

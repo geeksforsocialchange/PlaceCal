@@ -52,7 +52,8 @@ class ChangeLogQuery
 
   # @return [Integer, nil] what to pass as before for the next page, or nil on the last one
   def next_page
-    entries.last.id if entries.size == PAGE_SIZE
+    last = entries.last
+    last.id if @more
   end
 
   # @return [String, nil] the linked record's name, or nil if it has been deleted
@@ -73,7 +74,17 @@ class ChangeLogQuery
   private
 
   def entries
-    @entries ||= @scope.includes(:user).order(id: :desc).limit(PAGE_SIZE).to_a
+    @entries ||= begin
+      *page, extra = @scope.includes(:user).order(id: :desc).limit(PAGE_SIZE + 1).to_a
+      @more = page.size == PAGE_SIZE
+      @more ? without_split_save(page, extra) : [*page, extra].compact
+    end
+  end
+
+  # Leaves a save that carries on past the end of the page for the next page, unless it fills this one
+  def without_split_save(page, extra)
+    whole = page.reject { extra.request_id && it.request_id == extra.request_id }
+    whole.presence || page
   end
 
   def names

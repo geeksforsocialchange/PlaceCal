@@ -37,6 +37,6 @@ class SitesTag < ApplicationRecord
   private
 
   def change_log_links
-    [[site, tag.type.tableize, tag_id]]
+    [[site, tag.type.tableize, :tag_id]]
   end
 end

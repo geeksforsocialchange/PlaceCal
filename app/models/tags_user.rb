@@ -38,6 +38,6 @@ class TagsUser < ApplicationRecord
   private
 
   def change_log_links
-    [[user, tag.type.tableize, tag_id]]
+    [[user, tag.type.tableize, :tag_id]]
   end
 end

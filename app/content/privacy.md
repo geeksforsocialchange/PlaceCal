@@ -42,7 +42,7 @@ When a user requests to delete their account we will remove all personal identif
 
 We keep a log of who created, changed or deleted each partner, calendar, user and site, and when, so that we can put mistakes right, look into problems and keep a history of community groups. People who can edit a partner, calendar, user or site can see its log, including the names of the people who changed it. The log records that contact details or descriptions changed, but not what they said.
 
-We keep changes to partners, calendars and sites for good, but remove people's names from them after a year. The exception is the name of the person who created a partner, calendar or site, which we keep until their account is deleted. We delete changes to user accounts after a year. If a user account is deleted, the log no longer names that person.
+We keep changes to partners, calendars and sites for good, including after they are deleted, but remove people's names from them after a year. We delete changes to user accounts after a year. The exception is the name of the person who created a partner, calendar, user or site, which we keep until that person's account is deleted. If a user account is deleted, the log no longer names that person.
 
 Copies of this data may be created by employees and registered volunteers of GFSC Community Interest Company solely for development purposes. This information is destroyed when employees leave the company or volunteer agreements end.
 

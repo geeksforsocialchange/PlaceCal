@@ -35,6 +35,6 @@ class PartnerTag < ApplicationRecord
   private
 
   def change_log_links
-    [[partner, tag.type.tableize, tag_id]]
+    [[partner, tag.type.tableize, :tag_id]]
   end
 end

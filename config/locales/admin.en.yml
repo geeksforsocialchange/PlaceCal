@@ -597,7 +597,7 @@ en:
       title: "Change log"
       description: "Who created, changed and deleted partners, calendars, users and sites."
       kept:
-        user: "Changes to users are kept for a year."
+        user: "Changes to users are kept for a year. The name of who created this stays until their account is deleted."
         other: "Changes are kept for good, but the names of the people who made them are removed after a year. The name of who created this stays until their account is deleted."
       created: "Created %{date}"
       created_by: "Created %{date} by %{name}"

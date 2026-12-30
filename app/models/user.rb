@@ -114,6 +114,12 @@ class User < ApplicationRecord
 
   validate :validate_tags_are_partnerships
 
+  # ==== Callbacks ====
+  # Deleting a user clears it from sites without running their callbacks
+  before_destroy prepend: true do
+    sites.each { ChangeLogEntry.log!(it, 'site_admin_id', [id, nil]) }
+  end
+
   # ==== Instance methods ====
 
   # @return [String] "Firstname Lastname" or empty string
