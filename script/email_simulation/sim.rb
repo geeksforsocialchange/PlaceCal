@@ -17,7 +17,8 @@ def rows(k) = D[k] || []
 conn.disable_referential_integrity do
   %w[email_subscription_events email_subscriptions partner_tags tags_users partners_users events calendars partners tags users].each { conn.execute("TRUNCATE #{it} CASCADE") }
   now = Time.current
-  User.insert_all!(rows('users').map { |u| { id: u['id'], email: u['email'], first_name: u['first_name'], last_name: u['last_name'], role: u['role'], sign_in_count: u['sign_in_count'], last_sign_in_at: u['last_sign_in_at'], invitation_created_at: u['invitation_created_at'], invitation_sent_at: u['invitation_sent_at'], invitation_accepted_at: u['invitation_accepted_at'], created_at: u['created_at'], updated_at: now } }, record_timestamps: false)
+  User.insert_all!(rows('users').map { |u| { id: u['id'], email: u['email'], first_name: u['first_name'], last_name: u['last_name'], role: 'citizen', sign_in_count: u['sign_in_count'], last_sign_in_at: u['last_sign_in_at'], invitation_created_at: u['invitation_created_at'], invitation_sent_at: u['invitation_sent_at'], invitation_accepted_at: u['invitation_accepted_at'], created_at: u['created_at'], updated_at: now } }, record_timestamps: false)
+  rows('users').each { |u| conn.execute(ActiveRecord::Base.sanitize_sql(['UPDATE users SET role=?, invitation_token=? WHERE id=?', u['role'], ("sim-#{u['id']}" if u['invite_pending']), u['id']])) }
   Partner.insert_all!(rows('partners').map { |p| { id: p['id'], name: p['name'], slug: p['slug'], hidden: p['hidden'], created_at: p['created_at'], updated_at: p['updated_at'] } }, record_timestamps: false)
   Calendar.insert_all!(rows('calendars').map { |c| { id: c['id'], name: c['name'], organiser_id: c['organiser_id'], source: "https://example.com/#{c['id']}", calendar_state: c['calendar_state'], critical_error: c['critical_error'], last_import_at: c['last_import_at'], feed_empty_since: c['feed_empty_since'], importer_used: c['importer_used'], created_at: now, updated_at: now } }, record_timestamps: false)
   # raw timestamps are UTC, as the app stores them
@@ -39,7 +40,7 @@ people = User.where(id: User.joins(:partners).select(:id)).order(:id).map do |u|
   digest = PartnerDigest.new(u)
   secs = digest.sections
   msg = PartnerDigestMailer.digest(u, digest: digest)
-  sends = secs.any? && msg.perform_deliveries
+  sends = secs.any? && msg.perform_deliveries && u.accepted_or_not_invited?
   f = []
   f << 'pending' if pending[u.id]
   f << 'never' if u.last_sign_in_at.nil? && !pending[u.id]
@@ -52,7 +53,7 @@ people = User.where(id: User.joins(:partners).select(:id)).order(:id).map do |u|
   f << 'nothing_on' if secs.any? && secs.none? { it.upcoming_events.any? } && secs.none?(&:failing?)
   f << 'healthy_empty' if secs.any? { it.healthy? && it.upcoming_events.empty? }
   f << 'healthy_stale' if secs.any? { it.healthy? && (it.last_import_at.nil? || it.last_import_at < 30.days.ago) }
-  f << 'no_send' unless sends
+  f << 'no_send' if secs.empty?
   f << 'missing_copy' if msg.encoded.match?(/translation missing/i)
   html = msg.html_part.decoded.force_encoding('UTF-8')
   { id: u.id, name: u.full_name.presence, email: u.email, role: u.role.to_s, last: u.last_sign_in_at&.to_date, pw: has_pw[u.id], flags: f, sends: sends,
