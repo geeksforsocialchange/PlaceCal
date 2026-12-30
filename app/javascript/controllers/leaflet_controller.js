@@ -100,7 +100,9 @@ export default class extends Controller {
 		let markerGroup;
 		if (markers.length > 1 && markerCluster) {
 			const { MarkerClusterGroup } = markerCluster;
-			const cluster = new MarkerClusterGroup(clusterOptions(this.argsValue));
+			const cluster = new MarkerClusterGroup(
+				clusterOptions(this.argsValue, false),
+			);
 			markers.forEach((marker) => cluster.addLayer(marker));
 			this.map.addLayer(cluster);
 			markerGroup = cluster;

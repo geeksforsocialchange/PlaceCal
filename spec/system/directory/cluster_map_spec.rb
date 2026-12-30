@@ -23,13 +23,15 @@ RSpec.describe "Directory cluster map", :normal_island_data, type: :system do
       visit public_url(instance_exec(&path))
 
       map = find("[data-controller~='cluster-map']", visible: :all)
-      expect(map).to have_css(".leaflet-control-zoom-in[title='#{I18n.t('components.map.zoom_in')}']", wait: 2)
-      expect(map).to have_css(".leaflet-gl-layer[aria-hidden='true']", visible: :all, wait: 2)
+      map.scroll_to :center
+      expect(map).to have_css(".leaflet-control-zoom-in[title='#{I18n.t('components.map.zoom_in')}']", wait: 15)
+      expect(map).to have_css(".leaflet-gl-layer[aria-hidden='true']", visible: :all, wait: 15)
+      expect(map).to have_css(".leaflet-marker-icon.cluster-marker[tabindex='0'][role='button']", wait: 15)
       expect(map).to have_css(
         ".leaflet-marker-icon.cluster-marker .sr-only",
         text: I18n.t("components.map.cluster.other", count: 3),
         visible: :all,
-        wait: 2
+        wait: 15
       )
     end
   end

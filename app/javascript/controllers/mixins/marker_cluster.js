@@ -1,4 +1,4 @@
-export function clusterOptions(labels) {
+export function clusterOptions(labels, keyboard = true) {
 	const plural = new Intl.PluralRules(document.documentElement.lang);
 	const labelFor = (count) =>
 		(plural.select(count) === "one"
@@ -13,6 +13,7 @@ export function clusterOptions(labels) {
 		spiderfyOnMaxZoom: true,
 		clusterLabel: (cluster) => labelFor(cluster.getChildCount()),
 		iconCreateFunction: (cluster) => {
+			cluster.options.keyboard = keyboard;
 			const count = cluster.getChildCount();
 			const size = count > 50 ? "lg" : count > 10 ? "md" : "sm";
 			const dims = { sm: 36, md: 44, lg: 52 }[size];

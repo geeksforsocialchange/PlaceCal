@@ -6,7 +6,7 @@ RSpec.describe "Partners map", type: :system do
   let(:ward) { create(:riverside_ward) }
   let(:site) { create(:site, slug: "riverside", theme: "pink") }
 
-  before { create(:sites_neighbourhood, site:, neighbourhood: ward, relation_type: "Primary") }
+  before { create(:sites_neighbourhood, site:, neighbourhood: ward) }
 
   def add_partner(name, latitude, longitude)
     create(:partner, name:, address: create(:address, neighbourhood: ward, latitude:, longitude:))
@@ -42,6 +42,9 @@ RSpec.describe "Partners map", type: :system do
     label = I18n.t("components.map.cluster.other", count: 3)
     expect(cluster).to have_css(".sr-only", text: label)
     expect(cluster["aria-label"]).to eq(label)
+    expect(cluster["tabindex"]).to be_nil
+    expect(cluster["role"]).not_to eq("button")
+    expect(map).to have_no_css(".leaflet-marker-icon[tabindex], .leaflet-marker-icon[role='button']")
     expect(JSON.parse(map["data-leaflet-args-value"])["styleUrl"]).to eq("/map-styles/pink.json")
 
     cluster.click
@@ -49,11 +52,17 @@ RSpec.describe "Partners map", type: :system do
     expect(map).to have_css("img.leaflet-marker-icon[alt='Nearby Place One']", wait: 15)
     expect(map).to have_css("img.leaflet-marker-icon[alt='Nearby Place Two']")
     expect(map).to have_css("img.leaflet-marker-icon[alt='Nearby Place Three']")
+    expect(map).to have_no_css(".leaflet-marker-icon[tabindex], .leaflet-marker-icon[role='button']")
 
     map.find("img.leaflet-marker-icon[alt='Nearby Place One']").click
 
     popup = map.find(".leaflet-popup-content", wait: 5)
     expect(popup).to have_link("Nearby Place One", href: "/partners/#{nearby.id}")
+
+    5.times { map.find(".leaflet-control-zoom-out").click }
+
+    expect(map).to have_css(".leaflet-marker-icon.cluster-marker", wait: 15)
+    expect(map).to have_no_css(".leaflet-marker-icon[tabindex], .leaflet-marker-icon[role='button']")
   end
 
   it "keeps a link to every partner at the same address" do
