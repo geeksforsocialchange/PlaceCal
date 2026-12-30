@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import DOMPurify from "dompurify";
 
 // Markdown preview controller for article body editing
 // Provides live side-by-side markdown preview with formatting toolbar
@@ -303,8 +304,11 @@ export default class extends Controller {
 		// Simple client-side markdown rendering
 		// For full compatibility, we'd use a library like marked.js
 		// This covers common cases for basic markdown
-		let html = this.parseMarkdown(markdown);
-		this.outputTarget.innerHTML = html;
+		// parseMarkdown leaves quotes and link URLs as typed, so its output isn't safe to insert as is
+		this.outputTarget.innerHTML = DOMPurify.sanitize(
+			this.parseMarkdown(markdown),
+			{ USE_PROFILES: { html: true }, ADD_ATTR: ["target"] },
+		);
 	}
 
 	parseMarkdown(text) {
