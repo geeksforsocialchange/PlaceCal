@@ -105,6 +105,18 @@ RSpec.describe PartnerDigestMailer, type: :mailer do
         expect(body).not_to include(I18n.t("mailers.partner_digest.intro"))
       end
 
+      it "acknowledges an account set up over a year ago, with the date" do
+        user.update!(partner_digest_last_sent_at: nil, created_at: Time.zone.local(2021, 3, 9, 12))
+
+        described_class.digest(user).parts.each { expect(it.decoded).to include("Your account was set up on 9 March 2021.") }
+      end
+
+      it "doesn't mention the date for a newer account" do
+        user.update!(partner_digest_last_sent_at: nil, created_at: 11.months.ago)
+
+        expect(body_of(described_class.digest(user))).not_to include("Your account was set up on")
+      end
+
       it "uses the standard intro for subsequent digests" do
         body = body_of(email)
         expect(body).to include(I18n.t("mailers.partner_digest.intro"))

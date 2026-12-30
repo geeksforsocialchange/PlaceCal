@@ -81,6 +81,7 @@ en:
       intro: "Here's your regular check-in on your PlaceCal account and what we're publishing about your organisation."
       first_contact:
         what_is_placecal: "You're receiving this because you (or someone at your organisation) have a PlaceCal account. PlaceCal is a community events calendar run by Geeks for Social Change, publishing information about local organisations and what they do."
+        long_standing: "Your account was set up on %{date}. We know that's a long time ago, so you may not remember us."
         why_this_email: "We've recently updated our privacy policy and introduced proper email preferences. We'll send you this check-in roughly every three months, so the information we publish about your organisation stays accurate. You can read more in our updated privacy policy:"
         privacy_link: "PlaceCal privacy policy"
         preferences_note: "You can change which emails we send you at any time, with one click and no login:"

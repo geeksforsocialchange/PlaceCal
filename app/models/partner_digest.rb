@@ -7,6 +7,7 @@
 class PartnerDigest
   FAILING_STATES = %w[error bad_source].freeze
   UPCOMING_EVENTS_LIMIT = 5
+  LONG_STANDING_AFTER = 1.year
 
   Section = Data.define(:partner, :status, :last_import_at, :upcoming_events, :failing_calendars) do
     def healthy? = status == :healthy
@@ -45,6 +46,9 @@ class PartnerDigest
   def first_contact?
     user.partner_digest_last_sent_at.nil?
   end
+
+  # Old enough that they may have forgotten it
+  def long_standing_account? = user.created_at.present? && user.created_at < LONG_STANDING_AFTER.ago
 
   # They never accepted their invitation, so they can't sign in until they set a password
   def password_needed? = user.invited_to_sign_up?
