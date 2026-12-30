@@ -24,7 +24,7 @@ module Admin
     end
 
     def new
-      @article = params[:article] ? Article.new(permitted_attributes(Article)) : Article.new
+      @article = params[:article] ? Article.new(article_params) : Article.new
       @article.partners = current_user.partners if current_user.partners.one?
       @article.author = current_user unless current_user.root?
       authorize @article
@@ -37,7 +37,8 @@ module Admin
     end
 
     def create
-      @article = Article.new(permitted_attributes(Article))
+      @article = Article.new(article_params)
+      @article.author ||= current_user unless current_user.root?
 
       authorize @article
 
@@ -53,9 +54,9 @@ module Admin
     def update
       authorize @article
 
-      if @article.update(permitted_attributes(@article))
+      if @article.update(article_params)
         flash[:success] = 'Article was saved successfully'
-        redirect_to edit_admin_article_path(@article)
+        redirect_to policy(@article).edit? ? edit_admin_article_path(@article) : admin_articles_path
       else
         flash.now[:danger] = 'Article was not saved'
         render Views::Admin::Articles::Edit.new(article: @article), status: :unprocessable_content
@@ -73,6 +74,25 @@ module Admin
 
     def set_article
       @article = Article.friendly.find(params[:id])
+    end
+
+    def article_params
+      policy = policy(@article || Article.new)
+      attrs = permitted_attributes(@article || Article).except(*policy.disabled_fields)
+      return attrs if policy.manages_all_articles?
+
+      keep_unmanaged_ids(attrs, :partner_ids, policy_scope(Partner))
+      keep_unmanaged_ids(attrs, :tag_ids, policy_scope(Partnership))
+    end
+
+    # Submitted ids count only inside +manageable+; ids the article already has outside it stay.
+    def keep_unmanaged_ids(attrs, key, manageable)
+      return attrs unless attrs.key?(key)
+
+      existing = @article ? @article.public_send(key) : []
+      submitted = manageable.where(id: attrs[key].compact_blank).pluck(:id)
+      attrs[key] = submitted + (existing - manageable.where(id: existing).pluck(:id))
+      attrs
     end
   end
 end
