@@ -54,10 +54,10 @@ RSpec.describe "Public Sites", type: :request do
 
     it "ends at 'on' when the place name is blank" do
       site.update!(place_name: nil)
-      site.sites_neighbourhoods.create!(neighbourhood: create(:neighbourhood, name: "Primaryshire"))
+      site.sites_neighbourhoods.create!(neighbourhood: create(:neighbourhood, name: "Wardshire"))
       get "http://hulme.lvh.me"
       expect(mission_text).to end_with("everything that's on.")
-      expect(response.body).not_to include("Primaryshire")
+      expect(response.body).not_to include("Wardshire")
     end
   end
 

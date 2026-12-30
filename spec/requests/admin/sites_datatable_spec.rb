@@ -121,7 +121,7 @@ RSpec.describe "Admin::Sites Datatable JSON API", type: :request do
     end
 
     context "data rendering" do
-      let!(:neighbourhood) { create(:neighbourhood, name: "Primaryshire") }
+      let!(:neighbourhood) { create(:neighbourhood, name: "Wardshire") }
       let!(:site_admin) { create(:user, first_name: "Test", last_name: "Admin") }
       let!(:site) do
         site = create(:site, name: "Render Test", slug: "render-test", site_admin:, place_name: "Hulme")
@@ -160,13 +160,13 @@ RSpec.describe "Admin::Sites Datatable JSON API", type: :request do
         expect(site_data["place_name"]).to include("Hulme")
       end
 
-      it "leaves the place name cell empty rather than naming the primary neighbourhood" do
+      it "leaves the place name cell empty rather than naming a neighbourhood" do
         site.update!(place_name: nil)
         datatable_request
 
         json = response.parsed_body
         site_data = json["data"].find { |d| d["name"].include?("Render Test") }
-        expect(site_data["place_name"]).not_to include("Primaryshire")
+        expect(site_data["place_name"]).not_to include("Wardshire")
         expect(site_data["place_name"]).not_to include("Hulme")
       end
 

@@ -26,8 +26,8 @@ class Views::Admin::Sites::FormTabNeighbourhoods < Views::Admin::Base
     ) do
       if policy(form.object).permitted_attributes.include?(:sites_neighbourhoods)
         NestedForm(form:, association: :sites_neighbourhoods,
-                   add_text: t('admin.actions.add_model', model: Neighbourhood.model_name.human.downcase)) do |neighbourhood|
-          render Views::Admin::Sites::SitesNeighbourhoodFields.new(form: neighbourhood)
+                   add_text: t('admin.actions.add_model', model: Neighbourhood.model_name.human.downcase)) do |row|
+          render Views::Admin::Sites::SitesNeighbourhoodFields.new(form: row)
         end
       else
         ItemBadgeList(

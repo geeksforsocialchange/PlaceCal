@@ -76,7 +76,7 @@ RSpec.describe "Admin::Sites", type: :request do
         expect(response.body).to include("Image Credit")
       end
 
-      it "shows cascading neighbourhood selectors for secondary neighbourhoods" do
+      it "shows cascading neighbourhood selectors for new neighbourhoods" do
         get edit_admin_site_url(site, host: admin_host)
         expect(response).to be_successful
 
