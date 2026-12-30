@@ -262,7 +262,7 @@ GEM
       activesupport (>= 6.1)
     graphiql-rails (1.10.5)
       railties
-    graphql (2.6.16)
+    graphql (2.6.17)
       base64
       fiber-storage
       logger
@@ -775,7 +775,7 @@ DEPENDENCIES
   friendly_id (= 5.7.0)
   geocoder (= 1.8.7)
   graphiql-rails (= 1.10.5)
-  graphql (= 2.6.16)
+  graphql (= 2.6.17)
   graphql-client (= 0.26.0)
   groupdate (= 6.8.0)
   httparty (= 0.25.1)
