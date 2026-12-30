@@ -239,11 +239,6 @@ class Site < ApplicationRecord
     @show_neighbourhoods = hoods.many? || hoods.first&.has_children? || false
   end
 
-  # @return [String] "near" for multi-neighbourhood sites, "in" otherwise
-  def join_word
-    show_neighbourhoods? ? 'near' : 'in'
-  end
-
   # @return [EventsQuery]
   def events_query
     EventsQuery.new(site: self)

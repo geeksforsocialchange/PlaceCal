@@ -281,21 +281,19 @@ RSpec.describe Site, type: :model do
     end
   end
 
-  describe "#show_neighbourhoods? and #join_word" do
+  describe "#show_neighbourhoods?" do
     let(:district) { create(:millbrook_district) }
     let(:ward) { create(:riverside_ward, parent: district) }
 
     it "is false for a site with a single leaf neighbourhood" do
       site = create(:site, neighbourhoods: [ward])
       expect(site.show_neighbourhoods?).to be(false)
-      expect(site.join_word).to eq("in")
     end
 
     it "is true for a site whose single neighbourhood has descendants" do
       ward
       site = create(:site, neighbourhoods: [district])
       expect(site.show_neighbourhoods?).to be(true)
-      expect(site.join_word).to eq("near")
     end
 
     it "is true for a site with more than one neighbourhood" do
