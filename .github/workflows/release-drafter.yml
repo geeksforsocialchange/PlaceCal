@@ -6,7 +6,7 @@ on:
     branches:
       - main
   # Autolabel PRs from their title/branch (see .github/release-drafter.yml).
-  # GitHub blocks `pull_request_target` on public repos, so label fork PRs by hand (read-only token).
+  # Fork PRs get a read-only token here, so label-fork-prs.yml labels them.
   pull_request:
     types: [opened, reopened, synchronize]
 
