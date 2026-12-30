@@ -595,4 +595,16 @@ RSpec.describe "Admin::Partners", type: :request do
       expect(Partner.exists?(venue.id)).to be(true)
     end
   end
+
+  describe "GET /admin/partners/lookup_name" do
+    it "treats % in a name as an ordinary character" do
+      sign_in create(:root_user)
+      create(:partner, name: "50% Club")
+      create(:partner, name: "50 Club")
+
+      get lookup_name_admin_partners_url(host: admin_host, name: "50%")
+
+      expect(response.parsed_body["similar"].pluck("name")).to eq(["50% Club"])
+    end
+  end
 end
