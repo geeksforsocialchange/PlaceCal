@@ -36,6 +36,12 @@ RSpec.describe RecurringPartnerDigestJob do
         .not_to have_enqueued_job(PartnerDigestDeliveryJob)
     end
 
+    it "skips people who never accepted their invitation" do
+      create(:partner_admin, invitation_token: "abc", invitation_accepted_at: nil)
+
+      expect { described_class.perform_now }.not_to have_enqueued_job(PartnerDigestDeliveryJob)
+    end
+
     it "skips users with no partners" do
       create(:user)
 
