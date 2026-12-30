@@ -37,8 +37,8 @@ RSpec.describe "Site accessibility", :slow, type: :system do
 
   # Two neighbourhoods, so listings show each partner's and event's neighbourhood pill.
   before do
-    create(:sites_neighbourhood, site:, neighbourhood: ward, relation_type: "Primary")
-    create(:sites_neighbourhood, site:, neighbourhood: second_ward, relation_type: "Secondary")
+    create(:sites_neighbourhood, site:, neighbourhood: ward)
+    create(:sites_neighbourhood, site:, neighbourhood: second_ward)
     event
     article
   end

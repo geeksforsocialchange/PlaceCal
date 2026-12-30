@@ -55,7 +55,7 @@ RSpec.describe "Public Partnerships", type: :request do
     end
 
     it "leaves the area out of a card when the place name is blank" do
-      partnerships.first.sites_neighbourhoods.create!(neighbourhood: create(:neighbourhood, name: "Primaryshire"), relation_type: "Primary")
+      partnerships.first.sites_neighbourhoods.create!(neighbourhood: create(:neighbourhood, name: "Primaryshire"))
       get partnerships_url(host: "lvh.me")
       expect(response.body).not_to include("Primaryshire")
     end
@@ -133,7 +133,7 @@ RSpec.describe "Public Partnerships", type: :request do
 
     context "with a blank place name" do
       before do
-        partnership.sites_neighbourhoods.create!(neighbourhood: create(:neighbourhood, name: "Primaryshire"), relation_type: "Primary")
+        partnership.sites_neighbourhoods.create!(neighbourhood: create(:neighbourhood, name: "Primaryshire"))
       end
 
       it "leaves the area out rather than naming the primary neighbourhood" do

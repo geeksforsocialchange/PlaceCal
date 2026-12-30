@@ -48,13 +48,13 @@ RSpec.describe "Admin nested form rows", type: :request do
     end
   end
 
-  describe "site secondary neighbourhoods" do
+  describe "site neighbourhoods" do
     let(:site) { create(:site) }
 
     it "renders existing rows and a new-row template, then keeps, removes and adds rows" do
-      site.sites_neighbourhoods.create!(neighbourhood: areas[0], relation_type: "Primary")
-      kept = site.sites_neighbourhoods.create!(neighbourhood: areas[1], relation_type: "Secondary")
-      removed = site.sites_neighbourhoods.create!(neighbourhood: areas[2], relation_type: "Secondary")
+      site.sites_neighbourhoods.create!(neighbourhood: areas[0])
+      kept = site.sites_neighbourhoods.create!(neighbourhood: areas[1])
+      removed = site.sites_neighbourhoods.create!(neighbourhood: areas[2])
 
       get edit_admin_site_url(site, host: admin_host)
       expect(template_html("nested-form-sites-neighbourhoods"))
@@ -65,16 +65,16 @@ RSpec.describe "Admin nested form rows", type: :request do
       put admin_site_url(site, host: admin_host), params: {
         site: {
           sites_neighbourhoods_attributes: {
-            "1" => { id: kept.id, neighbourhood_id: areas[1].id, relation_type: "Secondary", _destroy: "false" },
-            "2" => { id: removed.id, neighbourhood_id: areas[2].id, relation_type: "Secondary", _destroy: "1" },
-            new_index => { neighbourhood_id: areas[3].id, relation_type: "Secondary", _destroy: "false" }
+            "1" => { id: kept.id, neighbourhood_id: areas[1].id, _destroy: "false" },
+            "2" => { id: removed.id, neighbourhood_id: areas[2].id, _destroy: "1" },
+            new_index => { neighbourhood_id: areas[3].id, _destroy: "false" }
           }
         }
       }
 
       expect(response).to redirect_to(edit_admin_site_url(site, host: admin_host))
-      expect(site.sites_neighbourhoods.reload.map { |sn| [sn.neighbourhood_id, sn.relation_type] })
-        .to contain_exactly([areas[0].id, "Primary"], [areas[1].id, "Secondary"], [areas[3].id, "Secondary"])
+      expect(site.sites_neighbourhoods.reload.map(&:neighbourhood_id))
+        .to contain_exactly(areas[0].id, areas[1].id, areas[3].id)
     end
   end
 

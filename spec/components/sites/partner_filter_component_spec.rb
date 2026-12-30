@@ -63,7 +63,7 @@ RSpec.describe Components::Sites::PartnerFilter, type: :component do
     let(:partners) do
       create_list(:partner, 3) do |partner|
         # Associate partner with site via service area
-        partner.service_areas << create(:service_area, neighbourhood: site_with_neighbourhood.primary_neighbourhood)
+        partner.service_areas << create(:service_area, neighbourhood: site_with_neighbourhood.neighbourhoods.first)
       end
     end
 

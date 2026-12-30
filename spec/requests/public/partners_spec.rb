@@ -837,8 +837,8 @@ RSpec.describe "Public Partners", type: :request do
       let!(:unnamed_site) { create(:site, name: "Unnamed Partnership", is_published: true) }
 
       before do
-        named_site.sites_neighbourhoods.create!(neighbourhood: ward, relation_type: "Primary")
-        unnamed_site.sites_neighbourhoods.create!(neighbourhood: ward, relation_type: "Primary")
+        named_site.sites_neighbourhoods.create!(neighbourhood: ward)
+        unnamed_site.sites_neighbourhoods.create!(neighbourhood: ward)
       end
 
       def sidebar_link(site)

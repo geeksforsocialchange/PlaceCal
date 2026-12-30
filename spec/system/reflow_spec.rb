@@ -9,7 +9,7 @@ RSpec.describe "Reflow at 320px", :slow, type: :system do
   let(:site) { create(:site, slug: "riverside") }
 
   before do
-    create(:sites_neighbourhood, site:, neighbourhood: riverside_hub.address.neighbourhood, relation_type: "Primary")
+    create(:sites_neighbourhood, site:, neighbourhood: riverside_hub.address.neighbourhood)
     page.current_window.resize_to(320, 640)
   end
 

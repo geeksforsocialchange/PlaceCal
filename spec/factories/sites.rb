@@ -91,6 +91,5 @@ FactoryBot.define do
   factory :sites_neighbourhood do
     association :site
     association :neighbourhood
-    relation_type { "Primary" }
   end
 end

@@ -234,7 +234,7 @@ RSpec.describe "Admin::Sites", type: :request do
           site: {
             name: "", # forces a validation failure so the form re-renders
             sites_neighbourhoods_attributes: {
-              "0" => { neighbourhood_id: ward.id.to_s, relation_type: "Secondary" }
+              "0" => { neighbourhood_id: ward.id.to_s }
             }
           }
         }
@@ -249,12 +249,11 @@ RSpec.describe "Admin::Sites", type: :request do
       end
     end
 
-    context "when a secondary neighbourhood row is older than the primary" do
+    context "when the site has several neighbourhoods" do
       before { sign_in root_user }
 
       it "saves what the edit form submits" do
-        secondary = create(:sites_neighbourhood, site:, neighbourhood: neighbourhoods.first, relation_type: "Secondary")
-        primary = create(:sites_neighbourhood, site:, neighbourhood: neighbourhoods.second, relation_type: "Primary")
+        rows = [neighbourhoods.first, neighbourhoods.second].map { |neighbourhood| create(:sites_neighbourhood, site:, neighbourhood:) }
 
         get edit_admin_site_url(site, host: admin_host)
         form = Nokogiri::HTML(response.body).css("form").find { |f| f.at_css("input[name^='site[sites_neighbourhood']") }
@@ -266,8 +265,7 @@ RSpec.describe "Admin::Sites", type: :request do
 
         expect(response).to redirect_to(edit_admin_site_url(site, host: admin_host))
         expect(site.reload.name).to eq("Renamed site")
-        expect(site.sites_neighbourhood).to eq(primary)
-        expect(site.sites_neighbourhoods.find(secondary.id).relation_type).to eq("Secondary")
+        expect(site.sites_neighbourhoods).to match_array(rows)
       end
     end
 
@@ -386,14 +384,14 @@ RSpec.describe "Admin::Sites neighbourhood authorisation", type: :request do
   let(:site_admin) { create(:citizen_user) }
   let!(:site) { create(:site, name: "Original name", site_admin:) }
   let(:areas) { create_list(:neighbourhood, 4) }
-  let!(:primary) { create(:sites_neighbourhood, site:, neighbourhood: areas[0], relation_type: "Primary") }
-  let!(:secondary) { create(:sites_neighbourhood, site:, neighbourhood: areas[1], relation_type: "Secondary") }
+  let!(:kept) { create(:sites_neighbourhood, site:, neighbourhood: areas[0]) }
+  let!(:removed) { create(:sites_neighbourhood, site:, neighbourhood: areas[1]) }
   let(:row_changes) do
     {
       name: "New name",
       sites_neighbourhoods_attributes: {
-        "0" => { id: secondary.id, neighbourhood_id: areas[1].id, relation_type: "Secondary", _destroy: "1" },
-        "1" => { neighbourhood_id: areas[2].id, relation_type: "Secondary", _destroy: "false" }
+        "0" => { id: removed.id, neighbourhood_id: areas[1].id, _destroy: "1" },
+        "1" => { neighbourhood_id: areas[2].id, _destroy: "false" }
       }
     }
   end
@@ -403,7 +401,7 @@ RSpec.describe "Admin::Sites neighbourhood authorisation", type: :request do
   end
 
   def neighbourhood_rows
-    site.sites_neighbourhoods.reload.map { |sn| [sn.neighbourhood_id, sn.relation_type] }
+    site.sites_neighbourhoods.reload.map(&:neighbourhood_id)
   end
 
   context "as the site's admin" do
@@ -414,27 +412,48 @@ RSpec.describe "Admin::Sites neighbourhood authorisation", type: :request do
 
       expect(response).to redirect_to(edit_admin_site_url(site, host: admin_host))
       expect(site.reload.name).to eq("New name")
-      expect(neighbourhood_rows).to contain_exactly([areas[0].id, "Primary"], [areas[1].id, "Secondary"])
+      expect(neighbourhood_rows).to contain_exactly(areas[0].id, areas[1].id)
     end
 
-    it "cannot change the primary neighbourhood" do
-      put_site(name: "New name",
-               sites_neighbourhood_attributes: { id: primary.id, neighbourhood_id: areas[3].id, relation_type: "Primary" })
+    it "cannot swap a neighbourhood for another" do
+      put_site(name: "New name", sites_neighbourhoods_attributes: { "0" => { id: kept.id, neighbourhood_id: areas[3].id } })
 
       expect(site.reload.name).to eq("New name")
-      expect(site.primary_neighbourhood).to eq(areas[0])
+      expect(neighbourhood_rows).to contain_exactly(areas[0].id, areas[1].id)
     end
   end
 
   context "as a root user" do
     before { sign_in create(:root_user) }
 
+    it "can create a site with no neighbourhoods" do
+      post admin_sites_url(host: admin_host), params: { site: { name: "Nowhere yet", slug: "nowhere-yet" } }
+
+      expect(response).to redirect_to(admin_sites_url(host: admin_host))
+      expect(Site.find_by(slug: "nowhere-yet").neighbourhoods).to be_empty
+    end
+
+    it "can remove every neighbourhood" do
+      rows = [kept, removed].each_with_index.to_h { |row, i| [i.to_s, { id: row.id, neighbourhood_id: row.neighbourhood_id, _destroy: "1" }] }
+      put_site(sites_neighbourhoods_attributes: rows)
+
+      expect(neighbourhood_rows).to be_empty
+    end
+
+    it "is warned about a neighbourhood from an old release" do
+      areas[0].update!(release_date: Neighbourhood::LATEST_RELEASE_DATE - 1.year)
+
+      get edit_admin_site_url(site, host: admin_host)
+
+      expect(response.body.scan(I18n.t("admin.sites.neighbourhoods.legacy_warning")).size).to eq(1)
+    end
+
     it "can add and remove neighbourhoods" do
       put_site(row_changes)
 
       expect(response).to redirect_to(edit_admin_site_url(site, host: admin_host))
       expect(site.reload.name).to eq("New name")
-      expect(neighbourhood_rows).to contain_exactly([areas[0].id, "Primary"], [areas[2].id, "Secondary"])
+      expect(neighbourhood_rows).to contain_exactly(areas[0].id, areas[2].id)
     end
   end
 end

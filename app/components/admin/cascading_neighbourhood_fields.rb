@@ -3,7 +3,6 @@
 class Components::Admin::CascadingNeighbourhoodFields < Components::Admin::Base
   prop :form, ActionView::Helpers::FormBuilder
   prop :show_remove, _Boolean, default: true
-  prop :relation_type, _Nilable(String), default: nil
   prop :title, _Nilable(String), default: nil
 
   def view_template
@@ -22,7 +21,6 @@ class Components::Admin::CascadingNeighbourhoodFields < Components::Admin::Base
         render_selectors
       end
 
-      raw(@form.hidden_field(:relation_type, value: @relation_type)) if @relation_type.present?
       raw(@form.hidden_field(:neighbourhood_id, data: { cascading_neighbourhood_target: 'output' }))
     end
   end

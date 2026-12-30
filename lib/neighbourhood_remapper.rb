@@ -88,10 +88,7 @@ module NeighbourhoodRemapper
     if survivor
       # The owner is already linked to the replacement; the stale row is a duplicate.
       log "  DELETE #{model.name}##{row.id} (#{owner}): already linked to #{replacement.contextual_name}"
-      unless @dry_run
-        row.destroy
-        promote_survivor(row, survivor)
-      end
+      row.destroy unless @dry_run
       @summary[:deleted] += 1
     else
       log "  REMAP #{model.name}##{row.id} (#{owner}): #{old.contextual_name} -> " \
@@ -99,17 +96,6 @@ module NeighbourhoodRemapper
       row.update_columns(neighbourhood_id: replacement.id) unless @dry_run # rubocop:disable Rails/SkipsModelValidations
       @summary[:remapped] += 1
     end
-  end
-
-  # Deleting a stale Primary site link must not leave the site with only
-  # Secondary neighbourhoods — hand the Primary slot to the surviving row.
-  # @return [void]
-  def promote_survivor(deleted_row, survivor)
-    return unless deleted_row.is_a?(SitesNeighbourhood)
-    return unless deleted_row.relation_type == 'Primary' && survivor.relation_type != 'Primary'
-
-    log "  PROMOTE #{survivor.class.name}##{survivor.id}: relation_type -> Primary"
-    survivor.update_columns(relation_type: 'Primary') # rubocop:disable Rails/SkipsModelValidations
   end
 
   # update_columns skips ServiceArea's cache-invalidation callback, so refresh

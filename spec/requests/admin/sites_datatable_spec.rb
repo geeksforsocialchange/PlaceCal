@@ -125,7 +125,7 @@ RSpec.describe "Admin::Sites Datatable JSON API", type: :request do
       let!(:site_admin) { create(:user, first_name: "Test", last_name: "Admin") }
       let!(:site) do
         site = create(:site, name: "Render Test", slug: "render-test", site_admin:, place_name: "Hulme")
-        site.sites_neighbourhoods.create!(neighbourhood:, relation_type: "Primary")
+        site.sites_neighbourhoods.create!(neighbourhood:)
         site
       end
 

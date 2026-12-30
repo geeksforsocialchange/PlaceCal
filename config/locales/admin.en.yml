@@ -834,14 +834,11 @@ en:
         display_level: "Display Level"
         display_level_description: "What level of geographical zoom should PlaceCal display in badges next to partners and events?"
         images_description: "Logos, hero image, and visual theme for the site."
-        main_neighbourhood: "Main Neighbourhood"
-        main_neighbourhood_description: "This neighbourhood will be listed in the main PlaceCal directory. It cannot be changed after the site is created."
         neighbourhoods_description: "Define the geographical areas this site covers."
-        other_neighbourhoods: "Other Neighbourhoods"
-        other_neighbourhoods_description: "Information from these neighbourhoods will also be displayed on this site."
         partnerships_description: "Filter which partners appear on this site."
         preview_description: "Partners and events that will appear on this site."
         preview_title: "Site Content Preview"
+        site_neighbourhoods_description: "Partners in any of these neighbourhoods can appear on this site."
       fields:
         alt_text_hint: "How should a screen reader describe this image?"
         contact_email_hint: 'Where "get in touch" enquiries from this site are sent, and shown publicly as an email link on the Get in touch page. Setting this also adds the Get in touch link to the site navigation. Leave blank to send to PlaceCal support.'

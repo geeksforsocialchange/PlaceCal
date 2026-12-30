@@ -31,14 +31,13 @@ module Admin
 
     def new
       @site = Site.new
-      @site.build_sites_neighbourhood
       authorize @site
-      render Views::Admin::Sites::New.new(site: @site, **neighbourhood_props)
+      render Views::Admin::Sites::New.new(site: @site)
     end
 
     def edit
       authorize @site
-      render Views::Admin::Sites::Edit.new(site: @site, **neighbourhood_props)
+      render Views::Admin::Sites::Edit.new(site: @site)
     end
 
     def create
@@ -52,7 +51,7 @@ module Admin
 
       else
         flash.now[:danger] = 'Site was not created'
-        render Views::Admin::Sites::New.new(site: @site, **neighbourhood_props), status: :unprocessable_content
+        render Views::Admin::Sites::New.new(site: @site), status: :unprocessable_content
       end
     end
 
@@ -66,7 +65,7 @@ module Admin
 
       else
         flash.now[:danger] = 'Site was not saved'
-        render Views::Admin::Sites::Edit.new(site: @site, **neighbourhood_props), status: :unprocessable_content
+        render Views::Admin::Sites::Edit.new(site: @site), status: :unprocessable_content
       end
     end
 
@@ -109,11 +108,6 @@ module Admin
 
     def set_site
       @site ||= Site.friendly.find(params[:id]) # rubocop:disable Naming/MemoizedInstanceVariableName
-    end
-
-    def neighbourhood_props
-      { all_neighbourhoods: policy_scope(Neighbourhood).order(:name),
-        primary_neighbourhood_id: (@site.primary_neighbourhood&.id if @site.persisted?) }
     end
   end
 end
