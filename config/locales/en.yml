@@ -109,6 +109,8 @@ en:
         you_have_an_account: "You have a PlaceCal account for %{email}."
         sign_in: "Sign in to update your listings"
         forgotten_password: "Forgotten your password? Reset it here"
+        no_password_yet: "There's a PlaceCal account waiting for %{email}, but it doesn't have a password yet."
+        set_password: "Get a link to set your password"
       sign_off: "The PlaceCal Team"
 
   join_mailer:

@@ -34,7 +34,6 @@ class RecurringPartnerDigestJob < ApplicationJob
   # @return [Array<User>] longest-waiting first
   def self.due_users
     due = User.where(id: User.joins(:partners).merge(Partner.visible).select(:id))
-              .where(invitation_token: nil) # an unanswered invitation promised no account until they accept
               .where(partner_digest_last_sent_at: [nil, ..send_interval.ago])
               .order(User.arel_table[:partner_digest_last_sent_at].asc.nulls_first, :id)
 

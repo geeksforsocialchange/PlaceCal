@@ -94,6 +94,14 @@ class Views::Mailers::PartnerDigest::DigestText < Views::TextBase
   end
 
   def account_text
+    if digest.password_needed?
+      return [
+        t('mailers.partner_digest.account.heading'),
+        t('mailers.partner_digest.account.no_password_yet', email: digest.user.email),
+        "#{t('mailers.partner_digest.account.set_password')}: #{password_reset_url}"
+      ].join("\n")
+    end
+
     [
       t('mailers.partner_digest.account.heading'),
       t('mailers.partner_digest.account.you_have_an_account', email: digest.user.email),

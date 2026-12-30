@@ -46,6 +46,9 @@ class PartnerDigest
     user.partner_digest_last_sent_at.nil?
   end
 
+  # They never accepted their invitation, so they can't sign in until they set a password
+  def password_needed? = user.invited_to_sign_up?
+
   private
 
   def build_section(partner)
