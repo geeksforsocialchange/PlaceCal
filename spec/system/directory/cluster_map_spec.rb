@@ -33,4 +33,16 @@ RSpec.describe "Directory cluster map", :normal_island_data, type: :system do
       )
     end
   end
+
+  it "shows a partner's name in its popup exactly as typed", :aggregate_failures do
+    name = %(Tea & Cake <img src=x onerror="window.injected = true">)
+    Partner.find_by!(name: "Clustered Place 1").update!(name:)
+    Partner.where(name: ["Clustered Place 2", "Clustered Place 3"]).destroy_all
+    visit public_url("/partnerships/#{millbrook_site.slug}")
+
+    find(".leaflet-marker-icon[title*='Tea & Cake']").click
+
+    expect(page).to have_css(".leaflet-popup-content a", text: name, exact_text: true)
+    expect(page.evaluate_script("window.injected")).to be_nil
+  end
 end
