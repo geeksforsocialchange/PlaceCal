@@ -31,11 +31,8 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
   end
 
   def render_title_field
-    fieldset(class: 'fieldset') do
-      raw form.label(:title, class: 'fieldset-legend') {
-        "#{attr_label(:article, :title)} <span class=\"text-error\">#{t('admin.labels.required')}</span>".html_safe
-      }
-      raw form.input_field(:title, as: :string, class: 'input input-bordered w-full text-xl font-semibold',
+    Field(for: 'article_title', label: attr_label(:article, :title), required: true) do |f|
+      raw form.input_field(:title, as: :string, class: 'input input-bordered w-full text-xl font-semibold', **f.aria,
                                    id: 'article_title',
                                    placeholder: t('admin.articles.fields.title_placeholder'))
     end
@@ -91,7 +88,7 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
   def render_body_section
     div(data: { controller: 'markdown-preview' }) do
       raw form.label(:body, class: 'fieldset-legend') {
-        "#{attr_label(:article, :body)} <span class=\"text-error\">#{t('admin.labels.required')}</span>".html_safe
+        "#{attr_label(:article, :body)} <span class=\"text-error\" aria-hidden=\"true\">#{t('admin.labels.required')}</span>".html_safe
       }
 
       p(class: 'text-sm text-gray-600 mb-3') do
@@ -141,7 +138,7 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
   end
 
   def render_markdown_toolbar
-    div(class: 'flex items-center gap-0.5', data: { markdown_preview_target: 'toolbar' }) do
+    div(class: 'flex flex-wrap items-center gap-0.5', data: { markdown_preview_target: 'toolbar' }) do
       toolbar_button('click->markdown-preview#insertBold', t('admin.articles.markdown.toolbar.bold')) do
         strong { 'B' }
       end
@@ -187,7 +184,7 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
                    markdown_preview_target: 'input',
                    action: 'input->markdown-preview#updatePreview keydown->markdown-preview#handleKeydown'
                  },
-                 id: 'article_body'
+                 id: 'article_body', 'aria-required': 'true'
         )
       end
 

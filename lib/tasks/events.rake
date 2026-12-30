@@ -93,17 +93,14 @@ namespace :events do
     PaperTrail::Version.all.delete_all
   end
 
-  desc 'Remove duplicate events (same uid, dtstart, dtend, calendar_id)'
-  task deduplicate: :environment do
-    deleted = Event.deduplicate!
+  # e.g. rails "events:unlisted_venues[20,csv]"
+  desc 'list the busiest venues of upcoming events that match no partner (read only)'
+  task :unlisted_venues, %i[limit format] => :environment do |_t, args|
+    format = args[:format].presence || 'text'
+    abort 'format must be text or csv' unless %w[text csv].include?(format)
 
-    if deleted.positive?
-      msg = "events:deduplicate removed #{deleted} duplicate event rows"
-      puts msg
-      Appsignal.send_error(StandardError.new(msg)) if defined?(Appsignal)
-    else
-      puts 'No duplicate events found'
-    end
+    report = UnlistedVenuesReport.new(limit: args[:limit])
+    puts format == 'csv' ? report.to_csv : report.to_text
   end
 
   desc 'clean up OnlineAddresses'

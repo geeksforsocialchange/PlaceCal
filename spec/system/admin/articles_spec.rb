@@ -56,4 +56,44 @@ RSpec.describe "Admin Articles", :slow, type: :system do
       assert_stacked_list_items [partnership.name], "article_tags"
     end
   end
+
+  describe "names and markdown containing HTML" do
+    let(:script) { "window.injected = true" }
+
+    it "previews markdown without running anything in it", :aggregate_failures do
+      article.update!(body: <<~MARKDOWN)
+        **Bold "quoted"** and [a link](https://example.com)
+
+        ![x" onload="#{script}](/apple-touch-icon-precomposed.png)
+
+        ![https://a/onload=#{script.delete(' ')}//](/apple-touch-icon-precomposed.png)
+
+        ![y" data-action="load->form-tabs#connect" style="position:fixed](/apple-touch-icon-precomposed.png)
+
+        [bad link](javascript:#{script.delete(' ')})
+      MARKDOWN
+      visit admin_url("/articles/#{article.id}/edit")
+
+      within ".markdown-preview" do
+        expect(page).to have_css("strong", text: 'Bold "quoted"')
+        expect(page).to have_css('a[href="https://example.com"][target="_blank"]', text: "a link")
+        expect(page).to have_css("a:not([href])", text: "bad link")
+        expect(page).to have_css("img")
+        expect(page).to have_no_css("[onload], [data-action], [style]")
+      end
+      expect(page.evaluate_script("window.injected")).to be_nil
+    end
+
+    it "adds a partner to the list by its name as typed", :aggregate_failures do
+      name = %(Tea & Cake <img src=x onerror="#{script}">)
+      partner.update!(name:)
+      visit admin_url("/articles/#{article.id}/edit")
+      find('input[aria-label*="References"]').click
+
+      stacked_list_select name, wrapper_class: "article_partners"
+
+      assert_stacked_list_items [name], "article_partners"
+      expect(page.evaluate_script("window.injected")).to be_nil
+    end
+  end
 end

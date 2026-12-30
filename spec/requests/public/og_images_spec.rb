@@ -18,6 +18,15 @@ RSpec.describe "Open Graph images", type: :request do
       get event_og_image_url(id: "missing", host: "lvh.me")
       expect(response).to have_http_status(:not_found)
     end
+
+    it "404s for an event whose organiser is hidden" do
+      partner = create(:partner)
+      event = create(:event, organiser: partner)
+      partner.update_columns(hidden: true) # rubocop:disable Rails/SkipsModelValidations
+
+      get event_og_image_url(event, host: "lvh.me")
+      expect(response).to have_http_status(:not_found)
+    end
   end
 
   describe "GET /partners/:id/opengraph.png" do
@@ -63,12 +72,28 @@ RSpec.describe "Open Graph images", type: :request do
     end
   end
 
+  describe "GET /opengraph/:page.png" do
+    it "returns a page card on the main domain and on a site" do
+      [nil, site].each do |card_site|
+        get page_og_image_url(page: "events", host: card_site ? "#{card_site.slug}.lvh.me" : "lvh.me")
+
+        expect(response).to be_successful
+        expect(response.content_type).to eq("image/png")
+      end
+    end
+
+    it "only draws the pages it knows" do
+      get page_og_image_url(page: "anything_else", host: "lvh.me")
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "og:image meta tags" do
     it "points event pages at the event card" do
       event = create(:event)
       get event_url(event, host: "lvh.me")
 
-      expect(response.body).to include("/events/#{event.id}/opengraph.png")
+      expect(response.body).to include("/events/#{event.to_param}/opengraph.png")
     end
 
     it "points partner pages at the partner card" do

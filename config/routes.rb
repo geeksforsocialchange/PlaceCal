@@ -41,9 +41,17 @@ Rails.application.routes.draw do
     resources :calendars do
       collection do
         post :test_source
+        get :resolve_source
+        get :sources
       end
       member do
         post :import
+        get :import_status
+      end
+    end
+    resources :events, only: [:show] do
+      collection do
+        get :lookup
       end
     end
     resources :neighbourhoods do
@@ -74,7 +82,10 @@ Rails.application.routes.draw do
     end
 
     get 'icons', to: 'pages#icons', as: :icons
-    get 'jobs', to: 'jobs#index', as: :jobs
+    resources :jobs, only: %i[index destroy] do
+      member { post :retry }
+    end
+    resources :import_runs, only: %i[index show]
     get 'profile', to: 'users#profile', as: :profile
 
     root 'pages#home'
@@ -84,6 +95,7 @@ Rails.application.routes.draw do
   # returns a disallow-all), so it must be matched before the admin redirect
   # below. Other technical routes (sitemaps, graphql) are fine to redirect.
   get '/robots.txt', to: 'pages#robots'
+  get IndexNowSubmission::KEY_PATH, to: 'pages#index_now_key'
 
   # The admin subdomain has no Site row and is not the nationwide directory.
   # Public routes carry no subdomain constraint, so any path that isn't an
@@ -132,6 +144,7 @@ Rails.application.routes.draw do
 
   # Open Graph share card images (#2077)
   get '/opengraph.png', to: 'og_images#default', as: :og_image
+  get '/opengraph/:page.png', to: 'og_images#page', as: :page_og_image, constraints: { page: /[a-z_]+/ }
   get '/events/:id/opengraph.png', to: 'og_images#event', as: :event_og_image
   get '/partners/:id/opengraph.png', to: 'og_images#partner', as: :partner_og_image
   get '/partnerships/:id/opengraph.png', to: 'og_images#partnership', as: :partnership_og_image
@@ -155,6 +168,8 @@ Rails.application.routes.draw do
   post 'get-in-touch', to: 'joins#create'
   get 'privacy', to: 'pages#privacy'
   get 'terms-of-use', to: 'pages#terms_of_use'
+  get 'sustainability', to: 'pages#sustainability'
+  get 'accessibility', to: 'pages#accessibility'
 
   # ============================================================
   # Legacy & deprecated
@@ -192,6 +207,7 @@ Rails.application.routes.draw do
 
   get '/api/v1/graphql', to: 'graphql#execute'
   post '/api/v1/graphql', to: 'graphql#execute'
+  get '/api/v1/calendar_sources', to: 'calendar_sources#index', defaults: { format: :json }
   # A person opening the MCP address in a browser gets a page; MCP clients don't ask for HTML
   get '/mcp', to: 'pages#mcp', format: false, constraints: ->(req) { req.headers['Accept'].to_s.include?('text/html') }
   match '/mcp', to: ->(env) { PlacecalMcp.call(env) }, via: %i[get post delete], format: false

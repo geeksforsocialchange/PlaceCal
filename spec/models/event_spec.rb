@@ -5,19 +5,26 @@
 # Table name: events
 #
 #  id                       :bigint           not null, primary key
-#  are_spaces_available     :string
 #  description              :text
 #  description_html         :string
 #  dtend                    :datetime
 #  dtstart                  :datetime         not null
 #  footer                   :text
+#  image                    :string
+#  image_source_url         :string
 #  is_active                :boolean          default(TRUE), not null
-#  notices                  :jsonb
+#  price_currency           :string
+#  price_from               :decimal(10, 2)
 #  publisher_url            :string
 #  raw_location_from_source :text
 #  rrule                    :jsonb
+#  sold_out                 :boolean
+#  source_categories        :jsonb
+#  source_organiser         :string
+#  status                   :string           default("scheduled"), not null
 #  summary                  :text             not null
 #  summary_html             :string
+#  ticket_url               :string
 #  uid                      :string
 #  created_at               :datetime         not null
 #  updated_at               :datetime         not null
@@ -62,6 +69,18 @@ RSpec.describe Event, type: :model do
     it { is_expected.to validate_presence_of(:summary) }
     it { is_expected.to validate_presence_of(:dtstart) }
     it { is_expected.to validate_presence_of(:organiser) }
+    it { is_expected.to validate_numericality_of(:price_from).is_greater_than_or_equal_to(0).allow_nil }
+    it { is_expected.to allow_values("GBP", nil).for(:price_currency) }
+    it { is_expected.not_to allow_values("gbp", "£", "POUNDS").for(:price_currency) }
+  end
+
+  describe "ticket data" do
+    it "stores a price in pounds, a currency and an unknown sold-out state by default" do
+      event = create(:event, ticket_url: "https://example.com/tickets", price_from: "4.5", price_currency: "GBP")
+
+      expect(event.reload).to have_attributes(ticket_url: "https://example.com/tickets", price_from: BigDecimal("4.50"),
+                                              price_currency: "GBP", sold_out: nil)
+    end
   end
 
   describe "paper_trail" do
@@ -120,6 +139,69 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "#to_param" do
+    it "returns just ID if summary is nil" do
+      event = build_stubbed(:event, summary: nil)
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq(event.id.to_s)
+    end
+
+    it "returns just ID if summary is empty" do
+      event = build_stubbed(:event, summary: "")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq(event.id.to_s)
+    end
+
+    it "includes the event id and a parameterized summary" do
+      event = build_stubbed(:event, summary: "Community Tea Dance")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq("#{event.id}-community-tea-dance")
+    end
+
+    it "limits the summary slug to 60 characters" do
+      event = build_stubbed(:event, summary: "a" * 61)
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq("#{event.id}-#{'a' * 60}")
+    end
+
+    it "when the summary is longer than 60 characters limits the summary slug to first space after 60th character" do
+      event = build_stubbed(:event, summary: "#{'a' * 55} assistant today")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq("#{event.id}-#{'a' * 55}-assistant")
+    end
+
+    it "strips everything but letters and digits from non-ASCII summary: 🎉🎉日本語の集まり" do
+      event = build_stubbed(:event, summary: "🎉🎉日本語の集まり")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq(event.id.to_s)
+    end
+
+    it "leaves letters and digits in non-ASCII summary: 🎉🎉日本語の集まり morning coffee" do
+      event = build_stubbed(:event, summary: "🎉🎉日本語の集まり morning coffee")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq("#{event.id}-morning-coffee")
+    end
+  end
+
+  describe "#time" do
+    it "gives the start and end" do
+      event = build(:event, dtstart: Time.zone.local(2026, 11, 20, 19, 30), dtend: Time.zone.local(2026, 11, 20, 21, 30))
+      expect(event.time).to eq("19:30 – 21:30")
+    end
+
+    it "gives only the start when the event ends as it starts, as for a feed with no end time" do
+      event = build(:event, dtstart: Time.zone.local(2026, 11, 20, 19, 30), dtend: Time.zone.local(2026, 11, 20, 19, 30))
+      expect(event.time).to eq("19:30")
+    end
+  end
+
   describe "#og_title" do
     it "includes the organiser when present" do
       event = build(:event, summary: "Tea Dance", organiser: build(:partner, name: "The Powerhouse"))
@@ -130,6 +212,24 @@ RSpec.describe Event, type: :model do
     it "still returns a title without an organiser" do
       event = build(:event, summary: "Tea Dance", organiser: nil)
       expect(event.og_title).to include("Tea Dance")
+    end
+
+    it "puts a single space before a one-digit date" do
+      event = build(:event, summary: "Tea Dance", organiser: nil,
+                            dtstart: Time.zone.local(2026, 11, 2, 14), dtend: Time.zone.local(2026, 11, 2, 16))
+      expect(event.og_title).to eq("Tea Dance, 2 Nov, 14:00 – 16:00")
+    end
+
+    it "gives the dates of a long-running event in place of its times" do
+      event = build(:event, summary: "Magic Place", organiser: nil,
+                            dtstart: Time.zone.local(2026, 11, 28, 10), dtend: Time.zone.local(2027, 1, 18))
+      Timecop.travel(Time.zone.local(2026, 11, 1)) { expect(event.og_title).to eq("Magic Place, 28 Nov to 17 Jan 2027") }
+    end
+
+    it "leaves out the times of an all-day event" do
+      event = build(:event, summary: "Bin collection", organiser: nil,
+                            dtstart: Time.zone.local(2026, 11, 2), dtend: Time.zone.local(2026, 11, 3))
+      expect(event.og_title).to eq("Bin collection, 2 Nov")
     end
   end
 
@@ -463,5 +563,73 @@ RSpec.describe Event, "#partner_at_location", type: :model do
     end
 
     expect(venue_queries).to eq(1)
+  end
+end
+
+RSpec.describe Event, "long-running", type: :model do
+  let(:start) { Time.zone.local(2022, 11, 1, 10) }
+
+  describe ".long_running?" do
+    it "is false for an event of exactly 3 days" do
+      expect(described_class.long_running?(start, start + 72.hours)).to be(false)
+    end
+
+    it "is true for an event a minute over 3 days" do
+      expect(described_class.long_running?(start, start + 72.hours + 1.minute)).to be(true)
+    end
+
+    it "is false for an event with no end" do
+      expect(described_class.long_running?(start, nil)).to be(false)
+    end
+
+    it "agrees with the long_running scope" do
+      short = create(:event, dtstart: start, dtend: start + 72.hours)
+      long = create(:event, dtstart: start, dtend: start + 72.hours + 1.minute)
+      open_ended = create(:event, dtstart: start, dtend: nil)
+
+      expect(described_class.long_running).to contain_exactly(long)
+      expect(described_class.of_types(%w[one_off repeating])).to contain_exactly(short, open_ended)
+      expect(long.long_running?).to be(true)
+      expect(short.long_running?).to be(false)
+    end
+  end
+
+  describe ".of_types" do
+    let!(:one_off) { create(:event, dtstart: start, dtend: start + 2.hours) }
+    let!(:open_ended) { create(:event, dtstart: start, dtend: nil) }
+    let!(:repeating) { create(:recurring_event, dtstart: start, dtend: start + 2.hours) }
+    let!(:long_one_off) { create(:event, dtstart: start, dtend: start + 10.days) }
+    let!(:long_repeating) { create(:recurring_event, dtstart: start, dtend: start + 10.days) }
+    # Saving turns a nil rule into false, so only a row written around the callback has none
+    let!(:no_rule) { create(:event, dtstart: start, dtend: start + 2.hours).tap { it.update_column(:rrule, nil) } } # rubocop:disable Rails/SkipsModelValidations
+
+    it "puts every event in exactly one type, long-running before repeating" do
+      expect(described_class.of_types(%w[one_off])).to contain_exactly(one_off, open_ended, no_rule)
+      expect(described_class.of_types(%w[repeating])).to contain_exactly(repeating)
+      expect(described_class.of_types(%w[long_running])).to contain_exactly(long_one_off, long_repeating)
+      expect(described_class.of_types(EventTypes::ALL)).to match_array(described_class.all)
+    end
+
+    it "finds nothing for no types" do
+      expect(described_class.of_types([])).to be_empty
+    end
+  end
+
+  # Specs run on 8 Nov 2022
+  describe ".running_on and .upcoming_or_running" do
+    let(:today) { Time.zone.today }
+    let!(:on_now) { create(:event, dtstart: Time.zone.local(2022, 10, 1, 10), dtend: Time.zone.local(2022, 12, 1, 17)) }
+    let!(:ended) { create(:event, dtstart: Time.zone.local(2022, 10, 1, 10), dtend: Time.zone.local(2022, 11, 7, 17)) }
+    let!(:not_started) { create(:event, dtstart: Time.zone.local(2022, 11, 20, 10), dtend: Time.zone.local(2023, 1, 20, 17)) }
+    let!(:started_today) { create(:event, dtstart: Time.zone.local(2022, 11, 8, 10), dtend: Time.zone.local(2022, 12, 8, 17)) }
+    let!(:short_over_midnight) { create(:event, dtstart: Time.zone.local(2022, 11, 6, 10), dtend: Time.zone.local(2022, 11, 9, 9)) }
+
+    it "picks long-running events that started before the day and have not ended" do
+      expect(described_class.running_on(today)).to contain_exactly(on_now)
+    end
+
+    it "holds the future and what is running" do
+      expect(described_class.upcoming_or_running(today)).to contain_exactly(on_now, not_started, started_today)
+    end
   end
 end

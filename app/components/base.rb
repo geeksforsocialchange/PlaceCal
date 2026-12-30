@@ -30,9 +30,18 @@ class Components::Base < Phlex::HTML
 
   # I18n translate helper, theme-aware (PlaceCal::ThemeTranslation)
   include PlaceCal::ThemeTranslation
+  # theme_scope and part (doc/extensions.md, "Styling hooks")
+  include PlaceCal::Theming::Hooks
+  include Components::SidebarHeading
 
-  def sidebar_heading(text)
-    h3(class: 'allcaps-label text-tertiary mt-1 mb-2') { text }
+  # Shows one text and gives screen readers another: an arrow said as "Next page", a cut-off name said in full.
+  def show_say(shown, said)
+    span(aria_hidden: 'true') { shown }
+    span(class: 'sr-only') { said }
+  end
+
+  def truncated(text, length)
+    text.length > length ? show_say(text.truncate(length), text) : plain(text)
   end
 
   if Rails.env.development?

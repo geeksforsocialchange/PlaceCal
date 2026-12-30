@@ -125,8 +125,9 @@ module PlaceCal
 
     # A webfont stylesheet the theme's sites load, with the origins worth
     # preconnecting to. Rendered in <head> as those preconnects, a preload and
-    # the stylesheet link, which is the whole of what a theme's head component
-    # used to exist for.
+    # a stylesheet link that doesn't block the first paint, with a <noscript>
+    # copy. A theme with a webfont replaces core's Rawline and Trocchi, so
+    # core stops preloading them.
     #
     #   theme.font_stylesheet 'https://use.typekit.net/qwi3qrw.css',
     #                         preconnect: %w[https://use.typekit.net https://p.typekit.net]
@@ -279,7 +280,7 @@ module PlaceCal
     # @param value [Boolean, nil]
     setting :menu_label, cast: :boolean, default: false, predicate: true
 
-    # Whether the site nav includes the region control (Components::RegionFilter,
+    # Whether the site nav includes the region control (Components::Sites::RegionFilter,
     # #3368): a segmented control of the site's own Partnership tags, rendered
     # as the last item before the theme CTA. Only takes effect when the site
     # also has two or more Partnership tags: a theme opting in on a

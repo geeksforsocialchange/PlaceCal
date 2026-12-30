@@ -18,6 +18,7 @@ class Views::Directory::Events::Index < Views::Base
 
   def view_template
     content_for(:title) { ::Event.model_name.human(count: 2) }
+    content_for(:og_page) { 'events' }
     content_for(:description) { t('directory.events.index.description', count: @total_count) }
 
     Directory::PageHero(
@@ -28,11 +29,15 @@ class Views::Directory::Events::Index < Views::Base
     )
 
     div(class: 'container-public py-6') do
-      render_filters
-      render_period_tabs
-      render_results_header
-      render_event_list
-      Directory::Paginator(pagy: @pagy) if @pagy
+      UI::Stack(gap: :md) do
+        render_filters
+        div do
+          render_period_tabs
+          render_results_header
+          render_event_list
+          Directory::Paginator(pagy: @pagy) if @pagy
+        end
+      end
     end
   end
 
@@ -43,8 +48,8 @@ class Views::Directory::Events::Index < Views::Base
   end
 
   def render_filters
-    UI::Card(variant: :panel, padding: :sm, tag: :form, action: events_path, method: 'get', class: 'mb-4') do
-      div(class: 'flex flex-wrap gap-3 items-end') do
+    UI::Card(variant: :panel, padding: :sm, tag: :form, action: events_path, method: 'get') do
+      UI::Cluster(gap: :sm_md, align: :end) do
         render_search_field
         render_partnership_select
         render_period_select
@@ -81,7 +86,7 @@ class Views::Directory::Events::Index < Views::Base
   end
 
   def render_buttons
-    div(class: 'flex gap-2 items-end') do
+    UI::Cluster(gap: :sm, align: :end, wrap: false) do
       UI::Button(variant: :dark, size: :sm, shape: :field, type: 'submit') { t('directory.filters.apply') }
       UI::Button(variant: :dark_outline, size: :sm, shape: :field, href: events_path) { t('directory.filters.clear') } if any_filter_active?
     end
@@ -99,7 +104,8 @@ class Views::Directory::Events::Index < Views::Base
   end
 
   def render_results_header
-    count = flat_events.size
+    count = @pagy&.count || flat_events.size
+
     div(class: 'text-sm text-tertiary py-2') do
       if count.zero?
         plain t('directory.events.index.results.none', period: period_phrase)

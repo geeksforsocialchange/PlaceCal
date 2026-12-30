@@ -7,13 +7,18 @@ module EventFeeds
 
   private
 
+  # A feed is a download, not a page to list in search results. Checks what was served, as crawlers send Accept: */*.
+  def noindex_feeds
+    response.headers['X-Robots-Tag'] = 'noindex' if response.media_type && response.media_type != 'text/html'
+  end
+
   # Create a calendar from array of events
   def create_calendar(events, title = nil)
     cal = Icalendar::Calendar.new
     cal.x_wr_calname = title || 'PlaceCal'
     site_url = current_site&.canonical_url || 'https://placecal.org'
     events.each do |event|
-      ical = create_ical_event(event, site_url)
+      ical = IcalEventBuilder.call(event, site_url)
       cal.add_event(ical)
     end
     cal
@@ -29,7 +34,7 @@ module EventFeeds
     by_key = events.index_by { |event| ical_event_key(event, site_url) }
     return shell if by_key.empty?
 
-    fragments = Rails.cache.fetch_multi(*by_key.keys, expires_in: 1.day) { |key| create_ical_event(by_key[key], site_url).to_ical }
+    fragments = Rails.cache.fetch_multi(*by_key.keys, expires_in: 1.day) { |key| IcalEventBuilder.call(by_key[key], site_url).to_ical }
     "#{shell.delete_suffix("END:VCALENDAR\r\n")}#{fragments.values.join}END:VCALENDAR\r\n"
   end
 
@@ -37,40 +42,6 @@ module EventFeeds
   def ical_event_key(event, site_url)
     ['ical_event', event.cache_key_with_version, event.place&.cache_key_with_version,
      event.organiser&.cache_key_with_version, site_url, Date.current]
-  end
-
-  # Convert an event object into an ics listing
-  def create_ical_event(source, site_url)
-    event_url = "#{site_url}/events/#{source.id}"
-    event = Icalendar::Event.new
-    # Imported recurring occurrences share a source UID, but are exported as separate events.
-    event.uid = "event-#{source.id}@placecal.org"
-    event.dtstart = source.dtstart
-    event.dtend = source.dtend
-    event.summary = source.summary
-    event.description = "#{unescape_ical_text(source.description)}\n\n#{event_url}"
-    event.url = event_url
-    event.location = source.location
-    event
-  end
-
-  # Unescape iCal escape sequences stored in the DB from source calendar imports.
-  #
-  # We do this ourselves rather than using icalendar gem's Text unescaping because:
-  # 1. The gem only handles standard RFC 5545 escapes (\n \, \; \\), not non-standard
-  #    \' and \" that some source calendars produce
-  # 2. Simpler to have one function that handles everything than split responsibility
-  #
-  # Order matters: unescape \\ last so we don't clobber other sequences.
-  def unescape_ical_text(text)
-    return '' if text.blank?
-
-    text.gsub('\\n', "\n")
-        .gsub('\\,', ',')
-        .gsub('\\;', ';')
-        .gsub("\\'", "'")
-        .gsub('\\"', '"')
-        .gsub('\\\\', '\\')
   end
 
   # Track iCal feed downloads in AppSignal and Matomo.

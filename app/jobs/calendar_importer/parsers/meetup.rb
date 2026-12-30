@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 # In order for a parser to be recognized, it must be added
-# to the PARSERS constant list in app/models/calendar_parser.rb.
+# to CalendarImporter::CalendarImporter::PARSERS.
 # Parent parser classes should not be added.
 
 module CalendarImporter::Parsers
   class Meetup < Ics
     NAME = 'Meetup'
+    HANDBOOK_PAGE = 'meetup'
     KEY = 'meetup'
     DOMAINS = %w[www.meetup.com].freeze
 

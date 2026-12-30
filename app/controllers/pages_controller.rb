@@ -13,7 +13,28 @@ class PagesController < ApplicationController
       slug: 'terms_of_use',
       title: t('directory.pages.terms_of_use.title'),
       breadcrumb_label: t('directory.pages.terms_of_use.breadcrumb'),
-      document_title: t('directory.pages.terms_of_use.document_title')
+      document_title: t('directory.pages.terms_of_use.document_title'),
+      description: t('directory.pages.terms_of_use.description')
+    )
+  end
+
+  def sustainability
+    render Views::Directory::MarkdownPage.new(
+      slug: 'sustainability',
+      title: t('directory.pages.sustainability.title'),
+      breadcrumb_label: t('directory.pages.sustainability.breadcrumb'),
+      document_title: t('directory.pages.sustainability.document_title'),
+      description: t('directory.pages.sustainability.description')
+    )
+  end
+
+  def accessibility
+    render Views::Directory::MarkdownPage.new(
+      slug: 'accessibility',
+      title: t('directory.pages.accessibility.title'),
+      breadcrumb_label: t('directory.pages.accessibility.breadcrumb'),
+      document_title: t('directory.pages.accessibility.document_title'),
+      description: t('directory.pages.accessibility.description')
     )
   end
 
@@ -28,7 +49,8 @@ class PagesController < ApplicationController
       slug: 'privacy',
       title: t('directory.pages.privacy.title'),
       breadcrumb_label: t('directory.pages.privacy.breadcrumb'),
-      document_title: t('directory.pages.privacy.document_title')
+      document_title: t('directory.pages.privacy.document_title'),
+      description: t('directory.pages.privacy.description')
     )
   end
 
@@ -48,6 +70,10 @@ class PagesController < ApplicationController
 
   def mcp
     render Views::Directory::Mcp.new(server_url: "#{Site::DIRECTORY_URL.chomp('/')}/mcp")
+  end
+
+  def index_now_key
+    render plain: IndexNowSubmission::KEY
   end
 
   def robots

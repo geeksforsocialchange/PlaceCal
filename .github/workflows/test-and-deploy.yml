@@ -34,12 +34,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
           cache-version: 3
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".node-version"
           cache: yarn
@@ -50,6 +50,9 @@ jobs:
           bin/yarn run format:check
           bundle exec rubocop
 
+      - name: Check the AI bot list generates
+        run: bundle exec rails robots:update
+
       - name: Check extensions stay inside the contract
         run: bundle exec bin/check-extension-tree
 
@@ -58,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
           cache-version: 3
@@ -123,39 +126,32 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
           cache-version: 3
 
       - name: Install Imagemagick and libvips
-        if: matrix.suite != 'system'
+        if: matrix.suite == 'unit'
         timeout-minutes: 8
         uses: ./.github/actions/install-apt-packages
         with:
           packages: imagemagick libvips42t64
 
-      - name: Install Chrome for browser tests
-        if: startsWith(matrix.suite, 'cucumber')
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # latest
-        id: setup-chrome
-        with:
-          chrome-version: stable
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".node-version"
           cache: yarn
       - run: yarn install --frozen-lockfile
 
       - name: Read Playwright version
-        if: matrix.suite == 'system'
+        if: matrix.suite != 'unit'
         id: playwright
         run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
 
       # Chromium's system libraries come from the same .deb cache as ImageMagick and libvips.
       - name: Install Imagemagick, libvips and Chromium libraries
-        if: matrix.suite == 'system'
+        if: matrix.suite != 'unit'
         timeout-minutes: 20
         uses: ./.github/actions/install-apt-packages
         with:
@@ -167,13 +163,13 @@ jobs:
             | tr -s ' ' '\n' | grep -E '^[a-z0-9][a-z0-9.+-]+$' || true
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: matrix.suite == 'system'
+        if: matrix.suite != 'unit'
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
       - name: Install Playwright Chromium
-        if: matrix.suite == 'system'
+        if: matrix.suite != 'unit'
         timeout-minutes: 8
         run: yarn playwright install --only-shell chromium
 
@@ -214,14 +210,10 @@ jobs:
       - name: Run Cucumber features (admin)
         if: matrix.suite == 'cucumber-admin'
         run: bundle exec cucumber --tags "not @wip" features/admin
-        env:
-          BROWSER_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
 
       - name: Run Cucumber features (public)
         if: matrix.suite == 'cucumber-public'
         run: bundle exec cucumber --tags "not @wip" features/public features/authentication.feature
-        env:
-          BROWSER_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
 
       - name: Check database consistency
         if: matrix.suite == 'unit'
@@ -235,11 +227,11 @@ jobs:
           path: tmp/capybara/
           if-no-files-found: ignore
 
-      - if: failure() && matrix.suite == 'system'
+      - if: failure() && matrix.suite != 'unit'
         name: Upload Playwright traces
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.suite }}
           path: tmp/playwright-traces/
           if-no-files-found: ignore
 
@@ -260,12 +252,35 @@ jobs:
           fi
           echo "All checks passed!"
 
-  deploy:
+  # A separate job because an outdated deploy that joins the queue cancels a newer one waiting there
+  newest:
     needs: [lint, security, test]
     runs-on: ubuntu-latest
     if: >-
       github.repository == 'geeksforsocialchange/PlaceCal' &&
       (github.ref == 'refs/heads/main' || github.event_name == 'release' || github.event_name == 'workflow_dispatch')
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+      - name: Check main hasn't moved on
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deploy=true
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [ "$newest" != "$GITHUB_SHA" ]; then
+              deploy=false
+              echo "::notice::Not deploying $GITHUB_SHA: main is now at $newest, which gets its own deploy"
+            fi
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: newest
+    runs-on: ubuntu-latest
+    if: needs.newest.outputs.deploy == 'true'
     concurrency:
       group: deploy-${{ github.event_name == 'release' && 'production' || github.event.inputs.destination || 'staging' }}
       cancel-in-progress: false
@@ -295,13 +310,13 @@ jobs:
           fi
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.repository_owner }}
           password: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
 
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
           cache-version: 3
@@ -312,9 +327,7 @@ jobs:
           ssh-private-key: ${{ steps.dest.outputs.destination == 'production' && secrets.KAMAL_PRODUCTION_SSH_KEY || secrets.KAMAL_STAGING_SSH_KEY }}
 
       - name: Deploy with Kamal
-        run: |
-          gem install kamal -v '~> 2.10'
-          kamal deploy -d ${{ steps.dest.outputs.destination }}
+        run: bundle exec kamal deploy -d ${{ steps.dest.outputs.destination }}
         env:
           # Kamal builds + pushes the Docker image to GHCR, then deploys to server
           KAMAL_REGISTRY_USERNAME: ${{ github.repository_owner }}

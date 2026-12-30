@@ -32,11 +32,11 @@ class EventsCsv
   def row(event)
     [
       event.summary,
-      event.date_year.strip,
+      event.date_year,
       event.time,
       event.location,
       event.organiser&.name,
-      "#{@site_url}/events/#{event.id}",
+      "#{@site_url}/events/#{event.to_param}",
       plain_description(event)
     ]
   end

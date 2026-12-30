@@ -1,25 +1,46 @@
 # frozen_string_literal: true
 
 class Components::Sites::Event < Components::Base
+  include Components::Shared::LongRunningDates
+  include Components::Shared::TicketDetails
+
+  theme_scope :event,
+              parts: {
+                root: 'The whole event: a card in a listing, the top of the page on the event\'s own page (see the variant).',
+                content: 'The width-limited column under the hero that holds the details row. Page variant only.',
+                header: 'The card\'s title row: the title and the neighbourhood badge. Card variant only.',
+                title: 'The card\'s h3, holding the link to the event. Card variant only.',
+                neighbourhood: 'The neighbourhood badge in the card\'s header, holding a pill. Only when the listing shows neighbourhoods.',
+                details: 'The row of detail lines.',
+                detail: 'One detail line, its icon then its text; the variant says which. Each line only when the event has it.',
+                organiser_prefix: 'Optional words before the organiser\'s name, such as "by ", inside the organiser detail. Blank in core; a theme fills it.',
+                icon: 'The svg icon at the start of each detail line.',
+                status_notice: 'On the event\'s own page, the line saying it\'s cancelled or postponed; the variant says which. Only for an event that is called off.'
+              },
+              variants: { root: %i[card page], detail: %i[time duration date repeats online organiser place tickets],
+                          status_notice: Components::Shared::EventStatus::CALLED_OFF.map(&:to_sym) },
+              states: { root: %i[online] },
+              tokens: %i[--color-foreground --color-primary --color-secondary --color-rules --text-detail --text-xl --text-lg --text-md --font-weight-bold]
+
   prop :display_context, _Nilable(Symbol), default: nil
   prop :event, _Interface(:summary, :dtstart)  # Event model or test double
-  prop :primary_neighbourhood, _Nilable(::Neighbourhood), default: nil
   prop :show_neighbourhoods, _Boolean, default: false
   prop :badge_zoom_level, _Nilable(String), default: nil
   prop :site_tagline, _Nilable(String), default: nil
   # When rendered on a partner page, set this to that partner so we don't
   # redundantly show "By X" or "at X" when X is the page we're already on.
   prop :context_partner, _Nilable(::Partner), default: nil
-  # [label, path] back link, threaded through to Hero on the page layout
-  # (Views::Events::Show renders its hero here, not directly).
-  prop :back, _Nilable(Array), default: nil
   # Under a day heading that is itself under a section heading, so the title drops a size.
   prop :nested, _Boolean, default: false
+  # Core themes leave the organiser to the details row; extension themes put it under the title
+  prop :organiser_byline, _Boolean, default: true
+  # Core event pages say Online on Zoom; elsewhere the row names just the service
+  prop :online_on, _Boolean, default: false
 
   ICON = 'size-7 mr-1 text-secondary'
 
   def view_template
-    div(class: ['h-event event mb-8', ('event--full' if page?)]) do
+    div(**part(:root, variant: page? ? :page : :card, state: (:online if online?), class: 'h-event mb-8')) do
       page? ? render_page_layout : render_list_layout
     end
   end
@@ -27,9 +48,12 @@ class Components::Sites::Event < Components::Base
   private
 
   def render_page_layout
-    Shared::Hero(summary, @site_tagline, section: t('events.show.section'), back: @back, standfirst: organiser_line)
-    a(class: 'p-name u-url', href: event_path(id), hidden: true) { summary }
-    div(class: 'container-public') { render_event_details }
+    Shared::Hero(summary, @site_tagline, section: t('events.show.section'), struck: called_off?, standfirst: (organiser_line if @organiser_byline))
+    a(class: 'p-name u-url', href: event_path(to_param), hidden: true) { summary }
+    div(**part(:content, class: 'container-public')) do
+      render_status_notice
+      render_event_details
+    end
   end
 
   def render_list_layout
@@ -37,62 +61,112 @@ class Components::Sites::Event < Components::Base
     render_event_details
   end
 
-  delegate :id, :partner_at_location, :summary, :description, to: :@event
+  delegate :to_param, :partner_at_location, :summary, :description, to: :@event
 
   def render_list_header
-    div(class: 'event__header grid md:grid-cols-main-auto md:items-center') do
-      h3(class: "inline-block mb-2.5#{' text-md' if @nested}") do
-        link_to(summary, event_path(id), class: 'p-name u-url with-no-sass text-foreground no-underline', data: { turbo_frame: '_top' })
+    div(**part(:header, class: 'grid md:grid-cols-main-auto md:items-center')) do
+      h3(**part(:title, class: "inline-block mb-2.5#{' text-md' if @nested}")) do
+        link_to(summary, event_path(to_param), class: "p-name u-url text-foreground #{called_off? ? 'line-through' : 'no-underline'}", data: { turbo_frame: '_top' })
       end
-      if neighbourhood_name && @show_neighbourhoods
-        div(class: 'neighbourhood event__neighbourhood max-md:hidden') { UI::Pill(variant: primary_neighbourhood? ? :neighbourhood : :neighbourhood_outside, class: 'mt-3') { neighbourhood_name } }
-      end
+      div(**part(:neighbourhood, class: 'max-md:hidden')) { UI::Pill(variant: :neighbourhood, class: 'mt-3') { neighbourhood_name } } if neighbourhood_name && @show_neighbourhoods
     end
   end
 
+  def called_off? = Shared::EventStatus.called_off?(@event)
+
+  def struck_class = ('line-through' if called_off?)
+
+  def render_status_notice
+    return unless called_off?
+
+    p(**part(:status_notice, variant: @event.status.to_sym, class: 'mt-5 mb-0 text-lg font-bold')) { t("events.show.status_notice.#{@event.status}") }
+  end
+
   def render_event_details
-    div(class: "event__details flex flex-wrap items-center gap-x-4 gap-y-1 text-detail border-rules py-2 md:py-3 #{page? ? 'border-b-10' : 'border-y-3'}") do
-      render_time_detail
-      render_detail('event__duration', :event_duration, duration) if duration
+    div(**part(:details, class: "flex flex-wrap items-center gap-x-4 gap-y-1 text-detail border-rules py-2 md:py-3 #{page? ? 'border-b-10' : 'border-y-3'}")) do
       render_date_detail
-      render_detail('event__repeats', :event_repeats, repeats) if repeats
-      render_detail('event__online', :event_online, t('events.card.online')) if online?
+      # The page's date line already says the range
+      render_time_detail unless page? && long_running?(@event)
+      render_detail(:duration, :event_duration, duration) if duration
+      render_detail(:repeats, :event_repeats, repeats) if repeats
+      render_detail(:online, :event_online, online_label) if online?
       render_organiser if show_organiser?
       render_place if show_place?
-      render_detail('event__neighbourhood-line', :neighbourhood, neighbourhood_line) if page? && @event.neighbourhood
+      render_detail(:tickets, :ticket, ticket_summary) if page? && ticket_summary
     end
   end
 
   def render_time_detail
-    div(class: detail_class('event__time')) do
-      raw(view_context.icon(:event_time, size: nil, css_class: ICON))
+    div(**detail(:time, (struck_class if page?))) do
+      render_icon(:event_time)
       whitespace
-      time(class: 'dt-start', datetime: @event.dtstart.iso8601) { fmt_time(@event.dtstart) }
-      if @event.dtend
-        plain " \u2013 "
-        time(class: 'dt-end', datetime: @event.dtend.iso8601) { end_time }
+      parts = time_line_parts
+      parts.one? ? render_times : span { render_time_line(parts) }
+    end
+  end
+
+  def render_times = long_running?(@event) ? render_until : render_time_range
+
+  # Inline text, so a long line wraps after a comma; the times keep the flex spacing of a line with no other parts
+  def render_time_line(parts)
+    parts.each_with_index do |part, index|
+      plain t('events.card.time_line_separator') if index.positive?
+      case part
+      when :times then span(class: 'inline-flex') { render_times }
+      when :struck_times then s(class: 'inline-flex line-through') { render_times }
+      when :status then Shared::EventStatus(event: @event, look: :inline)
+      else plain(part)
       end
     end
   end
 
+  # The card leads a called-off event's time line with its status, or ends it with the ticket label; the page gives each a line of its own
+  def time_line_parts
+    return [:times] if page?
+    return %i[status struck_times] if called_off?
+
+    label = ticket_label
+    label ? [:times, label] : [:times]
+  end
+
+  def render_time_range
+    time(class: 'dt-start', datetime: @event.dtstart.iso8601) { fmt_time(@event.dtstart) }
+    return unless ends?
+
+    plain " \u2013 "
+    time(class: 'dt-end', datetime: @event.dtend.iso8601) { end_time }
+  end
+
+  def render_until
+    time(class: 'dt-end', datetime: @event.dtend.iso8601) { until_text(@event) }
+  end
+
   def render_date_detail
-    div(class: detail_class('event__date')) do
-      raw(view_context.icon(:event_date, size: nil, css_class: ICON))
+    div(**detail(:date, struck_class)) do
+      render_icon(:event_date)
       whitespace
-      plain date
+      if long_running?(@event)
+        time(class: 'dt-start', datetime: @event.dtstart.iso8601) { page? ? date_range_text(@event) : date }
+      else
+        plain date
+      end
     end
   end
 
-  def render_detail(css, icon_name, text)
-    div(class: detail_class(css)) do
-      raw(view_context.icon(icon_name, size: nil, css_class: ICON))
+  def render_detail(name, icon_name, text)
+    div(**detail(name)) do
+      render_icon(icon_name)
       whitespace
       plain text
     end
   end
 
-  def detail_class(name)
-    "event__detail #{name} flex items-center#{' max-md:hidden' if name == 'event__duration'}"
+  def detail(name, css = nil)
+    part(:detail, variant: name, class: ['flex items-center', ('max-md:hidden' if name == :duration), css].compact.join(' '))
+  end
+
+  def render_icon(name)
+    raw(view_context.icon(name, size: nil, css_class: ICON, **part(:icon)))
   end
 
   def show_organiser?
@@ -113,31 +187,31 @@ class Components::Sites::Event < Components::Base
 
   def render_organiser
     organiser = @event.organiser
-    div(class: detail_class('event__organiser')) do
-      raw(view_context.icon(:partner, size: nil, css_class: ICON))
+    div(**detail(:organiser)) do
+      render_icon(:partner)
       whitespace
       # Optional prefix such as "by ", blank in core; themes set it.
       prefix = t('events.card.organiser_prefix')
-      span(class: 'event__organiser-prefix') { prefix } if prefix.present?
+      span(**part(:organiser_prefix)) { prefix } if prefix.present?
       # The card truncates to keep its row; the page has room for the whole name.
-      link_to(page? ? organiser.name : organiser.name.truncate(25), partner_path(organiser), data: { turbo_frame: '_top' })
+      a(href: partner_path(organiser), data: { turbo_frame: '_top' }) { page? ? plain(organiser.name) : truncated(organiser.name, 25) }
     end
   end
 
   def render_place
-    div(class: "#{detail_class('event__location')} p-location") do
-      raw(view_context.icon(:event_place, size: nil, css_class: ICON))
+    div(**detail(:place, 'p-location')) do
+      render_icon(:event_place)
       whitespace
       if partner_at_location
-        link_to(partner_at_location.name.truncate(25), partner_path(partner_at_location), data: { turbo_frame: '_top' })
+        a(href: partner_path(partner_at_location), data: { turbo_frame: '_top' }) { truncated(partner_at_location.name, 25) }
       elsif first_address_line
-        plain first_address_line.truncate(25)
+        truncated(first_address_line, 25)
       end
     end
   end
 
   def duration
-    return false unless @event.dtend
+    return false unless ends?
 
     mins = ((@event.dtend - @event.dtstart) / 60).to_i
     hours = mins / 60
@@ -164,6 +238,9 @@ class Components::Sites::Event < Components::Base
   def date
     formatted_date(@event.dtstart)
   end
+
+  # Feeds without an end time give one equal to the start
+  def ends? = @event.dtend.present? && @event.dtend != @event.dtstart
 
   def end_time
     return fmt_time(@event.dtend) unless multi_day?
@@ -199,18 +276,15 @@ class Components::Sites::Event < Components::Base
     organiser && t('events.show.by_organiser_html', name: view_context.link_to(organiser.name, partner_path(organiser), class: UI::Link.css(tone: :inherit)))
   end
 
-  def neighbourhood_line
-    [@event.neighbourhood.shortname, @event.neighbourhood.district&.shortname].compact.join(', ')
-  end
-
   def neighbourhood_name
     @event.neighbourhood&.name_from_badge_zoom(@badge_zoom_level)
   end
 
-  def primary_neighbourhood?
-    return true unless @primary_neighbourhood
+  def online_label
+    service = @event.online_address.service_name
+    return t('events.card.online') unless service
 
-    @event.neighbourhood == @primary_neighbourhood || @primary_neighbourhood.children.include?(@event.neighbourhood)
+    @online_on ? t('events.card.online_on', service:) : service
   end
 
   def online?

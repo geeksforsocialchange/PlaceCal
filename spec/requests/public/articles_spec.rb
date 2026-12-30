@@ -13,6 +13,24 @@ RSpec.describe "Public Articles (News)", type: :request do
   end
 
   describe "GET /news (index)" do
+    context "with two articles" do
+      let!(:partner) { create(:partner, address:) }
+
+      before do
+        [create(:article, is_draft: false, title: "Summer fair"), create(:article, is_draft: false, title: "Winter hours")]
+          .each { |article| article.partners << partner }
+      end
+
+      it "names each card's read more link after its article" do
+        get news_index_url(host: "#{site.slug}.lvh.me")
+
+        actions = Nokogiri::HTML(response.body).css("[data-scope='news-index'][data-part='actions'] a")
+
+        expect(actions.map { |link| link.text.squish }).to contain_exactly("Find out more about Summer fair", "Find out more about Winter hours")
+        expect(actions.css(".sr-only").map { |span| span.text.strip }).to contain_exactly("about Summer fair", "about Winter hours")
+      end
+    end
+
     context "with articles linked to partners" do
       let!(:article) { create(:article, is_draft: false) }
       let!(:partner1) { create(:partner, address:) }
@@ -33,7 +51,7 @@ RSpec.describe "Public Articles (News)", type: :request do
       it "renders the byline as links, with no trailing full stop" do
         get news_index_url(host: "#{site.slug}.lvh.me")
 
-        byline = Nokogiri::HTML(response.body).at_css(".articles__partners")
+        byline = Nokogiri::HTML(response.body).at_css("[data-scope='news-index'][data-part='partners']")
 
         expect(byline.css("a").map(&:text)).to contain_exactly(partner1.name, partner2.name)
         expect(byline.text.strip).not_to end_with(".")
@@ -46,7 +64,7 @@ RSpec.describe "Public Articles (News)", type: :request do
       it "does not show partner link component" do
         get news_index_url(host: "#{site.slug}.lvh.me")
         expect(response).to be_successful
-        expect(response.body).not_to include("articles__partners")
+        expect(Nokogiri::HTML(response.body).at_css("[data-scope='news-index'][data-part='partners']")).to be_nil
       end
     end
 
@@ -141,7 +159,7 @@ RSpec.describe "Public Articles (News)", type: :request do
       it "does not show partner link component" do
         get news_url(article, host: "#{site.slug}.lvh.me")
         expect(response).to be_successful
-        expect(response.body).not_to include("article__partners")
+        expect(Nokogiri::HTML(response.body).at_css("[data-scope='article'][data-part='partners']")).to be_nil
       end
     end
 
@@ -153,7 +171,7 @@ RSpec.describe "Public Articles (News)", type: :request do
       it "points at the news index, not at the article itself" do
         get news_url(article, host: "#{site.slug}.lvh.me")
 
-        back = Nokogiri::HTML(response.body).at_css(".article__back a")
+        back = Nokogiri::HTML(response.body).at_css("[data-scope='article'][data-part='back'] a")
 
         expect(back).to be_present
         expect(back[:href]).to eq(news_index_path)
@@ -177,7 +195,7 @@ RSpec.describe "Public Articles (News)", type: :request do
       it "does not show author component" do
         get news_url(article, host: "#{site.slug}.lvh.me")
         expect(response).to be_successful
-        expect(response.body).not_to include("article__author")
+        expect(Nokogiri::HTML(response.body).at_css("[data-scope='article'][data-part='author']")).to be_nil
       end
     end
 
@@ -185,7 +203,7 @@ RSpec.describe "Public Articles (News)", type: :request do
       article = create(:article, is_draft: false)
       get news_url(article, host: "#{site.slug}.lvh.me")
 
-      expect(Capybara.string(response.body)).not_to have_css(".hero a[href='#{news_index_path}']")
+      expect(Capybara.string(response.body)).not_to have_css("[data-scope='hero'][data-part='root'] a[href='#{news_index_path}']")
     end
 
     # Page actions row (Components::Sites::PageActions, #3368): previous/next by
@@ -214,7 +232,7 @@ RSpec.describe "Public Articles (News)", type: :request do
       end
 
       def page_action_links
-        Nokogiri::HTML(response.body).css("nav.page-actions a.page-actions__link")
+        Nokogiri::HTML(response.body).css("nav[data-scope='page-actions'] a[data-scope='page-actions'][data-part='link']")
       end
 
       it "links to the newer and older articles either side of the middle one" do
@@ -254,7 +272,7 @@ RSpec.describe "Public Articles (News)", type: :request do
 
         it "steps through them in the order the index lists them" do
           get news_index_url(host: "#{site.slug}.lvh.me")
-          listed = Nokogiri::HTML(response.body).css("h2.articles__title a").pluck(:href)
+          listed = Nokogiri::HTML(response.body).css("h2[data-scope='news-index'][data-part='title'] a").pluck(:href)
           expect(listed).to eq([newest, twin_second, twin_first, middle, oldest].map { |a| news_path(a) })
 
           listed.each_with_index do |path, index|
@@ -275,7 +293,7 @@ RSpec.describe "Public Articles (News)", type: :request do
       it "shows the credit under the image" do
         get news_url(article, host: "#{site.slug}.lvh.me")
 
-        credit = Nokogiri::HTML(response.body).at_css(".article__image-credit")
+        credit = Nokogiri::HTML(response.body).at_css("[data-scope='article'][data-part='image-credit']")
         expect(credit).to be_present
         expect(credit.text).to eq("Photo by Jane Doe")
       end
@@ -286,7 +304,7 @@ RSpec.describe "Public Articles (News)", type: :request do
 
       it "does not show a credit" do
         get news_url(article, host: "#{site.slug}.lvh.me")
-        expect(response.body).not_to include("article__image-credit")
+        expect(Nokogiri::HTML(response.body).at_css("[data-scope='article'][data-part='image-credit']")).to be_nil
       end
     end
 
@@ -299,17 +317,17 @@ RSpec.describe "Public Articles (News)", type: :request do
       it "renders the pull quote after the third paragraph" do
         get news_url(article, host: "#{site.slug}.lvh.me")
 
-        content = Nokogiri::HTML(response.body).at_css(".article__content")
+        content = Nokogiri::HTML(response.body).at_css("[data-scope='article'][data-part='content']")
         paragraphs = content.css("> p")
         expect(paragraphs.map(&:text)).to eq(["Paragraph one.", "Paragraph two.", "Paragraph three.", "Paragraph four."])
 
-        pull_quote_node = content.at_css(".pullquote")
+        pull_quote_node = content.at_css("[data-scope='pull-quote'][data-part='root']")
         expect(pull_quote_node).to be_present
         expect(pull_quote_node.text).to include("This is the pulled-out quote.")
 
         # The quote sits after the third paragraph, before the fourth.
         third_paragraph = paragraphs[2]
-        expect(third_paragraph.next_element["class"]).to include("pullquote")
+        expect(third_paragraph.next_element["data-scope"]).to eq("pull-quote")
       end
     end
 
@@ -322,9 +340,9 @@ RSpec.describe "Public Articles (News)", type: :request do
       it "appends the pull quote at the end" do
         get news_url(article, host: "#{site.slug}.lvh.me")
 
-        content = Nokogiri::HTML(response.body).at_css(".article__content")
+        content = Nokogiri::HTML(response.body).at_css("[data-scope='article'][data-part='content']")
         last_element = content.children.to_a.rfind(&:element?)
-        expect(last_element["class"]).to include("pullquote")
+        expect(last_element["data-scope"]).to eq("pull-quote")
       end
     end
 

@@ -8,7 +8,8 @@ class Components::Admin::SourceInput < Components::Admin::Base
   def view_template
     div(data_controller: 'source-validator',
         data_source_validator_test_url_value: @test_url,
-        data_source_validator_api_token_parsers_value: api_token_modes.to_json) do
+        data_source_validator_api_token_parsers_value: api_token_modes.to_json,
+        data_source_validator_labels_value: source_test_labels.to_json) do
       render_source_field
       if @show_importer
         render_importer_field
@@ -20,28 +21,33 @@ class Components::Admin::SourceInput < Components::Admin::Base
   private
 
   def api_token_modes
-    CalendarImporter::CalendarImporter::PARSERS.select(&:requires_api_token?).map { |p| p::KEY }
+    CalendarImporter::CalendarImporter.api_token_parsers.map { |p| p::KEY }
   end
 
   def render_source_field
-    fieldset(class: 'fieldset') do
-      label(for: 'calendar_source', class: 'fieldset-legend') do
-        plain I18n.t('activerecord.attributes.calendar.source')
-        whitespace
-        span(class: 'text-error') { I18n.t('admin.labels.required') }
-      end
+    Field(for: @form.field_id(:source), label: I18n.t('activerecord.attributes.calendar.source'), required: true,
+          hint: I18n.t('admin.calendars.handbook_hint_html').html_safe,
+          data: calendar_source_data) do |f|
       div(class: 'flex gap-2') do
-        raw(@form.input_field(:source,
+        raw(@form.input_field(:source, **f.aria,
                               class: 'input input-bordered flex-1 font-mono text-sm',
                               placeholder: I18n.t('admin.calendars.fields.source_placeholder'),
                               autocomplete: 'off',
                               'data-source-validator-target': 'input',
-                              'data-action': 'input->source-validator#sourceChanged'))
+                              'data-calendar-source-target': 'input',
+                              'data-action': 'input->source-validator#sourceChanged ' \
+                                             'input->calendar-source#rewrite change->calendar-source#rewrite'))
         render_test_button
       end
-      p(class: 'fieldset-label') { safe(I18n.t('admin.calendars.handbook_hint_html')) }
-      render_feedback
+      f.after do
+        render_rewrite_notice
+        render_feedback
+      end
     end
+  end
+
+  def render_rewrite_notice
+    p(class: 'text-sm text-success mt-2 hidden', role: 'status', data_calendar_source_target: 'notice')
   end
 
   def render_test_button
@@ -61,7 +67,6 @@ class Components::Admin::SourceInput < Components::Admin::Base
 
   def render_feedback
     div(class: 'mt-3 hidden', data_source_validator_target: 'feedback') do
-      # Success
       div(class: 'alert alert-success text-sm hidden', data_source_validator_target: 'success') do
         icon(:check_circle, size: '5', css_class: 'shrink-0')
         div(class: 'flex-1') do
@@ -74,7 +79,14 @@ class Components::Admin::SourceInput < Components::Admin::Base
         end
       end
 
-      # Error
+      div(class: 'alert alert-warning text-sm hidden', data_source_validator_target: 'warning') do
+        icon(:warning, size: '5', css_class: 'shrink-0')
+        div do
+          p(class: 'font-semibold', data_source_validator_target: 'warningHeading')
+          p(class: 'text-xs mt-1', data_source_validator_target: 'warningMessage')
+        end
+      end
+
       div(class: 'alert alert-error text-sm hidden', data_source_validator_target: 'error') do
         icon(:x_circle, size: '5', css_class: 'shrink-0')
         div do
@@ -86,8 +98,7 @@ class Components::Admin::SourceInput < Components::Admin::Base
   end
 
   def render_importer_field
-    fieldset(class: 'fieldset mt-4') do
-      raw(@form.label(:importer_mode, I18n.t('admin.calendars.fields.calendar_type'), class: 'fieldset-legend'))
+    Field(for: @form.field_id(:importer_mode), label: I18n.t('admin.calendars.fields.calendar_type'), class: 'mt-4') do
       raw(@form.input_field(:importer_mode,
                             as: :select,
                             collection: options_for_importer,
@@ -107,20 +118,16 @@ class Components::Admin::SourceInput < Components::Admin::Base
     classes = %w[fieldset mt-4]
     classes << 'hidden' unless api_token_field_visible?
 
-    fieldset(class: classes.join(' '), data: { 'source-validator-target': 'apiTokenSection' }) do
-      label(for: 'calendar_api_token', class: 'fieldset-legend') do
-        plain I18n.t('admin.calendars.fields.api_token')
-        whitespace
-        span(class: 'text-error') { I18n.t('admin.labels.required') }
-      end
-      raw(@form.input_field(:api_token,
+    Field(for: @form.field_id(:api_token), label: I18n.t('admin.calendars.fields.api_token'), required: true,
+          hint: I18n.t('admin.calendars.fields.api_token_hint'),
+          class: classes.drop(1).join(' '), data: { 'source-validator-target': 'apiTokenSection' }) do |f|
+      raw(@form.input_field(:api_token, **f.aria,
                             type: :password,
                             class: 'input input-bordered w-full font-mono text-sm',
                             placeholder: I18n.t('admin.calendars.fields.api_token_placeholder'),
                             autocomplete: 'off',
                             value: @form.object.api_token,
                             'data-source-validator-target': 'apiTokenInput'))
-      p(class: 'fieldset-label') { I18n.t('admin.calendars.fields.api_token_hint') }
     end
   end
 

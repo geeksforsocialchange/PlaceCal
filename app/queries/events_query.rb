@@ -23,6 +23,8 @@ class EventsQuery
   UPCOMING_LIMIT = 10
   WEEKLY_DENSITY_THRESHOLD = 10
 
+  private_constant :FUTURE_LIMIT, :UPCOMING_LIMIT
+
   # Upcoming-event counts keyed by partner id, counting events a partner either
   # hosts (place) or organises. Used to badge partner rows/cards in the directory.
   #
@@ -31,17 +33,20 @@ class EventsQuery
   def self.upcoming_counts_by_partner(partner_ids)
     return {} if partner_ids.blank?
 
-    future = Event.future(Time.current)
-    future.where(place_id: partner_ids)
-          .or(future.where(organiser_id: partner_ids))
-          .group(:place_id)
-          .count
+    future = Event.upcoming_or_running
+    hosted = future.where(place_id: partner_ids).group(:place_id).count
+    organised_elsewhere = future.where(organiser_id: partner_ids)
+                                .where('events.place_id IS NULL OR events.place_id <> events.organiser_id')
+                                .group(:organiser_id).count
+    hosted.merge(organised_elsewhere) { |_id, at_place, elsewhere| at_place + elsewhere }
   end
 
-  def initialize(site:, day: Time.zone.today)
+  def initialize(site:, day: Time.zone.today, future_limit: FUTURE_LIMIT, upcoming_limit: UPCOMING_LIMIT)
     @site = site
     @day = day
     @truncated = false
+    @future_limit = future_limit
+    @upcoming_limit = upcoming_limit
   end
 
   attr_reader :truncated
@@ -50,7 +55,7 @@ class EventsQuery
   #
   # @param period [String] 'day', 'week', or 'future'
   # @param sort [String] 'time' (default) or 'summary'
-  # @param repeating [String] 'on' (all, default), 'off' (one-off only), or 'only' (repeating only)
+  # @param types [EventTypes] which event types to show (all by default)
   # @param organiser [Partner] filter to events by this organiser
   # @param place [Partner] filter to events at this place
   # @param organiser_or_place [Partner, Array<Integer>] filter to events by OR at this organiser (or these partner ids)
@@ -61,7 +66,7 @@ class EventsQuery
   #
   # @return [Hash] events grouped by date { Date => [Event, ...] }
   # rubocop:disable Metrics/ParameterLists
-  def call(period:, sort: 'time', repeating: 'on', organiser: nil, place: nil,
+  def call(period:, sort: 'time', types: EventTypes.all, organiser: nil, place: nil,
            organiser_or_place: nil, neighbourhood_id: nil, tag_id: nil, limit: nil)
     # rubocop:enable Metrics/ParameterLists
     events = build_filtered_scope(
@@ -70,7 +75,7 @@ class EventsQuery
       organiser_or_place:,
       neighbourhood_id:,
       tag_id:,
-      repeating:
+      types:
     )
     events = apply_period(events, period)
     events = events.limit(limit) if limit
@@ -78,8 +83,8 @@ class EventsQuery
   end
 
   # Uncapped, unlike period 'future', so callers can total by day without loading rows.
-  def future_counts_by_day(repeating: 'on', organiser_or_place: nil)
-    build_filtered_scope(repeating:, organiser_or_place:)
+  def future_counts_by_day(types: EventTypes.all, organiser_or_place: nil)
+    build_filtered_scope(types:, organiser_or_place:)
       .future(@day)
       .reorder(nil)
       .group_by_day(:dtstart, series: false)
@@ -88,9 +93,25 @@ class EventsQuery
   end
 
   # Grouped like #call but uncapped.
-  def future_through(last_day, sort: 'time', repeating: 'on', organiser_or_place: nil)
-    events = build_filtered_scope(repeating:, organiser_or_place:)
+  def future_through(last_day, sort: 'time', types: EventTypes.all, organiser_or_place: nil)
+    events = build_filtered_scope(types:, organiser_or_place:)
     group_and_sort(events.future(@day).where(dtstart: ...last_day.next_day.in_time_zone), sort)
+  end
+
+  # @return [Array(Array<Event>, Boolean)] the events already on, and whether to offer the long-running checkbox
+  def running_and_offer(**filters) = [running(**filters), offer_long_running?(**filters)]
+
+  # The long-running checkbox is worth showing once it is unticked, or while a long-running event is on or still to come
+  def offer_long_running?(types: EventTypes.all, organiser_or_place: nil)
+    types.exclude?('long_running') || build_filtered_scope(organiser_or_place:).upcoming_or_running(@day).long_running.exists?
+  end
+
+  # Long-running events already on when the day starts, which no day of a listing from it holds.
+  # @return [Array<Event>]
+  def running(types: EventTypes.all, organiser_or_place: nil)
+    return [] unless types.include?('long_running')
+
+    build_filtered_scope(organiser_or_place:).running_on(@day).distinct.sort_by_time.to_a
   end
 
   # Returns the base scope as a flat relation for further chaining
@@ -105,20 +126,21 @@ class EventsQuery
   # @param period [String] 'day', 'week', 'month', or 'future'
   # @return [ActiveRecord::Relation<Event>]
   def flat_call(period:)
-    apply_period(build_filtered_scope(repeating: 'on'), period).distinct.sort_by_time
+    apply_period(build_filtered_scope, period).distinct.sort_by_time
   end
 
   # Returns events as a flat relation for iCal feeds (no grouping)
-  def for_ical
-    base_scope.ical_feed.preload(place: :address, organiser: :address)
+  def for_ical(tag_id: nil)
+    filter_by_tag(base_scope, tag_id).ical_feed.preload(place: :address, organiser: :address)
   end
 
   # Efficient count for a period (no grouping or sorting)
   #
   # @param period [String] 'day', 'week', or 'future'
   # @return [Integer]
+  # The listing caps how many events it shows; the count is of them all.
   def count_for_period(period)
-    apply_period(base_scope, period).count
+    apply_period(base_scope, period).unscope(:limit).count
   end
 
   # Count methods for determining default period.
@@ -142,7 +164,7 @@ class EventsQuery
   end
 
   def show_monthly?(tag_id: nil)
-    monthly_count(tag_id:) <= FUTURE_LIMIT
+    monthly_count(tag_id:) <= @future_limit
   end
 
   # The soonest event on or after `day`. `future` only filters, so without an
@@ -195,7 +217,7 @@ class EventsQuery
   # ===================
 
   # rubocop:disable Metrics/ParameterLists
-  def build_filtered_scope(repeating:, organiser: nil, place: nil, organiser_or_place: nil,
+  def build_filtered_scope(types: EventTypes.all, organiser: nil, place: nil, organiser_or_place: nil,
                            neighbourhood_id: nil, tag_id: nil)
     # rubocop:enable Metrics/ParameterLists
     events = base_scope
@@ -204,7 +226,7 @@ class EventsQuery
     events = events.in_place(place) if place
     events = events.by_organiser_or_place(organiser_or_place) if organiser_or_place
     events = filter_by_neighbourhood(events, neighbourhood_id) if neighbourhood_id.present?
-    apply_repeating_filter(events, repeating)
+    types.all? ? events : events.of_types(types.to_a)
   end
 
   # Restrict to events whose organiser or place carries the tag. Mirrors
@@ -231,14 +253,6 @@ class EventsQuery
       .distinct
   end
 
-  def apply_repeating_filter(events, repeating)
-    case repeating
-    when 'off' then events.one_off_events_only
-    when 'only' then events.repeating_events_only
-    else events
-    end
-  end
-
   # ===================
   # Period Selection
   # ===================
@@ -246,7 +260,7 @@ class EventsQuery
   def apply_period(events, period)
     case period
     when 'future' then apply_future_period(events)
-    when 'upcoming' then events.future(@day).limit(UPCOMING_LIMIT)
+    when 'upcoming' then events.future(@day).limit(@upcoming_limit)
     when 'month' then events.for_month(@day)
     when 'week' then events.find_next_7_days(@day)
     else events.find_by_day(@day)
@@ -255,8 +269,8 @@ class EventsQuery
 
   def apply_future_period(events)
     future_events = events.future(@day)
-    @truncated = future_events.count > FUTURE_LIMIT
-    future_events.limit(FUTURE_LIMIT)
+    @truncated = future_events.count > @future_limit
+    future_events.limit(@future_limit)
   end
 
   # ===================

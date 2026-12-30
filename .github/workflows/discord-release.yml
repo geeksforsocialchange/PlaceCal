@@ -2,7 +2,7 @@ name: Discord release notification
 
 # Posts a branded embed to Discord when a release is published, instead of the
 # default GitHub -> Discord webhook that dumps the raw release body (including
-# the long renovate maintenance list).
+# the long renovate dependencies list).
 #
 # Enable by:
 #   1. Add the DISCORD_RELEASE_WEBHOOK repo secret (the Discord webhook URL,
@@ -51,31 +51,33 @@ jobs:
               footer = body[match.start():].strip()
               body = body[:match.start()]
 
-          # Split into sections, dropping empty template ones (e.g. "What's
-          # changed") and collapsing the noisy renovate "Maintenance" list to a
-          # single count. Maintenance goes last so human-facing changes lead.
+          # Dependencies are mostly renovate noise, so they go last as a count.
+          # Sections without bullets are empty template ones (e.g. "What's changed").
           parts = re.split(r"(?m)^(## .*)$", body)
-          main_sections, maint_sections = [], []
+          main_sections, dep_sections = [], []
           for header, content in zip(parts[1::2], parts[2::2]):
               bullets = sum(1 for ln in content.splitlines() if ln.lstrip().startswith("- "))
               if bullets == 0:
                   continue
-              if "Maintenance" in header:
+              if "Dependencies" in header:
                   noun = "update" if bullets == 1 else "updates"
-                  maint_sections.append(f"{header}\n- {bullets} dependency & maintenance {noun}")
+                  dep_sections.append(f"{header}\n- {bullets} dependency {noun}")
               else:
                   main_sections.append(f"{header}\n{content.strip()}")
 
           preamble = parts[0].strip()
-          blocks = ([preamble] if preamble else []) + main_sections + maint_sections
-          if footer:
-              blocks.append(footer)
-          description = "\n\n".join(blocks).strip()
+          main = "\n\n".join(([preamble] if preamble else []) + main_sections)
+          ending = "\n\n".join(dep_sections + ([footer] if footer else []))
 
-          # Discord caps embed descriptions at 4096 chars.
+          # Discord caps embed descriptions at 4096 chars. Only the main sections
+          # are cut, so the dependency count and changelog link always survive.
           limit = 3900
-          if len(description) > limit:
-              description = description[:limit].rstrip() + "\n\n…"
+          room = limit - len(ending) - len("\n\n…\n\n")
+          if len(main) > room:
+              main = main[:room].rsplit("\n", 1)[0].rstrip()
+              # Don't leave a heading with nothing under it.
+              main = re.sub(r"\n+## .*$", "", main) + "\n\n…"
+          description = f"{main}\n\n{ending}".strip()
 
           embed = {
               "title": name,

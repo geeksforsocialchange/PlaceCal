@@ -8,7 +8,7 @@ class Components::Directory::PartnerSidebar < Components::Directory::Base
     div(class: 'flex flex-col gap-4') do
       render_image if @partner.read_attribute(:image).present?
       render_partnerships if Array(@containing_sites).any?
-      render Shared::ContactDetails.new(partner: @partner, variant: :tailwind)
+      render Shared::ContactDetails.new(partner: @partner, variant: :card)
       render_opening_times if opening_times.any?
       render_categories if @partner.categories.any?
       render_neighbourhood if @partner.address&.neighbourhood
@@ -19,14 +19,14 @@ class Components::Directory::PartnerSidebar < Components::Directory::Base
   private
 
   def render_image
-    div(class: 'rounded-card overflow-hidden mt-4') do
-      img(
-        src: @partner.image.standard.url,
-        srcset: "#{@partner.image.standard.url} 1x, #{@partner.image.retina.url} 2x",
-        alt: @partner.name,
-        class: 'block w-full'
-      )
-    end
+    render Shared::SidebarImage.new(
+      src: @partner.image.standard.url,
+      srcset: "#{@partner.image.standard.url} 1x, #{@partner.image.retina.url} 2x",
+      webp_srcset: @partner.image.webp_srcset(standard: '1x', retina: '2x'),
+      alt: @partner.name,
+      layout: :directory,
+      class: 'mt-4'
+    )
   end
 
   def render_partnerships
@@ -39,8 +39,7 @@ class Components::Directory::PartnerSidebar < Components::Directory::Base
         plain t('directory.sidebar.partnerships_description', name: @partner.name)
       end
       Array(@containing_sites).each do |site_record|
-        # canonical_url, not public_url: an external domain doesn't have PlaceCal's partner pages
-        a(href: "#{site_record.canonical_url}/partners/#{@partner.slug}",
+        a(href: site_record.partner_page_url(@partner),
           class: 'flex items-center justify-between py-2 no-underline text-foreground hover:bg-background/50 transition-colors rounded-sm px-1') do
           div do
             div(class: 'font-extra-bold text-sm') { site_record.name }
@@ -100,18 +99,18 @@ class Components::Directory::PartnerSidebar < Components::Directory::Base
       sidebar_heading(t('directory.sidebar.share_subscribe'))
 
       div do
-        UI::Link(href: "https://placecal.org/partners/#{@partner.slug}", variant: :quiet, class: 'font-mono text-sm break-all') do
+        UI::Link(href: "https://placecal.org/partners/#{@partner.slug}", variant: :quiet, font: :code) do
           plain "placecal.org/partners/#{@partner.slug}"
         end
       end
       div(class: 'mt-3') do
-        UI::Link(href: partner_url(@partner, protocol: :webcal, format: :ics), variant: :action, class: 'text-sm') do
+        UI::Link(href: partner_url(@partner, protocol: :webcal, format: :ics), variant: :action, size: :sm) do
           raw(view_context.icon(:calendar, size: '3.5'))
           plain t('directory.sidebar.subscribe_ical')
         end
       end
       div(class: 'mt-1.5') do
-        UI::Link(href: partner_url(@partner, format: :csv), variant: :action, class: 'text-sm') do
+        UI::Link(href: partner_url(@partner, format: :csv), variant: :action, size: :sm) do
           raw(view_context.icon(:arrow_down, size: '3.5'))
           plain t('directory.sidebar.download_csv')
         end

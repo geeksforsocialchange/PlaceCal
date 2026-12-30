@@ -12,6 +12,8 @@ class Views::Sites::Default < Views::Base
 
     Sites::HeroSection(
       image_path: site.hero_image.url,
+      image_srcset: ("#{site.hero_image.standard.url} 1130w, #{site.hero_image.url} 2260w" if site.hero_image.present?),
+      image_webp_srcset: hero_webp_srcset,
       image_credit: site.hero_image_credit,
       title: site.hero_text,
       alttext: site.hero_alttext
@@ -25,6 +27,14 @@ class Views::Sites::Default < Views::Base
 
   private
 
+  # Only once images:hero_webp or a new upload has made the files, so the browser never picks a missing source
+  def hero_webp_srcset
+    hero = site.hero_image
+    return unless hero.present? && hero.webp.file&.exists? && hero.standard_webp.file&.exists?
+
+    "#{hero.standard_webp.url} 1130w, #{hero.webp.url} 2260w"
+  end
+
   # A site with more than one Partnership tag offers the region filter on its
   # homepage too (#3368 D7); the choice then travels through the site nav.
   def render_region_filter
@@ -32,16 +42,18 @@ class Views::Sites::Default < Views::Base
 
     section do
       div(class: 'container-public') do
-        RegionFilter(tags: region_tags, selected: selected_region)
+        Sites::RegionFilter(tags: region_tags, selected: selected_region)
       end
     end
   end
 
   def render_mission
-    section(class: 'bg-rules py-4 mt-4 text-center') do
+    section(class: 'bg-rules pt-8 pb-4 mt-4 text-center') do
       div(class: 'container-narrow') do
-        p { raw(mission_sentence) }
-        UI::Button(variant: :secondary, href: events_path, class: 'mt-4') { t('sites.home.whats_on') }
+        UI::Stack(gap: :xl, align: :center) do
+          p { raw(mission_sentence) }
+          UI::Button(variant: :secondary, href: events_path) { t('sites.home.whats_on') }
+        end
       end
     end
   end
@@ -60,8 +72,8 @@ class Views::Sites::Default < Views::Base
       div(class: 'bg-rules py-2') do
         UI::RuledHeading(caps: true, tone: :background, size: :sm) { t('sites.home.about_us') }
       end
-      div(class: 'container-narrow first-p:mt-0 first-p:font-serif first-p:text-xl') do
-        raw safe(site.description_html.to_s)
+      div(class: 'container-narrow') do
+        div(class: 'markdown-content first-p:font-serif first-p:text-xl') { raw safe(OrganiserHtml.call(site.description_html, under: 2)) }
         Sites::Profile(user: site.site_admin) if site.site_admin.present?
       end
     end

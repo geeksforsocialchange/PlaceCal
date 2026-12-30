@@ -10,6 +10,9 @@
 #   app/components/base.rb => Components::Base
 #   app/components/admin/alert.rb => Components::Admin::Alert
 
+# Compiling every component at boot takes longer than Kamal waits for a new version to start
+Rails.application.config.phlex.compile = false
+
 module Views; end
 
 module Components
@@ -22,7 +25,7 @@ module Components
     Breadcrumb: 'Sites::Breadcrumb', Event: 'Sites::Event', EventFilter: 'Sites::EventFilter',
     EventList: 'Sites::EventList', Filter: 'Sites::Filter', Footer: 'Sites::Footer',
     HelpCard: 'Sites::HelpCard', HeroSection: 'Sites::HeroSection', Meta: 'Sites::Meta',
-    PartnerFilter: 'Sites::PartnerFilter', PartnerPreview: 'Sites::PartnerPreview',
+    PartnerFilter: 'Sites::PartnerFilter', PartnerPreview: 'Sites::PartnerPreview', RegionFilter: 'Sites::RegionFilter',
     Profile: 'Sites::Profile', Timeline: 'Sites::Timeline'
   }.freeze
 

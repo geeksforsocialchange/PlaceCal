@@ -3,13 +3,23 @@
 module CalendarImporter::Parsers
   class ResidentAdvisor < Base
     NAME = 'Resident Advisor'
+    HANDBOOK_PAGE = 'resident-advisor-ra'
+    TIER = :bronze
+    TICKETING = true
     KEY = 'residentadvisor'
     DOMAINS = %w[ra.co].freeze
+
+    def self.event_class = CalendarImporter::Events::ResidentAdvisor
     RA_ENDPOINT = 'https://ra.co/graphql'
     RA_REGEX = %r{^https://ra\.co/(promoters|clubs)/(\d+)$} # Accept club or promoter URLs
 
     def self.allowlist_pattern
       RA_REGEX
+    end
+
+    # ra.co blocks automated page requests, but its GraphQL API stays open.
+    def self.skips_source_check?
+      true
     end
 
     def download_calendar
@@ -24,7 +34,7 @@ module CalendarImporter::Parsers
     end
 
     def import_events_from(data)
-      data.map { |d| CalendarImporter::Events::ResidentAdvisor.new(d) }
+      data.map { |d| self.class.event_class.new(d) }
     end
 
     # Converts an RA URL into [(promoter OR club), (id of entity)]
@@ -59,8 +69,7 @@ module CalendarImporter::Parsers
         }
       GRAPHQL
 
-      response = query_graphql_endpoint(query)
-      response.dig('data', 'promoter', 'events') || []
+      record_from(query_graphql_endpoint(query), 'promoter')['events'] || []
     end
 
     def get_club_events(id)
@@ -82,8 +91,20 @@ module CalendarImporter::Parsers
         }
       GRAPHQL
 
-      response = query_graphql_endpoint(query)
-      response.dig('data', 'venue', 'events') || []
+      club = record_from(query_graphql_endpoint(query), 'venue')
+      # The club's events don't name a venue: they're all at the club
+      venue = club.slice('id', 'name', 'address')
+      (club['events'] || []).map { |event| { 'venue' => venue }.merge(event) }
+    end
+
+    # A missing entity must fail loudly: nothing else notices a deleted promoter or venue.
+    def record_from(response, entity)
+      raise InaccessibleFeed, I18n.t('admin.calendars.wizard.source.unreadable', code: response.code) unless response.success?
+
+      record = response.dig('data', entity)
+      raise InaccessibleFeed, I18n.t('admin.calendars.wizard.source.not_found') if record.nil?
+
+      record
     end
 
     # Send a POST request to the GraphQL endpoint

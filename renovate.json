@@ -8,6 +8,7 @@
 	],
 	"automerge": true,
 	"automergeStrategy": "squash",
+	"rebaseWhen": "conflicted",
 	"labels": ["dependencies"],
 	"lockFileMaintenance": {
 		"enabled": true
@@ -19,8 +20,10 @@
 	},
 	"packageRules": [
 		{
-			"matchManagers": ["bundler"],
-			"rangeStrategy": "update-lockfile"
+			"description": "The ruby and node group already updates this version, together with .ruby-version",
+			"matchDatasources": ["docker"],
+			"matchPackageNames": ["docker.io/library/ruby"],
+			"enabled": false
 		},
 		{
 			"matchDatasources": ["docker"],
@@ -38,20 +41,10 @@
 			"groupName": "playwright"
 		},
 		{
-			"description": "Ruby patches wait a week so CI and Docker have builds, and land with the setup-ruby action that knows them",
-			"matchDepNames": ["ruby"],
-			"matchUpdateTypes": ["patch"],
-			"groupName": "ruby",
-			"minimumReleaseAge": "7 days"
-		},
-		{
-			"matchDepNames": ["ruby/setup-ruby"],
-			"groupName": "ruby"
-		},
-		{
-			"description": "New Ruby minors are reviewed by hand, from their first patch release",
-			"matchDepNames": ["ruby"],
-			"matchUpdateTypes": ["minor", "major"],
+			"description": "Ruby and Node land together once a month for a person to merge, since each needs installing locally",
+			"matchDepNames": ["ruby", "node"],
+			"groupName": "ruby and node",
+			"schedule": ["* 0-3 1 * *"],
 			"automerge": false,
 			"minimumReleaseAge": "7 days"
 		},
@@ -87,6 +80,14 @@
 				"https://cdn\\.jsdelivr\\.net/npm/(?<depName>(?:@[^/@]+/)?[^/@]+)@(?<currentValue>[^/]+)/"
 			],
 			"datasourceTemplate": "npm"
+		},
+		{
+			"customType": "regex",
+			"description": "The AI bot list that robots.txt is generated from",
+			"managerFilePatterns": ["/^app/services/robots_updater\\.rb$/"],
+			"matchStrings": ["VERSION = '(?<currentValue>v[^']+)'"],
+			"depNameTemplate": "ai-robots-txt/ai.robots.txt",
+			"datasourceTemplate": "github-tags"
 		}
 	]
 }

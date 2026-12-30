@@ -18,6 +18,14 @@ module SiteDomain
       self::DIRECTORY_URL.sub('://', "://#{slug}.")
     end
 
+    # Where partner and event pages are canonical: a site's own domain, else the directory.
+    #
+    # @param site [Site, nil]
+    # @return [String]
+    def permalink_base_url_for(site)
+      site&.served_domain? ? site.canonical_url : self::DIRECTORY_URL
+    end
+
     # @param host [String]
     # @return [Site, nil] the site whose domain is host, when this deploy serves it
     def served_at(host)
@@ -56,6 +64,21 @@ module SiteDomain
   # @return [String] no trailing slash
   def public_url
     domain.present? ? "https://#{domain}" : canonical_url
+  end
+
+  # @return [Boolean] whether the domain is the site's own website, not one PlaceCal serves
+  def external_domain?
+    domain.present? && !served_domain?
+  end
+
+  # External websites have no PlaceCal slugs, so they address partners by ID.
+  #
+  # @param partner [Partner]
+  # @return [String]
+  def partner_page_url(partner)
+    return "#{public_url}/partners/#{partner.id}" if external_domain?
+
+    "#{canonical_url}/partners/#{partner.slug}"
   end
 
   # @return [String] the site's slug subdomain on this environment's apex

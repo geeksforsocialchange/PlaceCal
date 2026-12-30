@@ -3,8 +3,8 @@
 module EventJsonLd
   extend ActiveSupport::Concern
 
-  def to_json_ld(base_url:)
-    event_url = "#{base_url}/events/#{id}"
+  def to_json_ld(base_url:, organiser_base_url: base_url)
+    event_url = "#{base_url}/events/#{to_param}"
     data = {
       '@context' => 'https://schema.org',
       '@type' => 'Event',
@@ -12,7 +12,7 @@ module EventJsonLd
       'name' => summary,
       'startDate' => dtstart.in_time_zone('Europe/London').iso8601,
       'url' => event_url,
-      'eventStatus' => 'https://schema.org/EventScheduled'
+      'eventStatus' => json_ld_event_status
     }
 
     data['endDate'] = dtend.in_time_zone('Europe/London').iso8601 if dtend
@@ -21,11 +21,17 @@ module EventJsonLd
 
     build_json_ld_location(data)
     build_json_ld_image(data)
-    build_json_ld_organizer(data, base_url)
+    build_json_ld_organizer(data, organiser_base_url)
     build_json_ld_offers(data)
     build_json_ld_event_series(data, event_url)
 
     data
+  end
+
+  JSON_LD_STATUSES = { 'cancelled' => 'https://schema.org/EventCancelled', 'postponed' => 'https://schema.org/EventPostponed' }.freeze
+
+  def json_ld_event_status
+    JSON_LD_STATUSES.fetch(status, 'https://schema.org/EventScheduled')
   end
 
   def json_ld_attendance_mode
@@ -77,22 +83,28 @@ module EventJsonLd
   def build_json_ld_organizer(data, base_url)
     return unless organiser
 
+    page_url = "#{base_url}/partners/#{organiser.to_param}"
+
     data['organizer'] = {
       '@type' => 'Organization',
-      '@id' => "#{base_url}/partners/#{organiser.to_param}",
+      '@id' => page_url,
       'name' => organiser.name,
-      'url' => organiser.url
-    }.compact
+      'url' => organiser.url.presence || page_url
+    }
   end
 
+  # An unknown sold_out is stated as InStock
   def build_json_ld_offers(data)
-    return if publisher_url.blank?
+    url = ticket_url.presence || publisher_url
+    return if url.blank?
 
     data['offers'] = {
       '@type' => 'Offer',
-      'url' => publisher_url,
-      'availability' => 'https://schema.org/InStock'
-    }
+      'url' => url,
+      'availability' => sold_out ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+      'price' => price_from && format('%.2f', price_from),
+      'priceCurrency' => price_currency.presence
+    }.compact
   end
 
   def build_json_ld_event_series(data, event_url)

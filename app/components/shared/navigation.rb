@@ -1,8 +1,75 @@
 # frozen_string_literal: true
 
-# Tailwind classes are generally [ base, directory, partner site]. each section may be split into targets and breakpoints depending on complexity
-
 class Components::Shared::Navigation < Components::Base
+  theme_scope :navigation,
+              parts: {
+                root: 'The site header: branding, menu toggle and menu. The variant says whether it is the directory\'s or a site\'s.',
+                branding: 'The link home holding the logo.',
+                logo: 'The logo: an inline svg, or an img for an uploaded one.',
+                toggle: 'The menu button below lg on the directory and md on a site.',
+                toggle_label: 'The visible "Menu" beside the toggle\'s icon. On the directory, and on a site whose theme sets menu_label.',
+                menu: 'The nav holding the menu\'s list of links.',
+                item: 'One menu item, holding its link.',
+                link: 'A menu link. The current page\'s carries aria-current.',
+                cta: 'The menu item holding the theme\'s call-to-action button. Only when the theme sets nav_cta.'
+              },
+              variants: { root: %i[directory site] },
+              tokens: %i[--color-background --color-foreground --color-home-background --color-primary --color-rules --color-secondary --color-tertiary
+                         --font-weight-semibold --font-weight-bold --font-weight-extra-bold --text-base --text-xl --text-2xl --tracking-wide]
+
+  # Each element's classes for the nationwide directory and for a site, appended to its shared base classes.
+  CONTEXTS = {
+    directory: {
+      # The flash bar below takes over from the rule as the edge between header and page.
+      header: ['container-public py-6 bg-background border-b border-rules [&:has(~main>[data-flash])]:border-b-0'],
+      branding: ['w-32 h-10 md:w-42 md:h-12'],
+      toggle: ['text-foreground', 'md:me-4', 'lg:hidden'],
+      menu: [
+        # Matches container-public's padding so the dropdown sits flush without overflowing.
+        '-mx-3 md:-mx-5',
+        'pt-4 gap-0.5  lg:row-start-1 lg:col-start-2 lg:col-span-1',
+        'md:flex-row md:gap-8 md:pt-3 md:pb-4 md:mt-6',
+        'md:max-lg:is-hidden:py-0 md:max-lg:is-hidden:mt-4.5 md:max-lg:bg-home-background',
+        # invisible takes the collapsed menu's links out of the tab order.
+        'max-lg:is-hidden:h-0 max-lg:is-hidden:invisible',
+        'lg:justify-end lg:items-baseline lg:mx-0 lg:mt-1.5 lg:py-0'
+      ],
+      item: ['max-md:bg-home-background max-md:py-3'],
+      link: [
+        'text-foreground font-bold',
+        'after:h-0.75 after:mt-0.5 after:transition-colors after:duration-300',
+        'hover:after:bg-foreground'
+      ],
+      link_active: 'after:bg-foreground'
+    },
+    site: {
+      header: ['mx-4 pt-4', 'lg:mx-12 lg:py-6'],
+      branding: ['w-42 h-12'],
+      toggle: ['text-background', 'md:me-4', 'md:hidden'],
+      menu: [
+        # Matches the header's mx-4, so the open dropdown runs edge to edge without widening the page.
+        '-mx-4 gap-1 mt-4',
+        'max-md:pb-1 max-md:bg-tertiary max-md:is-hidden:h-0 max-md:is-hidden:pb-0',
+        'max-md:is-hidden:invisible',
+        'md:-mx-4',
+        'md:max-lg:px-2 md:max-lg:bg-foreground',
+        'lg:row-start-1 lg:col-start-2 lg:col-span-1 lg:gap-8 lg:m-0'
+      ],
+      item: [
+        'py-4 duration-300 transition-none',
+        'max-md:bg-foreground max-md:transition-colors max-md:hover:bg-tertiary',
+        'md:max-lg:justify-evenly md:max-lg:grow'
+      ],
+      link: [
+        'text-background font-extra-bold tracking-wide uppercase',
+        'max-md:text-xl',
+        'md:after:h-1 md:hover:after:bg-primary',
+        'lg:text-foreground'
+      ],
+      link_active: 'md:after:bg-primary'
+    }
+  }.transform_values { |looks| looks.transform_values(&:freeze).freeze }.freeze
+
   prop :navigation, Array # Array of tuples of [name, URL]
   prop :site, _Nilable(::Site), default: nil
   # Passed down from the layout so the component stays a pure renderer.
@@ -16,16 +83,8 @@ class Components::Shared::Navigation < Components::Base
   prop :home_heading, _Boolean, default: true
 
   def view_template
-    header(class: [
-             'header grid grid-cols-[1fr_auto] items-center print:hidden',
-             *(
-               if @site.nil?
-                 ['container-public py-6 bg-background border-b border-rules']
-               else
-                 ['header__partner mx-4 pt-4', 'lg:py-4 lg:mx-12 lg:py-6']
-               end
-             )
-           ], data: { controller: 'mobile-menu' }) do
+    header(**part(:root, variant: @site.nil? ? :directory : :site,
+                         class: ['grid grid-cols-main-auto items-center print:hidden', *look[:header]], data: { controller: 'mobile-menu' })) do
       render_branding
       render_toggle
       render_menu
@@ -34,46 +93,32 @@ class Components::Shared::Navigation < Components::Base
 
   private
 
+  def look
+    CONTEXTS[@site.nil? ? :directory : :site]
+  end
+
   def render_branding
-    link_to(root_path, class: [
-              'header__branding row-start-1 col-start-1 ',
-              ("header__branding--#{@site.slug}" if @site&.slug.presence),
-              ("header__branding--theme-#{branding_theme_name}" if branding_theme_name),
-              # svg for the bundled inline logos, img for uploaded ones
-              'logo:object-contain logo:max-w-full logo:max-h-full',
-              *(if @site.nil?
-                  ['w-32 h-10 md:w-42 md:h-12']
-                else
-                  ['w-42 h-12']
-                end)
-            ]) do
+    link_to(root_path, **part(:branding, class: [
+                                'row-start-1 col-start-1',
+                                # svg for the bundled inline logos, img for uploaded ones
+                                'logo:object-contain logo:max-w-full logo:max-h-full',
+                                *look[:branding]
+                              ])) do
       render_logo
       render_site_name
     end
   end
 
-  # A theme's own branding CSS hooks onto this rather than onto the slug class
-  # above: the slug is admin-editable, so a rename would silently drop the
-  # theme's styling (#3368).
-  #
-  # @return [String, nil] the registered theme's name, or nil for a site with
-  #   no theme and for the nationwide directory
-  def branding_theme_name
-    return @branding_theme_name if defined?(@branding_theme_name)
-
-    theme = Current.theme
-    @branding_theme_name = (theme.name unless @site.nil? || theme.equal?(PlaceCal::Theme::NONE))
-  end
-
+  # Decorative: the sr-only heading beside it names the link.
   def render_logo
     logo_url = @site&.logo&.url.presence
     if @site.nil?
-      raw(view_context.svg_image('home/icons/logo-dark.svg', alt_text: 'PlaceCal'))
+      raw(view_context.svg_image('home/icons/logo-dark.svg', **part(:logo)))
     elsif logo_url
       # An <img>, not inline markup: an uploaded SVG then can't run script or restyle the page.
-      image_tag(logo_url, alt: @site.name)
+      image_tag(logo_url, alt: '', **part(:logo))
     else
-      raw(view_context.svg_image('header.svg', alt_text: 'PlaceCal'))
+      raw(view_context.svg_image('header.svg', **part(:logo)))
     end
   end
 
@@ -94,11 +139,13 @@ class Components::Shared::Navigation < Components::Base
   end
 
   def render_menu
-    nav(id: 'site-menu', class: menu_nav_classes, aria_label: t('navigation.primary'),
-        data: { mobile_menu_target: 'menu' }) do
+    nav(**part(:menu, id: 'site-menu', class: menu_nav_classes, aria_label: t('navigation.primary'),
+                      data: { mobile_menu_target: 'menu' })) do
       ul(class: 'contents') do
         @navigation.each do |link_text, link_path|
-          li(class: menu_li_classes) { active_link_to(link_text, link_path, data: { turbolinks: false }, base_css_class: menu_link_classes, active_css_class: menu_active_classes) }
+          li(**part(:item, class: menu_li_classes)) do
+            active_link_to(link_text, link_path, **part(:link, data: { turbolinks: false }), base_css_class: menu_link_classes, active_css_class: menu_active_classes)
+          end
         end
         render_join_button if @site.nil?
         render_region_filter if show_region_filter?
@@ -116,7 +163,7 @@ class Components::Shared::Navigation < Components::Base
 
   def render_region_filter
     li do
-      RegionFilter(tags: @region_tags, selected: @selected_region, embedded: true)
+      Sites::RegionFilter(tags: @region_tags, selected: @selected_region, embedded: true)
     end
   end
 
@@ -129,9 +176,7 @@ class Components::Shared::Navigation < Components::Base
   end
 
   def render_theme_cta
-    options = {
-      class: 'header__cta-link inline-flex items-center rounded-sm bg-background px-4 py-1.5 text-detail font-bold no-underline'
-    }
+    options = {}
     # A CTA off to another site (a donation platform, say) opens in a new tab;
     # one pointing at a page of this site must not.
     if external_url?(theme_cta[:url])
@@ -139,8 +184,8 @@ class Components::Shared::Navigation < Components::Base
       options[:rel] = 'noopener'
     end
 
-    li(class: 'text-center max-md:py-3 header__cta') do
-      link_to(t(theme_cta[:label_key]), theme_cta[:url], **options)
+    li(**part(:cta, class: 'text-center max-md:py-3')) do
+      UI::Button(variant: :light, href: theme_cta[:url], **options) { t(theme_cta[:label_key]) }
     end
   end
 
@@ -156,79 +201,28 @@ class Components::Shared::Navigation < Components::Base
   # Stays on get-in-touch until the join site's copy is agreed.
   def render_join_button
     li(class: 'text-center max-md:py-3') do
-      link_to(@cta_label || t('navigation.directory.join'), @cta_path || get_in_touch_path,
-              class: 'with-no-sass inline-flex items-center rounded-full bg-secondary text-foreground-dark px-4 py-1.5 text-detail font-bold no-underline hover:brightness-110 transition-all')
+      UI::Button(variant: :secondary_flat, href: @cta_path || get_in_touch_path) { @cta_label || t('navigation.directory.join') }
     end
   end
 
   def menu_li_classes
-    [
-      'text-center',
-      *(if @site.nil?
-          ['max-md:bg-home-background max-md:py-3']
-        else
-          [
-            'py-4 duration-300 transition-none',
-            'max-md:bg-foreground max-md:transition-colors max-md:hover:bg-tertiary',
-            'md:max-lg:justify-evenly md:max-lg:grow'
-          ]
-        end)
-    ]
+    ['text-center', *look[:item]]
   end
 
   def menu_link_classes
-    [
-      'with-reset with-no-sass text-base',
-      'after:block after:mx-auto after:w-10',
-      *(if @site.nil?
-          [
-            'text-foreground font-bold',
-            'after:h-0.75 after:mt-0.5 after:transition-colors after:duration-300',
-            'hover:after:bg-foreground'
-          ]
-        else
-          [
-            'text-background font-extra-bold tracking-wide uppercase',
-            'max-md:text-xl',
-            'md:after:h-1 md:hover:after:bg-primary',
-            'lg:text-foreground'
-          ]
-        end)
-    ].join(' ')
+    ['text-base no-underline', 'after:block after:mx-auto after:w-10', *look[:link]].join(' ')
   end
 
   def menu_active_classes
-    (@site.nil? ? 'after:bg-foreground' : 'md:after:bg-primary')
+    look[:link_active]
   end
 
   def menu_nav_classes
     [
-      'nav header__menu row-start-2 col-start-1 col-span-2 flex flex-col justify-evenly is-hidden',
+      'row-start-2 col-start-1 col-span-2 flex flex-col justify-evenly is-hidden',
       'h-auto overflow-clip transition-[display,height,margin-top,padding-block] duration-300',
       'md:flex-row',
-      *(if @site.nil?
-          [
-            # negative margins must match container-public's padding (0.75rem, then 1.25rem at md)
-            # so the dropdown sits flush to the edges without overflowing the viewport; lg:mx-0 below
-            '-mx-3 md:-mx-5',
-            'pt-4 gap-0.5  lg:row-start-1 lg:col-start-2 lg:col-span-1',
-            'md:flex-row md:gap-8 md:pt-3 md:pb-4 md:mt-6',
-            'md:max-lg:is-hidden:py-0 md:max-lg:is-hidden:mt-4.5 md:max-lg:bg-home-background',
-            # invisible alongside h-0 so the collapsed menu's links leave the
-            # tab order instead of being reachable but off-screen.
-            'max-lg:is-hidden:h-0 max-lg:is-hidden:invisible',
-            'lg:justify-end lg:items-baseline lg:mx-0 lg:mt-1.5 lg:py-0'
-          ]
-        else
-          [
-            '-mx-6 gap-1 mt-4',
-            'max-md:pb-1 max-md:bg-tertiary max-md:is-hidden:h-0 max-md:is-hidden:pb-0',
-            'max-md:is-hidden:invisible',
-            'md:-mx-6',
-            'md:max-lg:px-2 md:max-lg:bg-foreground',
-            'lg:row-start-1 lg:col-start-2 lg:col-span-1 lg:gap-8 lg:m-0'
-          ]
-        end)
+      *look[:menu]
     ]
   end
 
@@ -239,21 +233,13 @@ class Components::Shared::Navigation < Components::Base
   end
 
   def render_toggle
-    button(type: 'button', class: [
-             'header__toggle row-start-1 col-start-2 flex gap-2 ms-auto me-1.5 items-center',
-             (@site.nil? ? 'text-foreground' : 'text-background'),
-             'md:me-4',
-             *(if @site.nil?
-                 ['lg:hidden']
-               else
-                 ['md:hidden']
-               end)
-           ], aria_label: t('navigation.menu'),
-           aria_expanded: 'false', aria_controls: 'site-menu',
-           data: { mobile_menu_target: 'toggle', action: 'click->mobile-menu#toggle', turbo: 'false' }) do
+    button(**part(:toggle, type: 'button', class: ['row-start-1 col-start-2 flex gap-2 ms-auto me-1.5 items-center', *look[:toggle]],
+                           aria_label: t('navigation.menu'),
+                           aria_expanded: 'false', aria_controls: 'site-menu',
+                           data: { mobile_menu_target: 'toggle', action: 'click->mobile-menu#toggle', turbo: 'false' })) do
       # The accessible name is always there; the visible label beside the icon
       # is what a theme opts into.
-      span(class: 'text-base font-semibold header__toggle-label') { t('navigation.menu') } if show_menu_label?
+      span(**part(:toggle_label, class: 'text-base font-semibold')) { t('navigation.menu') } if show_menu_label?
       raw(view_context.icon(:misc_menu, size: nil, css_class: 'size-8 fill-secondary'))
     end
   end

@@ -7,10 +7,11 @@ class Components::UI::Card < Components::Base
     featured: 'bg-cream-warm border-2 border-rules',
     panel: 'bg-home-background-3',
     # Dark text keeps AA on the secondary fill of every colour theme.
-    highlight: 'bg-secondary text-foreground-dark'
+    highlight: 'bg-secondary text-foreground-dark',
+    cream: 'bg-cream border-2 border-rules'
   }.freeze
 
-  PADDING = { none: nil, sm: 'p-4', md: 'p-5', lg: 'p-6' }.freeze
+  PADDING = { none: nil, sm: 'p-4', md: 'p-5', lg: 'p-6', xl: 'p-8' }.freeze
   TAGS = %i[div article aside section form].freeze
 
   prop :variant, _Union(*VARIANTS.keys), default: :outlined
@@ -24,8 +25,7 @@ class Components::UI::Card < Components::Base
     attributes = @attributes.except(:class)
 
     if @href
-      # with-no-sass keeps the legacy SCSS link colour off.
-      a(href: @href, class: "with-no-sass no-underline text-foreground transition-all hover:border-secondary-deep hover:-translate-y-0.5 #{css}",
+      a(href: @href, class: "no-underline text-foreground transition-all hover:border-secondary-deep motion-safe:hover:-translate-y-0.5 #{css}",
         **attributes, &)
     else
       send(@tag, class: css, **attributes, &)

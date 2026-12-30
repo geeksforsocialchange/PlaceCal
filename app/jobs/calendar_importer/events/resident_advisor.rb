@@ -2,25 +2,28 @@
 
 module CalendarImporter::Events
   class ResidentAdvisor < Base
-    def initialize(event)
-      super
-      @event = event
-    end
+    imports title: 'title', description: 'content', start_time: 'startTime', end_time: 'endTime', repeats: nil,
+            location: 'venue.address', webpage: 'contentUrl', online_link: nil, status: 'title',
+            image: nil, source_categories: nil, source_organiser: nil,
+            ticket_url: nil, price: nil, sold_out: nil
+
+    # RA marks a cancelled event only in its title, as "[CANCELLED] Name" or "[CANCELLED] - Name"
+    CANCELLED_PREFIX = /\A\s*\[cancell?ed\]\s*\p{Pd}?\s*/i
 
     def uid
       @event['id']
     end
 
     def summary
-      @event['title']
+      @event['title'].to_s.sub(CANCELLED_PREFIX, '')
+    end
+
+    def status
+      @event['title'].to_s.match?(CANCELLED_PREFIX) ? 'cancelled' : 'scheduled'
     end
 
     def description
       @event['content'] || ''
-    end
-
-    def place
-      '' # N/A
     end
 
     def publisher_url
@@ -37,10 +40,6 @@ module CalendarImporter::Events
 
     def dtend
       @event['endTime']
-    end
-
-    def occurrences_between(*)
-      [Dates.new(dtstart, dtend)]
     end
   end
 end

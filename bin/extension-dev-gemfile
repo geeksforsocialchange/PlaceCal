@@ -128,7 +128,8 @@ def seed_lockfile(core, entries)
   return if lockfile.file? || !core_lock.file?
 
   lock = core_lock.read
-  entries.each do |name, path|
+  # Bundler 4 refuses a frozen lockfile out of its own order, which sorts on these strings ("https://..." for GIT).
+  path_sections = entries.sort_by { |_name, path| "source at `#{path}`" }.map do |name, path|
     gemspec_file = core.join(path, "#{name}.gemspec")
     abort "extension-dev-gemfile: no #{name}.gemspec under #{core.join(path)}." unless gemspec_file.file?
 
@@ -141,10 +142,12 @@ def seed_lockfile(core, entries)
     abort "extension-dev-gemfile: #{name} is not a git gem in #{core_lock}." unless lock.match?(git_block)
 
     lock = lock.sub(git_block, '')
-    lock = "#{lockfile_path_section(name, path, gemspec)}\n#{lock}"
+    "#{lockfile_path_section(name, path, gemspec)}\n"
   end
 
-  lockfile.write(lock)
+  abort "extension-dev-gemfile: no GEM section in #{core_lock}." unless lock.match?(/^GEM$/)
+
+  lockfile.write(lock.sub(/^GEM$/) { "#{path_sections.join}GEM" })
   puts "Seeded #{lockfile} from #{core_lock}"
 end
 

@@ -13,13 +13,13 @@ RSpec.describe EventsQuery do
 
   describe "#call" do
     describe "period: 'future' with fewer events than limit" do
-      before { create_list(:future_event, 10, organiser: partner) }
+      before { create_list(:future_event, 2, organiser: partner) }
 
       it "returns all events" do
         query = described_class.new(site:, day: today)
         result = query.call(period: "future")
         total_events = result.values.flatten.count
-        expect(total_events).to eq(10)
+        expect(total_events).to eq(2)
       end
 
       it "sets truncated to false" do
@@ -30,23 +30,30 @@ RSpec.describe EventsQuery do
     end
 
     describe "period: 'future' with more events than limit" do
+      let(:future_limit) { 2 }
+
       before do
-        (described_class::FUTURE_LIMIT + 10).times do |i|
+        (future_limit + 3).times do |i|
           create(:future_event, organiser: partner, dtstart: (i + 1).days.from_now)
         end
       end
 
       it "limits results to FUTURE_LIMIT" do
-        query = described_class.new(site:, day: today)
+        query = described_class.new(site:, day: today, future_limit:)
         result = query.call(period: "future")
         total_events = result.values.flatten.count
-        expect(total_events).to eq(described_class::FUTURE_LIMIT)
+        expect(total_events).to eq(future_limit)
       end
 
       it "sets truncated to true" do
-        query = described_class.new(site:, day: today)
+        query = described_class.new(site:, day: today, future_limit:)
         query.call(period: "future")
         expect(query.truncated).to be true
+      end
+
+      it "counts every future event, not just the ones it lists" do
+        query = described_class.new(site:, day: today, future_limit:)
+        expect(query.count_for_period("future")).to eq(future_limit + 3)
       end
     end
 
@@ -85,36 +92,29 @@ RSpec.describe EventsQuery do
       end
     end
 
-    describe "repeating filtering" do
+    describe "event type filtering" do
       let!(:one_off_event) { create(:future_event, organiser: partner, rrule: nil) }
       let!(:recurring_event) { create(:recurring_event, organiser: partner, dtstart: 2.days.from_now) }
+      let!(:exhibition) { create(:event, organiser: partner, dtstart: 2.days.from_now, dtend: 2.days.from_now + 3.days + 1.minute) }
 
-      context "with repeating: 'on' (default)" do
-        it "includes all events" do
-          query = described_class.new(site:, day: today)
-          result = query.call(period: "future", repeating: "on")
-          expect(result.values.flatten.count).to eq(2)
-        end
+      def listed(types)
+        described_class.new(site:, day: today).call(period: "future", types: EventTypes.new(types)).values.flatten
       end
 
-      context "with repeating: 'off'" do
-        it "excludes recurring events" do
-          query = described_class.new(site:, day: today)
-          result = query.call(period: "future", repeating: "off")
-          events = result.values.flatten
-          expect(events).to include(one_off_event)
-          expect(events).not_to include(recurring_event)
-        end
+      it "lists every type by default" do
+        expect(described_class.new(site:, day: today).call(period: "future").values.flatten)
+          .to contain_exactly(one_off_event, recurring_event, exhibition)
       end
 
-      context "with repeating: 'only'" do
-        it "excludes one-off events" do
-          query = described_class.new(site:, day: today)
-          result = query.call(period: "future", repeating: "only")
-          events = result.values.flatten
-          expect(events).to include(recurring_event)
-          expect(events).not_to include(one_off_event)
-        end
+      it "lists only the ticked types" do
+        expect(listed(%w[one_off repeating long_running])).to contain_exactly(one_off_event, recurring_event, exhibition)
+        expect(listed(%w[one_off])).to contain_exactly(one_off_event)
+        expect(listed(%w[long_running])).to contain_exactly(exhibition)
+        expect(listed(%w[one_off repeating])).to contain_exactly(one_off_event, recurring_event)
+      end
+
+      it "lists nothing when no type is ticked" do
+        expect(listed([])).to be_empty
       end
     end
 
@@ -254,21 +254,23 @@ RSpec.describe EventsQuery do
   end
 
   describe "period: 'upcoming'" do
+    let(:upcoming_limit) { 2 }
+
     before do
-      15.times do |i|
+      (upcoming_limit + 3).times do |i|
         create(:future_event, organiser: partner, dtstart: (i + 1).days.from_now)
       end
     end
 
     it "returns at most UPCOMING_LIMIT events" do
-      query = described_class.new(site:, day: today)
+      query = described_class.new(site:, day: today, upcoming_limit:)
       result = query.call(period: "upcoming")
       total = result.values.flatten.count
-      expect(total).to eq(described_class::UPCOMING_LIMIT)
+      expect(total).to eq(upcoming_limit)
     end
 
     it "returns events starting from today" do
-      query = described_class.new(site:, day: today)
+      query = described_class.new(site:, day: today, upcoming_limit:)
       result = query.call(period: "upcoming")
       events = result.values.flatten
       events.each do |event|
@@ -277,7 +279,7 @@ RSpec.describe EventsQuery do
     end
 
     it "spans across months when needed" do
-      query = described_class.new(site:, day: today)
+      query = described_class.new(site:, day: today, upcoming_limit:)
       result = query.call(period: "upcoming")
       months = result.values.flatten.map { |e| e.dtstart.month }.uniq
       expect(months.length).to be >= 1
@@ -307,15 +309,17 @@ RSpec.describe EventsQuery do
     end
 
     context "when monthly count exceeds FUTURE_LIMIT" do
+      let(:future_limit) { 5 }
+
       before do
         # Use a fixed date at start of month so all events fit within the month
-        (described_class::FUTURE_LIMIT + 1).times do |i|
+        (future_limit + 1).times do |i|
           create(:future_event, organiser: partner, dtstart: today + i.hours)
         end
       end
 
       it "returns false" do
-        query = described_class.new(site:, day: today)
+        query = described_class.new(site:, day: today, future_limit:)
         expect(query.show_monthly?).to be false
       end
     end
@@ -354,7 +358,7 @@ RSpec.describe EventsQuery do
 
   describe "#call with limit parameter" do
     before do
-      10.times do |i|
+      5.times do |i|
         create(:future_event, organiser: partner, dtstart: (i + 1).days.from_now)
       end
     end
@@ -372,7 +376,7 @@ RSpec.describe EventsQuery do
       result = query.call(period: "future", limit: nil)
       events = result.values.flatten
 
-      expect(events.count).to eq(10)
+      expect(events.count).to eq(5)
     end
   end
 
@@ -406,11 +410,17 @@ RSpec.describe EventsQuery do
       expect(counts).to eq(Date.new(2023, 7, 4) => 1, Date.new(2023, 7, 5) => 1, Date.new(2023, 7, 6) => 1)
     end
 
-    it "applies the repeating filter" do
-      expect(query.future_counts_by_day(organiser_or_place: organiser, repeating: "off").keys)
+    it "applies the event type filter" do
+      exhibition = create(:event, organiser:, dtstart: Time.zone.local(2023, 7, 7, 10), dtend: Time.zone.local(2023, 8, 7, 17))
+      long_running = EventTypes.new(%w[long_running])
+
+      expect(query.future_counts_by_day(organiser_or_place: organiser, types: long_running)).to eq(Date.new(2023, 7, 7) => 1)
+      expect(query.future_through(Date.new(2023, 7, 7), organiser_or_place: organiser, types: long_running).values.flatten).to eq([exhibition])
+      expect(query.future_counts_by_day(organiser_or_place: organiser, types: EventTypes.new(%w[one_off])).keys)
         .to eq([Date.new(2023, 7, 4), Date.new(2023, 7, 5)])
-      expect(query.future_counts_by_day(organiser_or_place: organiser, repeating: "only").keys)
+      expect(query.future_counts_by_day(organiser_or_place: organiser, types: EventTypes.new(%w[repeating])).keys)
         .to eq([Date.new(2023, 7, 6)])
+      expect(query.future_counts_by_day(organiser_or_place: organiser, types: EventTypes.new([]))).to eq({})
     end
 
     it "loads events up to the end of the given local day" do
@@ -418,6 +428,32 @@ RSpec.describe EventsQuery do
 
       expect(events).to eq([late_event])
       expect(events).not_to include(after_midnight_event, repeating_event)
+    end
+  end
+
+  # Specs run on 8 Nov 2022
+  describe "#running" do
+    let(:organiser) { create(:partner) }
+    let(:query) { described_class.new(site: nil, day: today) }
+    let!(:on_now) { create(:event, organiser:, dtstart: Time.zone.local(2022, 10, 1, 10), dtend: Time.zone.local(2023, 1, 17, 17)) }
+    let!(:on_now_repeating) do
+      create(:recurring_event, organiser:, dtstart: Time.zone.local(2022, 10, 2, 10), dtend: Time.zone.local(2023, 1, 17, 17))
+    end
+
+    before do
+      create(:event, organiser:, dtstart: Time.zone.local(2022, 9, 1, 10), dtend: Time.zone.local(2022, 11, 7, 17))
+      create(:event, organiser:, dtstart: Time.zone.local(2022, 11, 20, 10), dtend: Time.zone.local(2023, 1, 20, 17))
+      create(:event, organiser:, dtstart: Time.zone.local(2022, 11, 6, 10), dtend: Time.zone.local(2022, 11, 9, 9))
+      create(:event, dtstart: Time.zone.local(2022, 10, 1, 10), dtend: Time.zone.local(2023, 1, 17, 17))
+    end
+
+    it "returns the partner's long-running events already on, by start" do
+      expect(query.running(organiser_or_place: organiser)).to eq([on_now, on_now_repeating])
+    end
+
+    it "returns them while long-running events are ticked, repeating or not" do
+      expect(query.running(organiser_or_place: organiser, types: EventTypes.new(%w[long_running]))).to eq([on_now, on_now_repeating])
+      expect(query.running(organiser_or_place: organiser, types: EventTypes.new(%w[one_off repeating]))).to eq([])
     end
   end
 
@@ -766,6 +802,24 @@ RSpec.describe EventsQuery do
       create(:past_event, place: partner)
 
       expect(described_class.upcoming_counts_by_partner([partner.id])).to eq({})
+    end
+
+    it "counts long-running events still on, not ones that have ended" do
+      partner = create(:partner)
+      create(:event, place: partner, dtstart: 1.month.ago, dtend: 1.month.from_now)
+      create(:event, place: partner, dtstart: 1.month.ago, dtend: 1.day.ago)
+
+      expect(described_class.upcoming_counts_by_partner([partner.id])).to eq(partner.id => 1)
+    end
+
+    it "counts events a partner organises with no place or elsewhere, and its own events once" do
+      organiser = create(:partner)
+      venue = create(:partner)
+      create(:future_event, organiser:, place: nil)
+      create(:future_event, organiser:, place: venue)
+      create(:future_event, organiser:, place: organiser)
+
+      expect(described_class.upcoming_counts_by_partner([organiser.id, venue.id])).to eq(organiser.id => 3, venue.id => 1)
     end
   end
 

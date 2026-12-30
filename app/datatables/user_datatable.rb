@@ -42,7 +42,7 @@ class UserDatatable < Datatable
     # Apply search across name fields if there's a search term
     search_value = params.dig(:search, :value)
     if search_value.present?
-      search_term = "%#{search_value}%"
+      search_term = "%#{User.sanitize_sql_like(search_value)}%"
       filtered = filtered.where(
         "users.first_name ILIKE :term OR users.last_name ILIKE :term OR users.email ILIKE :term OR CONCAT(users.first_name, ' ', users.last_name) ILIKE :term",
         term: search_term
@@ -127,13 +127,13 @@ class UserDatatable < Datatable
     name_html = if full_name
                   "<a href=\"#{edit_admin_user_path(record)}\" class=\"font-medium text-gray-900 hover:text-orange-600\">#{ERB::Util.html_escape(full_name)}</a>"
                 else
-                  "<a href=\"#{edit_admin_user_path(record)}\" class=\"italic text-gray-500 hover:text-orange-600\">No name</a>"
+                  "<a href=\"#{edit_admin_user_path(record)}\" class=\"italic text-gray-600 hover:text-orange-600\">No name</a>"
                 end
 
     <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <div class="flex flex-col">
         #{name_html}
-        <span class="text-xs text-gray-500 font-mono">##{record.id} · #{ERB::Util.html_escape(record.email)}</span>
+        <span class="text-xs text-gray-600 font-mono">##{record.id} · #{ERB::Util.html_escape(record.email)}</span>
       </div>
     HTML
   end
@@ -155,7 +155,7 @@ class UserDatatable < Datatable
     roles << '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-teal-100 text-teal-800">Partnership Admin</span>' if record.partnership_admin?
     roles << '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800">Site Admin</span>' if record.site_admin?
 
-    return '<span class="text-gray-500">—</span>'.html_safe if roles.empty?
+    return '<span class="text-gray-600">—</span>'.html_safe if roles.empty?
 
     <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <div class="flex flex-wrap gap-1">
@@ -165,7 +165,7 @@ class UserDatatable < Datatable
   end
 
   def render_relative_time(datetime)
-    return '<span class="text-gray-500">—</span>'.html_safe unless datetime
+    return '<span class="text-gray-600">—</span>'.html_safe unless datetime
 
     days_ago = (Time.current - datetime).to_i / 1.day
 
@@ -183,7 +183,7 @@ class UserDatatable < Datatable
     end
 
     <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
-      <span class="text-gray-500 text-sm whitespace-nowrap" title="#{datetime.strftime('%d %b %Y at %H:%M')}">#{relative}</span>
+      <span class="text-gray-600 text-sm whitespace-nowrap" title="#{datetime.strftime('%d %b %Y at %H:%M')}">#{relative}</span>
     HTML
   end
 end

@@ -37,7 +37,9 @@ bin/setup
 
 This will install dependencies, create the database, and seed it with development data.
 
-When `.ruby-version` changes, run `bin/ruby-update`. It installs the new Ruby with rbenv, runs `bin/setup`, then removes older patch versions of that Ruby (0.5 to 1GB each) unless another project next to this one uses them.
+Ruby and Node updates arrive together in one Renovate PR on the first of each month. After you pull or switch branches, git hooks run `bin/sync-deps`, which installs a new Ruby with rbenv, then gems and node packages, whenever `.ruby-version` or a lockfile has changed. In a new git worktree, run `bin/sync-deps` once yourself, because the hooks only exist after its first `yarn install`.
+
+`bin/ruby-update` installs the Ruby in `.ruby-version`, runs `bin/setup`, then removes older patch versions of that Ruby (0.5 to 1GB each) unless another project next to this one uses them.
 
 - **Login**: `root@placecal.org` / `password`
 
@@ -132,7 +134,7 @@ Further documentation for PlaceCal is in the [PlaceCal Handbook](https://handboo
 
 The developer Procfile will load a `yard` language server, this is visible at `http://localhost:8808`.
 
-`bin/rails erd` writes a [Mermaid](https://mermaid.js.org/) entity-relationship diagram of the models to `erd.mmd` (configured in `.erdconfig`). It is also regenerated after every `db:migrate` in development. Open it in the [Mermaid Live Editor](https://mermaid.live/) or any editor with a Mermaid preview.
+The [database schema diagram](doc/erd.md) shows the models and how they relate. It is a [Mermaid](https://mermaid.js.org/) entity-relationship diagram, which GitHub renders in `doc/erd.md`; the raw diagram is in `doc/erd.mmd`. `bin/rails erd` writes both files (configured in `.erdconfig`), and in development they are regenerated after every `db:migrate` and `db:rollback`. Commit them with the migration that changes them.
 
 If you are working with the code and are completely lost you can also try the [GFSC discord server](http://discord.gfsc.studio) where you can prod a human for answers.
 

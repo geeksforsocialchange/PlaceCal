@@ -30,8 +30,8 @@ RSpec.describe "Site page heading order", type: :request do
 
     it "renders the hero tagline as a paragraph, not a heading" do
       expect(response.body).to include(site.tagline)
-      expect(document.at_css(".hero p.allcaps")&.text).to eq(site.tagline)
-      expect(document.css(".hero h4")).to be_empty
+      expect(document.at_css('[data-scope="hero"][data-part="subtitle"]')&.text).to eq(site.tagline)
+      expect(document.css('[data-scope="hero"][data-part="root"] h4')).to be_empty
     end
 
     it "puts only the site name h2 before the h1" do
@@ -51,6 +51,33 @@ RSpec.describe "Site page heading order", type: :request do
 
       expect(footer_headings.map(&:name).uniq).to eq(["h2"])
       expect(footer_headings.map(&:text)).to include(I18n.t("footer.site_navigation"), I18n.t("footer.general_enquiries"))
+    end
+  end
+
+  describe "a partner page whose description has headings of its own" do
+    before do
+      partner.update!(description: "# Our hall\n\nText.\n\n#### Hiring it\n\nMore.", accessibility_info: "# Getting in\n\nStep-free.")
+      get partner_url(partner, host: "#{site.slug}.lvh.me")
+    end
+
+    it "fits them under the page's headings without skipping a level" do
+      expect(document.css("[data-scope='partner-details'][data-part='description'] h2, [data-scope='partner-details'][data-part='description'] h3").map(&:text)).to eq(["Our hall", "Hiring it"])
+      expect(document.css("h1").size).to eq(1)
+      expect(skipped_levels(headings)).to be_empty
+    end
+  end
+
+  describe "an event page whose description has headings of its own" do
+    let(:event) do
+      create(:event, address: create(:riverside_address, neighbourhood: ward), organiser: partner,
+                     description: "# Big news\n\n### Details")
+    end
+
+    before { get event_url(event, host: "#{site.slug}.lvh.me") }
+
+    it "keeps one h1 and never skips a level" do
+      expect(document.css("h1").size).to eq(1)
+      expect(skipped_levels(headings)).to be_empty
     end
   end
 
@@ -118,8 +145,8 @@ RSpec.describe "Site page heading order", type: :request do
 
       it "renders the byline as a paragraph, not a heading" do
         expect(response).to be_successful
-        expect(document.at_css("p.article__author")).to be_present
-        expect(document.at_css("h3.article__author")).to be_nil
+        expect(document.at_css("p[data-scope='article'][data-part='author']")).to be_present
+        expect(document.at_css("h3[data-scope='article'][data-part='author']")).to be_nil
       end
 
       it "never skips a heading level in the page body" do
@@ -128,11 +155,24 @@ RSpec.describe "Site page heading order", type: :request do
     end
   end
 
+  describe "the directory's event and partner pages" do
+    # Online, so no "Where" h2 sits between the page h1 and the sidebar cards.
+    let(:event) { create(:online_event, organiser: partner) }
+
+    it "never skips from the page h1 to a sidebar card heading" do
+      [event_url(event, host: "lvh.me"), partner_url(partner, host: "lvh.me")].each do |url|
+        get url
+        expect(response).to be_successful
+        expect(skipped_levels(headings)).to be_empty, "#{url}: #{skipped_levels(headings).join(', ')}"
+      end
+    end
+  end
+
   describe "the mobile menu disclosure" do
     before { get "http://#{site.slug}.lvh.me/" }
 
     it "reports its state and names the menu it controls" do
-      toggle = document.at_css(".header__toggle")
+      toggle = document.at_css("[data-scope='navigation'][data-part='toggle']")
 
       expect(toggle["aria-expanded"]).to eq("false")
       expect(document.at_css("##{toggle['aria-controls']}")).to be_present
