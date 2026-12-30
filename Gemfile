@@ -50,7 +50,7 @@ gem 'geocoder', '1.8.7'           # Postcode to lat/lon via postcodes.io
 gem 'uk_postcode', '2.1.8'        # UK postcode validation and parsing
 
 # API
-gem 'graphql', '2.6.16'           # GraphQL API
+gem 'graphql', '2.6.17'           # GraphQL API
 gem 'mcp', '1.14.0'               # MCP server for AI assistants (/mcp)
 gem 'rack-attack', '6.8.0'        # API rate limiting and throttling
 gem 'rack-cors', '3.0.0', require: 'rack/cors' # Cross-origin request support
