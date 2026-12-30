@@ -40,6 +40,8 @@ We keep personal identifiers, contacts and characteristics (as described in the 
 
 When a user requests to delete their account we will remove all personal identifying information associated with that user account. This does not automatically remove that same individual's information from partners and calendars. For a user's information to be removed from a partner or calendar, or for a partner or calendar that user manages to be deleted, this needs to be specified. Once a user account is deleted their information will be removed from PlaceCal and no longer be accessible by any user or staff.
 
+We keep a log of who created, changed or deleted each partner, calendar, user and site, and when, so that we can put mistakes right and look into problems. People who can edit a partner, calendar, user or site can see its log, including the names of the people who changed it. The log records that contact details or descriptions changed, but not what they said. Changes are deleted from the log after a year, except for who created something and its latest change, which we keep for as long as it is on PlaceCal. If a user account is deleted, the log no longer names that person.
+
 Copies of this data may be created by employees and registered volunteers of GFSC Community Interest Company solely for development purposes. This information is destroyed when employees leave the company or volunteer agreements end.
 
 ## Your data protection rights

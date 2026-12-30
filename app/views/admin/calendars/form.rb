@@ -14,6 +14,7 @@ class Views::Admin::Calendars::Form < Views::Admin::Base
             { label: "\u{1F4CD} Location", hash: 'location', component: Views::Admin::Calendars::FormTabLocation },
             { label: "\u{1F4DE} Contact", hash: 'contact', component: Views::Admin::Calendars::FormTabContact },
             { label: "\u{1F441}\u{FE0F} Preview", hash: 'preview', component: Views::Admin::Calendars::FormTabPreview, persisted_only: true },
+            { label: "\u{1F553} #{t('admin.change_log.title')}", hash: 'change-log', component: Components::Admin::ChangeLogTab, persisted_only: true },
             { label: "\u{2699}\u{FE0F} Settings", hash: 'settings', component: Views::Admin::Calendars::FormTabSettings, persisted_only: true, spacer_before: true }
           ],
           tab_name: 'calendar_tabs',

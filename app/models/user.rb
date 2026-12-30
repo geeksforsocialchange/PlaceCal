@@ -40,6 +40,7 @@
 #
 class User < ApplicationRecord
   # ==== Includes / Extends ====
+  include ChangeLogged
   include Validation
   extend Enumerize
 
@@ -79,22 +80,27 @@ class User < ApplicationRecord
 
   auto_strip_attributes :first_name, :last_name, :email, :phone
 
-  # ==== Associations ====
-  # TODO: set up join models properly
-  # has_many :partners_users, dependent: :destroy
-  # has_many :partners, through: :partners_users
+  change_logged values: %i[role],
+                skip: %i[access_token access_token_expires_at encrypted_password reset_password_token reset_password_sent_at
+                         remember_created_at sign_in_count current_sign_in_at last_sign_in_at current_sign_in_ip last_sign_in_ip
+                         invitation_token invitation_created_at invitation_sent_at invitation_accepted_at invitation_limit
+                         invited_by_id invited_by_type]
 
-  has_and_belongs_to_many :partners
+  # ==== Associations ====
+  has_many :partners_users, dependent: :destroy
+  has_many :partners, through: :partners_users, dependent: :destroy
   has_many :sites, foreign_key: :site_admin_id, inverse_of: :site_admin, dependent: :nullify
   has_many :articles, foreign_key: :author_id, inverse_of: :author, dependent: :nullify
 
   has_many :neighbourhoods_users, dependent: :destroy
-  has_many :neighbourhoods, through: :neighbourhoods_users
+  has_many :neighbourhoods, through: :neighbourhoods_users, dependent: :destroy
   accepts_nested_attributes_for :neighbourhoods_users, allow_destroy: true, reject_if: :all_blank
 
   has_many :tags_users, dependent: :destroy
-  has_many :tags, through: :tags_users
-  has_many :partnerships, through: :tags_users, source: :tag, class_name: 'Partnership'
+  has_many :tags, through: :tags_users, dependent: :destroy
+  has_many :partnerships, through: :tags_users, source: :tag, class_name: 'Partnership', dependent: :destroy
+
+  has_many :invitees, class_name: 'User', as: :invited_by, dependent: :nullify, inverse_of: :invited_by
 
   # ==== Uploaders ====
   mount_uploader :avatar, AvatarUploader
@@ -113,6 +119,11 @@ class User < ApplicationRecord
   # @return [String] "Firstname Lastname" or empty string
   def full_name
     [first_name, last_name].compact_blank.join(' ')
+  end
+
+  # @return [String] name for the change log, which other people's admins can read, so no email address
+  def log_name
+    full_name.presence || "#{self.class.model_name.human} ##{id}"
   end
 
   # @return [String] "LASTNAME, Firstname <email>" for admin listings

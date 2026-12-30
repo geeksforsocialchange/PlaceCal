@@ -14,6 +14,7 @@ class Views::Admin::Sites::Form < Views::Admin::Base
           { label: "\u{1F4CD} Neighbourhoods", hash: 'neighbourhoods', component: Views::Admin::Sites::FormTabNeighbourhoods },
           { label: "\u{1F3F7}\u{FE0F} Partnerships", hash: 'partnerships', component: Views::Admin::Sites::FormTabPartnerships },
           { label: "\u{1F441}\u{FE0F} Preview", hash: 'preview', component: Views::Admin::Sites::FormTabPreview, persisted_only: true },
+          { label: "\u{1F553} #{t('admin.change_log.title')}", hash: 'change-log', component: Components::Admin::ChangeLogTab, persisted_only: true },
           { label: "\u{2699}\u{FE0F} Settings", hash: 'settings', component: Views::Admin::Sites::FormTabSettings, spacer_before: true }
         ],
         tab_name: 'site_tabs',

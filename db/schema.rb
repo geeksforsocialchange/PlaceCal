@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_30_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -91,6 +91,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_120000) do
     t.index ["organiser_id"], name: "index_calendars_on_organiser_id"
     t.index ["place_id"], name: "index_calendars_on_place_id"
     t.index ["source"], name: "index_calendars_source", unique: true
+  end
+
+  create_table "change_log_entries", force: :cascade do |t|
+    t.string "item_type", null: false
+    t.bigint "item_id", null: false
+    t.string "event", null: false
+    t.bigint "whodunnit"
+    t.string "request_id"
+    t.jsonb "object_changes", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["created_at"], name: "index_change_log_entries_on_created_at"
+    t.index ["item_type", "item_id", "created_at"], name: "index_change_log_entries_on_item"
   end
 
   create_table "delayed_jobs", force: :cascade do |t|

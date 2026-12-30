@@ -21,6 +21,8 @@
 #  fk_rails_...  (tag_id => tags.id)
 #
 class SitesTag < ApplicationRecord
+  include ChangeLoggedLink
+
   # ==== Associations ====
   belongs_to :tag
   belongs_to :site
@@ -31,4 +33,10 @@ class SitesTag < ApplicationRecord
               scope: :site_id,
               message: 'Site cannot be assigned more than once to a tag'
             }
+
+  private
+
+  def change_log_links
+    [[site, tag.type.tableize, tag_id]]
+  end
 end

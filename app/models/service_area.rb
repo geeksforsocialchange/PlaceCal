@@ -21,6 +21,8 @@
 #  fk_rails_...  (partner_id => partners.id)
 #
 class ServiceArea < ApplicationRecord
+  include ChangeLoggedLink
+
   # ==== Includes / Extends ====
   include NeighbourhoodCacheInvalidator
 
@@ -40,4 +42,10 @@ class ServiceArea < ApplicationRecord
 
   # ==== Callbacks ====
   after_commit :invalidate_neighbourhood_partners_count!
+
+  private
+
+  def change_log_links
+    [[partner, 'service_areas', neighbourhood_id]]
+  end
 end

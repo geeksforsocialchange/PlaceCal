@@ -181,7 +181,7 @@ export default class extends Controller {
 		const isSettings = this.isSettingsTab();
 		const isPreview = this.isPreviewTab();
 		const isBeforeSettings = this.isTabBeforeSettings();
-		return isSettings || isPreview || isBeforeSettings;
+		return isSettings || isPreview || isBeforeSettings || this.isLastTab();
 	}
 
 	getCurrentTabIndex() {
@@ -243,8 +243,9 @@ export default class extends Controller {
 			}
 		}
 
-		// Continue button: hidden on settings tab, preview tab, or tab immediately before settings
-		const continueHidden = isSettings || isPreview || isBeforeSettings;
+		// Continue button: hidden on settings tab, preview tab, tab immediately before settings, or last tab
+		const continueHidden =
+			isSettings || isPreview || isBeforeSettings || this.isLastTab();
 		if (this.hasContinueButtonTarget) {
 			if (continueHidden) {
 				this.continueButtonTarget.classList.add("hidden");

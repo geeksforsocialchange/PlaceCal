@@ -18,6 +18,11 @@ class Views::Admin::Users::Form < Views::Admin::Base
         controller_name: 'form-tabs'
       ) { render Views::Admin::Users::FormTabRoles.new(form:) }
 
+      TabPanel(
+        name: 'user_tabs', label: "\u{1F553} #{t('admin.change_log.title')}", hash: 'change-log',
+        controller_name: 'form-tabs'
+      ) { ChangeLogTab(form:) }
+
       if policy(user).permitted_attributes_for_update.include?(:role) || policy(user).destroy?
         div(class: 'tab flex-1 cursor-default')
 

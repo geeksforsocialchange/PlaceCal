@@ -13,12 +13,25 @@ User:
   index_users_on_reset_password_token:
     UniqueIndexChecker:
       enabled: false # Managed by Devise Recoverable
+  # invited_by_id's type and missing index come from Devise Invitable's own migration
+  invitees:
+    enabled: false
+  partners_users:
+    enabled: false # See PartnersUser
   # The sites association uses site_admin_id foreign key
   sites:
     enabled: false # Legacy schema, skip all checks for this association
   articles:
     ForeignKeyCascadeChecker:
       enabled: false # Using model-level dependent: :nullify
+
+# A join table from before the model existed, with nullable integer columns
+PartnersUser:
+  enabled: false
+
+# Entries outlive the records and accounts they are about, so nothing here can be a foreign key
+ChangeLogEntry:
+  enabled: false
 
 # Neighbourhood model - addresses can exist without a neighbourhood
 Neighbourhood:
@@ -50,6 +63,8 @@ Address:
       enabled: false # Using model-level dependent: :nullify
 
 Partner:
+  partners_users:
+    enabled: false # See PartnersUser
   children:
     ForeignKeyCascadeChecker:
       enabled: false # Using model-level dependent: :nullify

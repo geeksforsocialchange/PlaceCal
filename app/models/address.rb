@@ -66,6 +66,7 @@ class Address < ApplicationRecord
   }
 
   # ==== Callbacks ====
+  after_update :log_change_on_partners
   after_commit :invalidate_neighbourhood_partners_count!, if: :neighbourhood_id_previously_changed?
 
   # ==== Class methods ====
@@ -192,6 +193,13 @@ class Address < ApplicationRecord
   private
 
   # ==== Private methods ====
+
+  # Addresses are edited on the partner form, so the change belongs in the partner's log
+  def log_change_on_partners
+    return unless %i[street_address street_address2 street_address3 city postcode].any? { saved_change_to_attribute?(it) }
+
+    partners.each { ChangeLogEntry.log_field!(it, :address_id) }
+  end
 
   # Set the (lat,lon) and neighbourhood from address data.
   #
