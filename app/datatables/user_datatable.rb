@@ -42,7 +42,7 @@ class UserDatatable < Datatable
     # Apply search across name fields if there's a search term
     search_value = params.dig(:search, :value)
     if search_value.present?
-      search_term = "%#{search_value}%"
+      search_term = "%#{User.sanitize_sql_like(search_value)}%"
       filtered = filtered.where(
         "users.first_name ILIKE :term OR users.last_name ILIKE :term OR users.email ILIKE :term OR CONCAT(users.first_name, ' ', users.last_name) ILIKE :term",
         term: search_term

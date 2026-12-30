@@ -148,7 +148,7 @@ class PartnersQuery
   end
 
   def filter_by_query(partners, query)
-    partners.where('partners.name ILIKE :q OR partners.summary ILIKE :q', q: "%#{query}%")
+    partners.where('partners.name ILIKE :q OR partners.summary ILIKE :q', q: "%#{Partner.sanitize_sql_like(query)}%")
   end
 
   def sort_clause(sort)

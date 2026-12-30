@@ -33,6 +33,14 @@ RSpec.describe PartnershipsQuery do
         expect(described_class.new.call(query: "yorkshire")).to contain_exactly(match)
       end
 
+      it "treats % and _ as ordinary characters" do
+        match = create(:site, is_published: true, name: "50% Club")
+        create(:site, is_published: true, name: "50 Club")
+
+        expect(described_class.new.call(query: "50%")).to contain_exactly(match)
+        expect(described_class.new.call(query: "5_")).to be_empty
+      end
+
       it "ignores a blank query" do
         site = create(:site, is_published: true)
 

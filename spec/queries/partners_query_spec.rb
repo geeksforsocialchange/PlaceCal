@@ -20,6 +20,15 @@ RSpec.describe PartnersQuery do
       expect(includes).not_to include(:categories)
     end
 
+    it "treats % and _ in a search as ordinary characters" do
+      address = create(:address, neighbourhood:)
+      match = create(:partner, address:, name: "50% Club", summary: "Weekly")
+      create(:partner, address:, name: "50 Club", summary: "Weekly")
+
+      expect(described_class.new(site:).call(query: "50%")).to contain_exactly(match)
+      expect(described_class.new(site:).call(query: "5_")).to be_empty
+    end
+
     context "with partners in site neighbourhoods" do
       let!(:partner_with_address) do
         address = create(:address, neighbourhood:)

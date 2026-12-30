@@ -168,8 +168,8 @@ module Admin
       exact_match = Partner.where('lower(name) = ?', name).first
 
       # Find similar partners (fuzzy match) - limit to 5 for performance
-      similar = Partner.where('lower(name) LIKE ?', "%#{name}%")
-                       .or(Partner.where('lower(name) LIKE ?', "%#{name.split.first}%"))
+      similar = Partner.where('lower(name) LIKE ?', "%#{Partner.sanitize_sql_like(name)}%")
+                       .or(Partner.where('lower(name) LIKE ?', "%#{Partner.sanitize_sql_like(name.split.first)}%"))
                        .where.not(id: exact_match&.id)
                        .limit(5)
                        .pluck(:id, :name)
