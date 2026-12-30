@@ -28,6 +28,12 @@ RSpec.describe PartnerDigestDeliveryJob do
     expect { described_class.perform_now(user) }.not_to change(ActionMailer::Base.deliveries, :count)
   end
 
+  it "skips people who never accepted their invitation" do
+    user.update!(invitation_token: "abc", invitation_accepted_at: nil)
+
+    expect { described_class.perform_now(user) }.not_to change(ActionMailer::Base.deliveries, :count)
+  end
+
   it "stamps an account that no longer validates, so it isn't sent again" do
     user.update_columns(role: "") # rubocop:disable Rails/SkipsModelValidations
     2.times { described_class.perform_now(User.find(user.id)) }
