@@ -252,6 +252,15 @@ class Event < ApplicationRecord
     (dtend || dtstart) < DateTime.current.beginning_of_day
   end
 
+  def to_param
+    return id.to_s if summary.blank?
+
+    index = summary.index(' ', 60) || 60
+    slug = summary.first(index).parameterize
+
+    slug.present? ? "#{id}-#{slug.parameterize}" : id.to_s
+  end
+
   private
 
   def sanitize_rrule

@@ -16,8 +16,8 @@ RSpec.describe IcalEventBuilder do
       expect(ical_event.dtstart.to_time).to eq(event.dtstart)
       expect(ical_event.dtend.to_time).to eq(event.dtend)
       expect(ical_event.summary.to_s).to eq("Community meal")
-      expect(ical_event.description.to_s).to eq("Bring food\nShare stories, together\n\nhttps://example.org/events/42")
-      expect(ical_event.url.to_s).to eq("https://example.org/events/42")
+      expect(ical_event.description.to_s).to eq("Bring food\nShare stories, together\n\nhttps://example.org/events/42-community-meal")
+      expect(ical_event.url.to_s).to eq("https://example.org/events/42-community-meal")
       expect(ical_event.location.to_s).to eq(event.location)
       expect(ical_event.status.to_s).to eq("TENTATIVE")
     end
@@ -40,7 +40,7 @@ RSpec.describe IcalEventBuilder do
       event.description = nil
 
       expect(described_class.call(event, "https://example.org").description.to_s)
-        .to eq("\n\nhttps://example.org/events/42")
+        .to eq("\n\nhttps://example.org/events/42-community-meal")
     end
   end
 end

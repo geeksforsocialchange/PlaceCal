@@ -6,7 +6,7 @@ class IcalEventBuilder
 
   class << self
     def call(source, site_url)
-      event_url = "#{site_url}/events/#{source.id}"
+      event_url = "#{site_url}/events/#{source.to_param}"
       event = Icalendar::Event.new
       # Imported recurring occurrences share a source UID, but are exported as separate events.
       event.uid = "event-#{source.id}@placecal.org"

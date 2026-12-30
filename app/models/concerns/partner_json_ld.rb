@@ -109,7 +109,7 @@ module PartnerJsonLd
     data['event'] = upcoming.map do |event|
       entry = {
         '@type' => 'Event',
-        '@id' => "#{base_url}/events/#{event.id}",
+        '@id' => "#{base_url}/events/#{event.to_param}",
         'name' => event.summary,
         'startDate' => event.dtstart.in_time_zone('Europe/London').iso8601,
         'eventStatus' => event.json_ld_event_status,

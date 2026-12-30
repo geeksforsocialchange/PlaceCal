@@ -139,6 +139,57 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "#to_param" do
+    it "returns just ID if summary is nil" do
+      event = build_stubbed(:event, summary: nil)
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq(event.id.to_s)
+    end
+
+    it "returns just ID if summary is empty" do
+      event = build_stubbed(:event, summary: "")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq(event.id.to_s)
+    end
+
+    it "includes the event id and a parameterized summary" do
+      event = build_stubbed(:event, summary: "Community Tea Dance")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq("#{event.id}-community-tea-dance")
+    end
+
+    it "limits the summary slug to 60 characters" do
+      event = build_stubbed(:event, summary: "a" * 61)
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq("#{event.id}-#{'a' * 60}")
+    end
+
+    it "when the summary is longer than 60 characters limits the summary slug to first space after 60th character" do
+      event = build_stubbed(:event, summary: "#{'a' * 55} assistant today")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq("#{event.id}-#{'a' * 55}-assistant")
+    end
+
+    it "strips everything but letters and digits from non-ASCII summary: 🎉🎉日本語の集まり" do
+      event = build_stubbed(:event, summary: "🎉🎉日本語の集まり")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq(event.id.to_s)
+    end
+
+    it "leaves letters and digits in non-ASCII summary: 🎉🎉日本語の集まり morning coffee" do
+      event = build_stubbed(:event, summary: "🎉🎉日本語の集まり morning coffee")
+
+      expect(event.id).to be_positive
+      expect(event.to_param).to eq("#{event.id}-morning-coffee")
+    end
+  end
+
   describe "#time" do
     it "gives the start and end" do
       event = build(:event, dtstart: Time.zone.local(2026, 11, 20, 19, 30), dtend: Time.zone.local(2026, 11, 20, 21, 30))

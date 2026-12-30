@@ -16,7 +16,7 @@ RSpec.describe Components::Sites::Event, type: :component do
 
   let(:event) do
     double(
-      id: 1,
+      to_param: "1-community-meetup",
       dtstart: event_dtstart,
       dtend: event_dtend,
       summary: event_summary,
@@ -114,7 +114,7 @@ RSpec.describe Components::Sites::Event, type: :component do
 
     it "renders link to event" do
       rendered
-      expect(page).to have_link("Community Meetup", href: "/events/1")
+      expect(page).to have_link("Community Meetup", href: "/events/1-community-meetup")
     end
 
     it "marks title with p-name and u-url classes" do

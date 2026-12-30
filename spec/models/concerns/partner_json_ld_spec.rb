@@ -180,6 +180,7 @@ RSpec.describe PartnerJsonLd do
         result = partner.to_json_ld(base_url:)
         event_data = result["event"]&.find { |e| e["@id"].include?(event.id.to_s) }
         expect(event_data).to be_present
+        expect(event_data["@id"]).to eq("https://hulme.placecal.org/events/#{event.to_param}")
         expect(event_data["location"]["@type"]).to eq("Place")
         expect(event_data["location"]["address"]["@type"]).to eq("PostalAddress")
       end
