@@ -210,6 +210,16 @@ RSpec.describe "Admin::Articles", type: :request do
         expect(article.tags).to contain_exactly(other_partnership)
       end
 
+      it "locks the partners and partnerships they do not manage" do
+        article = create(:article, partners: [partner, other_partner], tags: [other_partnership])
+
+        get edit_admin_article_url(article, host: admin_host)
+
+        page = Nokogiri::HTML(response.body)
+        locked = page.css("[data-item-id]").select { |item| item.text.include?("Locked") }.pluck("data-item-name")
+        expect(locked).to contain_exactly(other_partner.name, other_partnership.name)
+      end
+
       it "returns to the list after removing the article from their only partner" do
         article = create(:article, partners: [partner, other_partner])
 

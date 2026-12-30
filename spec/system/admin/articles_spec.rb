@@ -62,22 +62,24 @@ RSpec.describe "Admin Articles", :slow, type: :system do
 
     it "previews markdown without running anything in it", :aggregate_failures do
       article.update!(body: <<~MARKDOWN)
-        **Bold** and [a link](https://example.com)
+        **Bold "quoted"** and [a link](https://example.com)
 
         ![x" onload="#{script}](/apple-touch-icon-precomposed.png)
 
         ![https://a/onload=#{script.delete(' ')}//](/apple-touch-icon-precomposed.png)
+
+        ![y" data-action="load->form-tabs#connect" style="position:fixed](/apple-touch-icon-precomposed.png)
 
         [bad link](javascript:#{script.delete(' ')})
       MARKDOWN
       visit admin_url("/articles/#{article.id}/edit")
 
       within ".markdown-preview" do
-        expect(page).to have_css("strong", text: "Bold")
+        expect(page).to have_css("strong", text: 'Bold "quoted"')
         expect(page).to have_css('a[href="https://example.com"][target="_blank"]', text: "a link")
         expect(page).to have_css("a:not([href])", text: "bad link")
         expect(page).to have_css("img")
-        expect(page).to have_no_css("[onload]")
+        expect(page).to have_no_css("[onload], [data-action], [style]")
       end
       expect(page.evaluate_script("window.injected")).to be_nil
     end

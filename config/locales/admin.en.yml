@@ -289,6 +289,8 @@ en:
     articles:
       sections:
         details: "Article Details"
+      references:
+        remove_last_partnership: "Remove the last partnership you manage from this article?"
       fields:
         title_placeholder: "Enter article title..."
         published: "Published"

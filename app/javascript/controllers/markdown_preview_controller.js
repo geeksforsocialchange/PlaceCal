@@ -304,10 +304,14 @@ export default class extends Controller {
 		// Simple client-side markdown rendering
 		// For full compatibility, we'd use a library like marked.js
 		// This covers common cases for basic markdown
-		// parseMarkdown leaves quotes and link URLs as typed, so its output isn't safe to insert as is
+		// Data attributes would let previewed text run Stimulus actions
 		this.outputTarget.innerHTML = DOMPurify.sanitize(
 			this.parseMarkdown(markdown),
-			{ USE_PROFILES: { html: true }, ADD_ATTR: ["target"] },
+			{
+				ALLOWED_ATTR: ["alt", "class", "href", "rel", "src", "target"],
+				ALLOW_DATA_ATTR: false,
+				ALLOW_ARIA_ATTR: false,
+			},
 		);
 	}
 
@@ -316,7 +320,8 @@ export default class extends Controller {
 		let html = text
 			.replace(/&/g, "&amp;")
 			.replace(/</g, "&lt;")
-			.replace(/>/g, "&gt;");
+			.replace(/>/g, "&gt;")
+			.replace(/"/g, "&quot;");
 
 		// Code blocks (fenced) - do this early to protect content
 		html = html.replace(
