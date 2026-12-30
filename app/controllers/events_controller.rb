@@ -105,7 +105,11 @@ class EventsController < ApplicationController
     query = EventsQuery.new(site: event_site, day: @current_day)
 
     flat_events = query.flat_call(period: @period)
-    flat_events = flat_events.where('events.summary ILIKE ?', "%#{params[:q]}%") if params[:q].present?
+
+    if params[:q].present?
+      sanitized_query = ActiveRecord::Base.sanitize_sql_like(params[:q])
+      flat_events = flat_events.where('events.summary ILIKE ?', "%#{sanitized_query}%")
+    end
 
     @pagy, paginated = pagy(flat_events, limit: 40)
     @events = paginated.group_by { |e| e.dtstart.to_date }

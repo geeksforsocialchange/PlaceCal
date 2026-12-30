@@ -41,6 +41,26 @@ RSpec.describe "Public Events", type: :request do
       end
     end
 
+    it "treats percent signs in directory search queries literally" do
+      literal_match = create(:event, organiser: partner, summary: "Tea dance 50% off", dtstart: 1.day.from_now, address:)
+      wildcard_match = create(:event, organiser: partner, summary: "Tea dance 50 percent off", dtstart: 1.day.from_now, address:)
+
+      get events_url(host: "lvh.me", q: "50%")
+
+      expect(response.body).to include(literal_match.summary)
+      expect(response.body).not_to include(wildcard_match.summary)
+    end
+
+    it "treats underscores in directory search queries literally" do
+      literal_match = create(:event, organiser: partner, summary: "Rock_n_roll dance", dtstart: 1.day.from_now, address:)
+      wildcard_match = create(:event, organiser: partner, summary: "Rock-n-roll dance", dtstart: 1.day.from_now, address:)
+
+      get events_url(host: "lvh.me", q: "Rock_n_roll")
+
+      expect(response.body).to include(literal_match.summary)
+      expect(response.body).not_to include(wildcard_match.summary)
+    end
+
     it "shows the iCal and CSV export links under the events box" do
       get events_url(host: "#{site.slug}.lvh.me")
 
