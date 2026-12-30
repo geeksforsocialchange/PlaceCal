@@ -55,7 +55,8 @@
 #
 class Event < ApplicationRecord
   # ==== Includes / Extends ====
-  has_paper_trail ignore: %i[rrule]
+  # Who made a change is kept in the change log, not here
+  has_paper_trail ignore: %i[rrule], meta: { whodunnit: nil }
 
   include HtmlRenderCache
   include EventDateScopes

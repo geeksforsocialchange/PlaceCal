@@ -88,9 +88,9 @@ namespace :events do
     Calendar.queue_all_for_import!(force: force_import, from:)
   end
 
-  desc 'empty the papertrail table for calendars'
+  desc 'delete the edit history of all events'
   task purge_papertrail: :environment do
-    PaperTrail::Version.all.delete_all
+    PaperTrail::Version.where(item_type: 'Event').delete_all
   end
 
   # e.g. rails "events:unlisted_venues[20,csv]"

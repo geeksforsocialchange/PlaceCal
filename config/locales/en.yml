@@ -859,6 +859,7 @@ en:
     formats:
       og_date: "%A %-d %B %Y"
       og_time: "%-l:%M%P"
+      change_log: "%-d %b %Y, %-l:%M%P"
 
   # ===========================================================================
   # OPEN GRAPH SHARE CARDS

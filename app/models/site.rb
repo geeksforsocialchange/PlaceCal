@@ -44,6 +44,7 @@
 #
 class Site < ApplicationRecord
   # ==== Includes / Extends ====
+  include ChangeLogged
   extend FriendlyId
   extend Enumerize
   include HtmlRenderCache
@@ -102,13 +103,16 @@ class Site < ApplicationRecord
   # After the attribute declarations, which would otherwise replace it.
   normalizes :domain, with: ->(value) { normalize_domain(value) }
 
+  change_logged values: %i[name slug domain is_published theme place_name badge_zoom_level site_admin_id],
+                skip: %i[description_html events_count partners_count]
+
   # ==== Associations ====
   has_many :sites_neighbourhoods, dependent: :destroy
 
-  has_many :neighbourhoods, through: :sites_neighbourhoods
+  has_many :neighbourhoods, through: :sites_neighbourhoods, dependent: :destroy
 
   has_many :sites_tag, dependent: :destroy
-  has_many :tags, through: :sites_tag
+  has_many :tags, through: :sites_tag, dependent: :destroy
 
   has_many :sites_supporters, dependent: :destroy
   has_and_belongs_to_many :supporters

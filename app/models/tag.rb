@@ -39,13 +39,13 @@ class Tag < ApplicationRecord
 
   # ==== Associations ====
   has_many :tags_users, dependent: :destroy
-  has_many :users, through: :tags_users
+  has_many :users, through: :tags_users, dependent: :destroy
 
   has_many :partner_tags, dependent: :destroy
-  has_many :partners, through: :partner_tags
+  has_many :partners, through: :partner_tags, dependent: :destroy
 
   has_many :sites_tag, dependent: :destroy
-  has_many :sites, through: :sites_tag
+  has_many :sites, through: :sites_tag, dependent: :destroy
 
   has_many :article_tags, dependent: :destroy
   has_many :articles, through: :article_tags

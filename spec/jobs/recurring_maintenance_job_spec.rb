@@ -27,4 +27,12 @@ RSpec.describe RecurringMaintenanceJob, type: :job do
     expect(PaperTrail::Version.exists?(old.id)).to be(false)
     expect(PaperTrail::Version.exists?(recent.id)).to be(true)
   end
+
+  it "takes names off changes older than a year" do
+    old = ChangeLogEntry.create!(item_type: "Partner", item_id: 1, event: "update", whodunnit: 1, created_at: 2.years.ago, object_changes: { "name" => %w[a b] })
+
+    described_class.new.perform
+
+    expect(old.reload.whodunnit).to be_nil
+  end
 end

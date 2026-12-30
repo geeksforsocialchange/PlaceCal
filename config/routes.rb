@@ -86,6 +86,7 @@ Rails.application.routes.draw do
       member { post :retry }
     end
     resources :import_runs, only: %i[index show]
+    get 'change_log', to: 'change_log#index', as: :change_log
     get 'profile', to: 'users#profile', as: :profile
 
     root 'pages#home'

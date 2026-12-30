@@ -12,6 +12,7 @@ class Views::Admin::Partners::FormTabSettings < Views::Admin::Base
     return if partner.new_record?
 
     render_moderation(partner)
+    ChangeLogSection(record: partner)
     render_danger_zone(partner)
   end
 

@@ -21,6 +21,8 @@
 #  fk_rails_...  (user_id => users.id)
 #
 class NeighbourhoodsUser < ApplicationRecord
+  include ChangeLoggedLink
+
   # ==== Associations ====
   belongs_to :neighbourhood
   belongs_to :user
@@ -31,4 +33,10 @@ class NeighbourhoodsUser < ApplicationRecord
               scope: :user_id,
               message: 'User cannot be assigned more than once to a neighbourhood'
             }
+
+  private
+
+  def change_log_links
+    [[user, 'neighbourhoods', :neighbourhood_id]]
+  end
 end

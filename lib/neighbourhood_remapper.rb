@@ -88,7 +88,8 @@ module NeighbourhoodRemapper
     if survivor
       # The owner is already linked to the replacement; the stale row is a duplicate.
       log "  DELETE #{model.name}##{row.id} (#{owner}): already linked to #{replacement.contextual_name}"
-      row.destroy unless @dry_run
+      # Boundary changes aren't anyone's edit, so they stay out of the change log
+      PaperTrail.request(enabled: false) { row.destroy } unless @dry_run
       @summary[:deleted] += 1
     else
       log "  REMAP #{model.name}##{row.id} (#{owner}): #{old.contextual_name} -> " \

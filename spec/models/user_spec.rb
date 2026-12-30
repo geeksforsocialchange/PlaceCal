@@ -42,7 +42,7 @@ require "rails_helper"
 
 RSpec.describe User, type: :model do
   describe "associations" do
-    it { is_expected.to have_and_belong_to_many(:partners) }
+    it { is_expected.to have_many(:partners).through(:partners_users) }
     it { is_expected.to have_many(:neighbourhoods_users).dependent(:destroy) }
     it { is_expected.to have_many(:neighbourhoods).through(:neighbourhoods_users) }
     it { is_expected.to have_many(:tags_users).dependent(:destroy) }

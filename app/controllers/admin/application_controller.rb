@@ -6,6 +6,8 @@ module Admin
 
     before_action :authenticate_user!
     before_action :set_appsignal_namespace
+    before_action :set_paper_trail_whodunnit
+    before_action { Current.request_id = request.request_id }
     after_action :verify_authorized, except: :index
     after_action :verify_policy_scoped, only: :index
     protect_from_forgery with: :exception
