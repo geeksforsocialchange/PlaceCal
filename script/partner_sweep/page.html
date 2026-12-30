@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PlaceCal partners and admins</title>
+<style>
+:root{--ink:#2b2420;--soft:#6b5f57;--line:#e2d9d0;--bg:#fbf8f4;--acc:#a8371a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}main{max-width:1240px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:28px;margin:0 0 6px;line-height:1.2}p{margin:0 0 10px;max-width:75ch}.soft,small{color:var(--soft)}small{display:block;font-size:14px}a{color:var(--acc)}
+button,input,select{font:inherit;color:inherit}.row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.row button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}.row button[aria-pressed=true]{border-color:var(--acc);outline:1px solid var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}input[type=search]{flex:1 1 280px;padding:9px 11px;border:1px solid #9a8d83;border-radius:6px;background:#fff}input[type=checkbox]{width:20px;height:20px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff;min-width:900px}td,th{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{font-size:14px;color:var(--soft);white-space:nowrap}td:nth-child(2){min-width:200px}
+tr.on td{background:#f6e6df}ul{margin:0;padding-left:18px}
+</style></head><body><main>
+<h1>PlaceCal partners and admins</h1><p id="sub"></p><p>Tick anything you want to delete and it's remembered in this browser. Ticking deletes nothing. Each name opens its edit page. Deleting a partner also deletes its events and calendars.</p>
+<div class="row" id="tabs"></div><div class="row" id="groups"></div><div class="row"><input id="q" type="search" aria-label="Search" placeholder="Search names, emails, areas"></div>
+<p class="soft" id="n" aria-live="polite"></p><div class="wrap"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+</main><script type="application/json" id="d">__DATA__</script><script>
+const D=JSON.parse(document.getElementById('d').textContent),$=i=>document.getElementById(i);
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a in e?e[a]=p[a]:e.setAttribute(a,p[a]);e.append(...k.filter(x=>x!=null&&x!==''));return e};
+const dt=s=>s?new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'never';
+const G={partners:{gone:'Looks gone',quiet:'No sign of life',mixed:'Active, but something is broken',active:'Active'},users:{gone:'Email is dead',nothing:'Looks after nothing',quiet:'Not signed in for a year',active:'Signed in this past year'}};
+let tab='partners',group='',ticks=new Set();try{ticks=new Set(JSON.parse(localStorage.placecalSweep||'[]'))}catch{}
+const save=()=>{try{localStorage.placecalSweep=JSON.stringify([...ticks])}catch{}};
+const link=(h,t)=>el('a',{href:h,target:'_blank',rel:'noopener noreferrer'},t);
+const web=u=>/^https?:\/\//i.test(u)?u:'https://'+u;
+const list=a=>a.length?el('ul',{},...a.map(x=>el('li',{},x))):'';
+$('sub').textContent=`${D.partners.length} partners and ${D.users.length} accounts, read ${dt(D.taken)}. The groups are a guess from the checks, so look before you delete.`;
+function cells(r){
+ if(tab==='partners')return[[link(`https://admin.placecal.org/partners/${r.id}/edit`,r.name),el('small',{},[r.area,...r.ps].filter(Boolean).join(', '))],
+  [list(r.worry)],[list(r.life.map(x=>x[0].toUpperCase()+x.slice(1)))],
+  [r.url?link(web(r.url),'Website'):'No website',r.url?el('small',{},r.note[0].toUpperCase()+r.note.slice(1)):'',...r.social.map(s=>el('small',{},link(s,new URL(s).hostname.replace('www.',''))))],
+  [r.last?`Last event ${dt(r.last)}`:'No past events',el('small',{},r.next?`Next ${dt(r.next)}, ${r.up} coming up`:'None coming up'),el('small',{},`${r.edit?'Edited '+dt(r.edit):'No edits recorded'}, added ${dt(r.since)}`)],
+  [r.admins.join(', ')||'None',r.admins.length?el('small',{},`Last sign-in ${dt(r.signin)}`):'']];
+ return[[link(`https://admin.placecal.org/users/${r.id}/edit`,r.name),el('small',{},r.email)],[list(r.worry)],[r.partners.join(', ')||'No partners',r.areas||r.ps?el('small',{},`${r.areas} areas, ${r.ps} partnerships`):''],[r.role.replace('_',' ')],[dt(r.signin)],[dt(r.since)]]}
+function draw(){
+ const all=D[tab],q=$('q').value.trim().toLowerCase(),g=G[tab],key=r=>tab[0]+r.id;
+ $('tabs').replaceChildren(...['partners','users'].map(t=>el('button',{ariaPressed:String(t===tab),onclick:()=>{tab=t;group='';draw()}},t==='users'?`Accounts (${D.users.length})`:`Partners (${D.partners.length})`)));
+ const opts=[['','Everyone',all.length],...Object.keys(g).map(k=>[k,g[k],all.filter(r=>r.group===k).length]),['ticked','Ticked',all.filter(r=>ticks.has(key(r))).length]];
+ $('groups').replaceChildren(...opts.map(([k,t,n])=>el('button',{ariaPressed:String(k===group),onclick:()=>{group=k;draw()}},`${t} (${n})`)));
+ const order=Object.keys(g),rows=all.filter(r=>(!group||(group==='ticked'?ticks.has(key(r)):r.group===group))&&(!q||[r.name,r.email,r.area,r.url,...(Array.isArray(r.ps)?r.ps:[]),...(r.admins||[]),...(r.partners||[])].filter(Boolean).join(' ').toLowerCase().includes(q))).sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group)||a.name.localeCompare(b.name));
+ $('n').textContent=`Showing ${rows.length}`;
+ $('th').replaceChildren(el('tr',{},...(tab==='partners'?['Delete?','Partner','Worth checking','Signs of life','Links','Activity','Admins']:['Delete?','Account','Worth checking','Looks after','Role','Last sign-in','Added']).map(t=>el('th',{scope:'col'},t))));
+ $('tb').replaceChildren(...rows.map(r=>{const tr=el('tr',{className:ticks.has(key(r))?'on':''}),c=el('input',{type:'checkbox',checked:ticks.has(key(r)),ariaLabel:'Delete '+r.name,onchange:()=>{c.checked?ticks.add(key(r)):ticks.delete(key(r));tr.className=c.checked?'on':'';save()}});tr.append(el('td',{},c),...cells(r).map(k=>el('td',{},...k.filter(x=>x!==''))));return tr}))}
+$('q').oninput=draw;draw();
+</script></body></html>
