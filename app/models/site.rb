@@ -109,9 +109,6 @@ class Site < ApplicationRecord
                                   }, source: :neighbourhood, through: :sites_neighbourhood
 
   has_many :sites_neighbourhoods, dependent: :destroy
-  has_many :secondary_neighbourhoods, lambda {
-                                        where(sites_neighbourhoods: { relation_type: 'Secondary' })
-                                      }, source: :neighbourhood, through: :sites_neighbourhoods
 
   has_many :neighbourhoods, through: :sites_neighbourhoods
 
@@ -240,11 +237,6 @@ class Site < ApplicationRecord
 
     hoods = neighbourhoods.limit(2).to_a
     @show_neighbourhoods = hoods.many? || hoods.first&.has_children? || false
-  end
-
-  # @return [String] "near" for multi-neighbourhood sites, "in" otherwise
-  def join_word
-    show_neighbourhoods? ? 'near' : 'in'
   end
 
   # @return [EventsQuery]
