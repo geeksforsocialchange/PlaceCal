@@ -97,9 +97,7 @@ export default class extends Controller {
 				keyboard: !!m.name,
 			});
 			if (m.name) {
-				marker.bindPopup(m.url ? `<a href="${m.url}">${m.name}</a>` : m.name, {
-					closeButton: false,
-				});
+				marker.bindPopup(this.popupContent(m), { closeButton: false });
 			}
 			cluster.addLayer(marker);
 		}
@@ -120,5 +118,13 @@ export default class extends Controller {
 		}
 
 		this.map.invalidateSize(true);
+	}
+
+	// An element, because Leaflet reads a string as HTML
+	popupContent({ name, url }) {
+		const content = document.createElement(url ? "a" : "span");
+		if (url) content.href = url;
+		content.textContent = name;
+		return content;
 	}
 }
