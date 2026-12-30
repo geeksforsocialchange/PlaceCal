@@ -5,11 +5,11 @@ require "rails_helper"
 RSpec.describe CalendarImporter::CalendarImporterTask do
   describe "auto-detection" do
     it "can auto-detect sources" do
-      VCR.use_cassette("Placecal Hulme & Moss Side Google Cal", allow_playback_repeats: true) do
+      VCR.use_cassette(:generic_webcal_feed, allow_playback_repeats: true) do
         calendar = create(
           :calendar,
-          name: "Placecal Hulme & Moss Side",
-          source: "https://calendar.google.com/calendar/ical/alliscalm.net_u2ktkhtig0b7u9bd9j8re3af2k%40group.calendar.google.com/public/basic.ics"
+          name: "Generic webcal Calendar",
+          source: "webcal://p14-calendars.icloud.com/published/2/MTQ2NzIwNzk1NDE0NjcyMM7jQu_vEJtKcvFoPn3S2FrA6WGkdMmCuNCcP44HV1RjEsev_l3T5lO94XkBevJwb5wd-ayWykRsarVoSJrwZvc"
         )
 
         calendar.update calendar_state: "in_worker"
@@ -175,6 +175,51 @@ RSpec.describe CalendarImporter::CalendarImporterTask do
         end.to raise_error(CalendarImporter::Exceptions::InvalidResponse, /Source responded with invalid JSON/)
       end
     end
+
+    it "records a location problem as a notice instead of failing the import" do
+      calendar = build(:calendar, strategy: "event")
+      importer_task = described_class.new(calendar, Time.zone.today, true)
+
+      parsed_event = instance_double(
+        CalendarImporter::EventResolver,
+        private?: false,
+        no_occurrences?: false,
+        uid: "event@example.com",
+        data: instance_double(CalendarImporter::Events::IcsEvent)
+      )
+      allow(parsed_event.data).to receive(:summary).and_raise(NoMethodError, "malformed source event")
+      allow(parsed_event).to receive(:resolve)
+        .and_raise(CalendarImporter::LocationResolver::Problem, "N/A")
+
+      expect { importer_task.send(:process_event, parsed_event) }.not_to raise_error
+      expect(importer_task.send(:report).notices).to eq(["N/A"])
+      expect(importer_task.send(:report).entries.sole).to have_attributes(kind: :location_problem, uid: "event@example.com", title: nil)
+    end
+
+    it "removes the upcoming rows of an event whose location can't be resolved", :aggregate_failures do
+      url = "https://calendar.example.org/rooms.ics"
+      start = 2.weeks.from_now.utc.strftime("%Y%m%dT100000Z")
+      vevents = %w[problem@example.com good@example.com].flat_map do |uid|
+        ["BEGIN:VEVENT", "UID:#{uid}", "DTSTAMP:20261101T000000Z", "DTSTART:#{start}", "SUMMARY:#{uid}", "END:VEVENT"]
+      end
+      body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//PlaceCal//Test//EN", *vevents, "END:VCALENDAR", ""].join("\r\n")
+      stub_request(:get, url).to_return(status: 200, body:, headers: { "Content-Type" => "text/calendar" })
+
+      calendar = create(:calendar, source: url, importer_mode: "ical", strategy: "place")
+      calendar.update!(calendar_state: "in_worker")
+      create(:event, calendar:, uid: "problem@example.com", dtstart: 2.weeks.from_now, dtend: 2.weeks.from_now + 1.hour)
+
+      unplaceable = instance_double(CalendarImporter::LocationResolver)
+      allow(unplaceable).to receive(:resolve).and_raise(CalendarImporter::LocationResolver::Problem, "Can't place it")
+      allow(CalendarImporter::LocationResolver).to receive(:new).and_wrap_original do |original, cal, data|
+        data.uid == "problem@example.com" ? unplaceable : original.call(cal, data)
+      end
+
+      expect { described_class.new(calendar, Time.zone.today, true).run }
+        .to change { calendar.events.upcoming.where(uid: "problem@example.com").count }.from(1).to(0)
+      expect(calendar.events.upcoming.pluck(:uid)).to eq(["good@example.com"])
+      expect(calendar.reload.notices).to eq(["Can't place it"])
+    end
   end
 
   describe "generic iCal import" do
@@ -218,18 +263,20 @@ RSpec.describe CalendarImporter::CalendarImporterTask do
         expect(calendar.importer_used).to eq("ical")
 
         created_events = calendar.events
-        expect(created_events.count).to eq(52) # (at time of recording)
+        # The feed's live series is the first Saturday of each month, and a year can span 13 of them
+        expect(created_events.count).to be_between(12, 13)
+        expect(created_events.map(&:dtstart)).to all(satisfy { |time| time.saturday? && time.day <= 7 })
       end
     end
   end
 
   describe "checksum handling" do
     it "checksum date does not change on each import" do
-      VCR.use_cassette("Placecal Hulme & Moss Side Google Cal", allow_playback_repeats: true) do
+      VCR.use_cassette(:generic_webcal_feed, allow_playback_repeats: true) do
         calendar = create(
           :calendar,
-          name: "Placecal Hulme & Moss Side",
-          source: "https://calendar.google.com/calendar/ical/alliscalm.net_u2ktkhtig0b7u9bd9j8re3af2k%40group.calendar.google.com/public/basic.ics",
+          name: "Generic webcal Calendar",
+          source: "webcal://p14-calendars.icloud.com/published/2/MTQ2NzIwNzk1NDE0NjcyMM7jQu_vEJtKcvFoPn3S2FrA6WGkdMmCuNCcP44HV1RjEsev_l3T5lO94XkBevJwb5wd-ayWykRsarVoSJrwZvc",
           strategy: "place"
         )
 
@@ -250,6 +297,102 @@ RSpec.describe CalendarImporter::CalendarImporterTask do
         expect(calendar.last_import_at).not_to eq(calendar.checksum_updated_at)
         expect(calendar.checksum_updated_at).to eq(checksum_date)
       end
+    end
+  end
+
+  describe "TicketSource import" do
+    let(:calendar) do
+      create(:calendar, source: "https://www.ticketsource.co.uk/fairfield-house",
+                        importer_mode: "ticketsource", api_token: "test_key")
+    end
+    let(:dates_url) { "https://api.ticketsource.io/events/e1/dates?page=1&per_page=100" }
+    let(:venues_url) { "https://api.ticketsource.io/events/e1/venues" }
+
+    def json(body)
+      { status: 200, body: body.to_json, headers: { "Content-Type" => "application/json" } }
+    end
+
+    def ts_date(id, day)
+      { "id" => id, "attributes" => { "start" => "2022-11-#{day}T19:00:00+00:00",
+                                      "end" => "2022-11-#{day}T21:00:00+00:00" } }
+    end
+
+    def ts_venue(postcode)
+      { "data" => [{ "id" => "v1", "attributes" => { "name" => "Hall", "address" => { "line_1" => "1 High Street", "postcode" => postcode } } }] }
+    end
+
+    def run_import
+      calendar.update!(calendar_state: "in_worker")
+      described_class.new(calendar, Time.zone.today, false).run
+    end
+
+    def event_postcode
+      calendar.events.sole.address&.postcode
+    end
+
+    before do
+      stub_request(:get, "https://api.ticketsource.io/events?page=1&per_page=100")
+        .to_return(json("data" => [{ "id" => "e1", "attributes" => { "name" => "Show", "public" => true } }]))
+      stub_request(:get, "https://api.ticketsource.io/events/e1/venues").to_return(json("data" => []))
+    end
+
+    it "imports a date added to an event whose listing is unchanged" do
+      stub_request(:get, dates_url).to_return(json("data" => [ts_date("d1", 20)]))
+      run_import
+      expect(calendar.events.count).to eq(1)
+
+      stub_request(:get, dates_url).to_return(json("data" => [ts_date("d1", 20), ts_date("d2", 27)]))
+      run_import
+
+      expect(calendar.events.order(:dtstart).pluck(:uid)).to eq(%w[e1-d1 e1-d2])
+    end
+
+    it "does not reimport when only unused date fields change" do
+      date = ts_date("d1", 20)
+      stub_request(:get, dates_url).to_return(json("data" => [date.deep_merge("attributes" => { "tickets_sold" => 3 })]))
+      run_import
+      checksum = calendar.reload.last_checksum
+      calendar.events.first.update!(summary: "Edited locally")
+
+      stub_request(:get, dates_url).to_return(json("data" => [date.deep_merge("attributes" => { "tickets_sold" => 9 })]))
+      run_import
+
+      expect(calendar.reload.last_checksum).to eq(checksum)
+      expect(calendar.events.pluck(:summary)).to eq(["Edited locally"])
+    end
+
+    it "updates an event's address when only its venue changes" do
+      create(:riverside_ward)
+      create(:oldtown_ward)
+      stub_request(:get, dates_url).to_return(json("data" => [ts_date("d1", 20)]))
+      stub_request(:get, venues_url).to_return(json(ts_venue("ZZMB 1RS")))
+      run_import
+      expect(event_postcode).to eq("ZZMB 1RS")
+
+      stub_request(:get, venues_url).to_return(json(ts_venue("ZZMB 2OT")))
+      run_import
+
+      expect(event_postcode).to eq("ZZMB 2OT")
+    end
+
+    it "keeps the event's address when a venue request fails, and reads the venue on the next import" do
+      allow(CalendarImporter::Parsers::Base).to receive(:sleep)
+      create(:riverside_ward)
+      create(:oldtown_ward)
+      stub_request(:get, dates_url).to_return(json("data" => [ts_date("d1", 20)]))
+      stub_request(:get, venues_url).to_return(json(ts_venue("ZZMB 1RS")))
+      run_import
+
+      checksum = calendar.reload.last_checksum
+      stub_request(:get, venues_url).to_return(status: 500)
+      expect { run_import }.to raise_error(CalendarImporter::Exceptions::InaccessibleFeed)
+      expect(event_postcode).to eq("ZZMB 1RS")
+      expect(calendar.reload.last_checksum).to eq(checksum)
+
+      stub_request(:get, venues_url).to_return(json(ts_venue("ZZMB 2OT")))
+      run_import
+
+      expect(event_postcode).to eq("ZZMB 2OT")
     end
   end
 end

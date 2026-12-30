@@ -8,9 +8,9 @@ class Components::Directory::Hero < Components::Directory::Base
   prop :jump_neighbourhoods, _Interface(:each), default: -> { [] }
 
   def view_template
-    section(class: 'bg-foreground py-10 lg:py-14', style: 'color: var(--color-background)') do
+    section(class: 'bg-foreground text-background py-10 lg:py-14') do
       div(class: 'container-public') do
-        div(class: 'lg:grid lg:grid-cols-[1fr_var(--width-sidebar-lg)] lg:gap-8') do
+        div(class: 'lg:grid lg:grid-cols-sidebar-lg lg:gap-8') do
           render_content
           render_map_placeholder
         end
@@ -23,28 +23,15 @@ class Components::Directory::Hero < Components::Directory::Base
   def render_content
     div(class: 'pb-6 lg:pb-10') do
       h1(class: 'hero-title') { @title }
-      div(class: 'text-base leading-relaxed max-w-(--width-prose) mb-6') { @subtitle } if @subtitle
+      UI::Text(as: :div, measure: :prose, spacing: :lg) { @subtitle } if @subtitle
       render_search if @search_path
       render_jump_links
     end
   end
 
   def render_search
-    form(action: @search_path, method: 'get',
-         class: 'flex items-center bg-background rounded-full p-1 pl-2 max-w-(--width-search-hero) shadow-[0_0_0_2px_rgba(255,255,255,0.2)]') do
-      div(class: 'px-2 text-tertiary') do
-        raw(view_context.icon(:search, size: nil, css_class: 'w-[18px] h-[18px]'))
-      end
-      input(
-        type: 'text', name: 'q',
-        placeholder: t('directory.hero.search_placeholder'),
-        class: 'flex-1 border-0 bg-transparent py-2 text-foreground text-detail outline-none placeholder:text-tertiary'
-      )
-      button(type: 'submit',
-             class: 'bg-primary text-foreground rounded-full px-5 py-2 text-detail font-bold border-0 cursor-pointer hover:bg-primary/80 transition-colors') do
-        plain t('directory.hero.search_button')
-      end
-    end
+    UI::SearchBar(action: @search_path, tone: :light, width: :lg,
+                  placeholder: t('directory.hero.search_placeholder'), button_label: t('directory.hero.search_button'))
   end
 
   def render_jump_links
@@ -55,8 +42,7 @@ class Components::Directory::Hero < Components::Directory::Base
       span(class: 'text-sm') { t('directory.hero.jump_to') }
       links.each do |link|
         a(href: partners_path(neighbourhood: link[:neighbourhood_id]),
-          class: 'font-bold text-detail no-underline hover:underline hover:decoration-primary',
-          style: 'color: inherit') { link[:name] }
+          class: 'font-bold text-detail text-inherit no-underline hover:underline hover:decoration-primary') { link[:name] }
       end
     end
   end
@@ -72,14 +58,7 @@ class Components::Directory::Hero < Components::Directory::Base
   def render_map_placeholder
     div(class: 'hidden lg:block') do
       if @partner_locations.any?
-        div(
-          class: 'rounded-card overflow-hidden h-full',
-          data: {
-            controller: 'cluster-map',
-            cluster_map_markers_value: @partner_locations.to_json,
-            cluster_map_style_url_value: '/map-styles/pink.json'
-          }
-        )
+        div(class: 'rounded-card overflow-hidden h-full') { Directory::ClusterMap(locations: @partner_locations) }
       else
         div(class: 'bg-primary/20 rounded-tl-card h-full min-h-(--height-map-lg) flex items-center justify-center') do
           div(class: 'text-foreground/40 text-sm font-bold') { t('directory.map_coming_soon') }

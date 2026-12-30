@@ -35,7 +35,7 @@ class EmailSubscription < ApplicationRecord
   #   registry default when no row exists
   def self.subscribed?(user, list_key)
     list = EmailList.find!(list_key)
-    row = find_by(user: user, list_key: list.key)
+    row = find_by(user:, list_key: list.key)
     row ? row.subscribed : list.default_subscribed?
   end
 
@@ -63,18 +63,18 @@ class EmailSubscription < ApplicationRecord
     list = EmailList.find!(list_key)
 
     transaction do
-      row = find_or_initialize_by(user: user, list_key: list.key.to_s)
+      row = find_or_initialize_by(user:, list_key: list.key.to_s)
       old_subscribed = row.persisted? ? row.subscribed : nil
       next row if old_subscribed == subscribed
 
-      row.update!(subscribed: subscribed, source: source)
+      row.update!(subscribed:, source:)
       EmailSubscriptionEvent.create!(
-        user: user,
+        user:,
         list_key: list.key.to_s,
-        old_subscribed: old_subscribed,
+        old_subscribed:,
         new_subscribed: subscribed,
-        source: source,
-        actor: actor
+        source:,
+        actor:
       )
       row
     end

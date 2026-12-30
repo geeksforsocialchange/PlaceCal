@@ -11,6 +11,10 @@ class Components::Admin::NeighbourhoodCard < Components::Admin::Base
 
   def view_template
     div(class: 'nested-fields card bg-base-200/50 border border-base-300') do
+      # Without this hidden field, unpersisted rows rendered as cards (e.g. after
+      # a failed save re-renders the form) would submit nothing and be lost (#3356)
+      raw(@form.hidden_field(:neighbourhood_id)) if @form
+
       div(class: 'card-body p-4 gap-3') do
         if @show_header
           h3(class: 'font-semibold flex items-center gap-2') do
@@ -26,10 +30,13 @@ class Components::Admin::NeighbourhoodCard < Components::Admin::Base
           end
 
           if @show_remove && @form
-            nested_form_remove_link(@form, capture { icon(:x, size: '4') },
-                                    class: 'btn btn-ghost btn-sm btn-square text-gray-500 hover:text-error hover:bg-error/10')
+            nested_form_remove_link(@form, 'btn btn-ghost btn-sm btn-square text-gray-500 hover:text-error hover:bg-error/10') do
+              icon(:x, size: '4')
+            end
           end
         end
+
+        yield if block_given?
       end
     end
   end

@@ -1,5 +1,28 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: neighbourhoods
+#
+#  id              :bigint           not null, primary key
+#  ancestry        :string
+#  level           :integer
+#  name            :string
+#  name_abbr       :string
+#  parent_name     :string
+#  partners_count  :integer          default(0), not null
+#  release_date    :datetime
+#  unit            :string           default("ward")
+#  unit_code_key   :string           default("WD19CD")
+#  unit_code_value :string
+#  unit_name       :string
+#
+# Indexes
+#
+#  index_neighbourhoods_on_ancestry        (ancestry)
+#  index_neighbourhoods_on_level           (level)
+#  index_neighbourhoods_on_partners_count  (partners_count)
+#
 require "rails_helper"
 
 RSpec.describe Neighbourhood, type: :model do
@@ -138,27 +161,6 @@ RSpec.describe Neighbourhood, type: :model do
       result = described_class.latest_release
       expect(result.count).to eq(2)
       expect(result.pluck(:name)).to contain_exactly("Current 1", "Current 2")
-    end
-  end
-
-  describe ".find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods" do
-    let!(:latest) do
-      Array.new(3) { |n| create(:neighbourhood, name: "Latest #{n}", release_date: Neighbourhood::LATEST_RELEASE_DATE) }
-    end
-
-    let!(:obsolete) do
-      Array.new(5) { |n| create(:neighbourhood, name: "Obsolete #{n}", release_date: DateTime.new(1990, 1)) }
-    end
-
-    it "finds only latest neighbourhoods when no legacy provided" do
-      result = described_class.find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods(described_class, [])
-      expect(result.count).to eq(3)
-    end
-
-    it "includes specified legacy neighbourhoods" do
-      legacy = [obsolete[0], obsolete[2]]
-      result = described_class.find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods(described_class, legacy)
-      expect(result.count).to eq(5) # 3 latest + 2 legacy
     end
   end
 

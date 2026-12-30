@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module SeedCalendarsAndEvents
+module SeedCalendarsAndEvents # rubocop:disable Metrics/ModuleLength
   module BypassCalendarRemoteChecks
     def check_source_reachable; end
   end
@@ -67,6 +67,47 @@ module SeedCalendarsAndEvents
     { hour: 19, min: 0 }
   ].freeze
 
+  # Stored the way the ICS importer stores Icalendar::Values::Recur; the fortnightly rule still reads as "Weekly".
+  RRULE_TEXTS = %w[FREQ=WEEKLY FREQ=MONTHLY;BYDAY=1SA FREQ=WEEKLY;INTERVAL=2].freeze
+  RRULES = RRULE_TEXTS.map { Icalendar::Values::Recur.new(it).as_json }.freeze
+
+  MEETING_URLS = %w[
+    https://meet.jit.si/placecal-seed-%d
+    https://zoom.us/j/9%09d
+    https://meet.google.com/plc-seed-%03d
+  ].freeze
+
+  # Each calendar imports its own events from a file the dev server serves, so imports succeed and keep them
+  FEEDS_DIR = Rails.public_path.join('seed-feeds')
+
+  def self.feed_url(partner)
+    "http://lvh.me:#{ENV.fetch('PORT', 3000)}/seed-feeds/#{partner.id}.ics"
+  end
+
+  def self.write_feed(partner, events)
+    ics = Icalendar::Calendar.new
+    events.each { |event| ics.add_event(feed_event(event)) }
+    FileUtils.mkdir_p(FEEDS_DIR)
+    File.write(FEEDS_DIR.join("#{partner.id}.ics"), ics.to_ical)
+  end
+
+  def self.feed_event(event)
+    Icalendar::Event.new.tap do |entry|
+      entry.uid = event.uid
+      entry.summary = event.summary
+      entry.description = event.description
+      entry.dtstart = Icalendar::Values::DateTime.new(event.dtstart.utc, tzid: 'UTC')
+      entry.dtend = Icalendar::Values::DateTime.new(event.dtend.utc, tzid: 'UTC')
+      entry.rrule = RRULE_TEXTS[RRULES.index(event.rrule.first)] if event.rrule.present?
+      entry.location = address_text(event.address) if event.address
+      entry.append_custom_property('X-GOOGLE-CONFERENCE', event.online_address.url) if event.online_address
+    end
+  end
+
+  def self.address_text(address)
+    [address.street_address, address.street_address2, address.street_address3, address.city, address.postcode].compact_blank.join(', ')
+  end
+
   def self.run
     $stdout.puts 'Calendars and Events'
 
@@ -74,15 +115,14 @@ module SeedCalendarsAndEvents
     event_count = 0
 
     Partner.find_each.with_index do |partner, partner_idx|
-      # Skip if this partner already has a calendar
       next if Calendar.exists?(organiser: partner)
 
       calendar = Calendar.new(
         name: "#{partner.name} Calendar",
         organiser: partner,
-        source: "https://example.com/cal/#{partner.id}",
+        source: feed_url(partner),
         calendar_state: 'idle',
-        strategy: 'no_location'
+        strategy: 'event'
       )
       calendar.extend BypassCalendarRemoteChecks
       calendar.save!
@@ -90,7 +130,7 @@ module SeedCalendarsAndEvents
       # Each partner gets 3-10 events
       num_events = 3 + (partner_idx % 8)
 
-      num_events.times do |i|
+      events = Array.new(num_events) do |i|
         # Mix of past and future dates, starting from 2 days ago
         day_offset = case i
                      when 0 then -rand(7..30)           # past month
@@ -101,17 +141,24 @@ module SeedCalendarsAndEvents
         time = EVENT_TIMES[(partner_idx + i) % EVENT_TIMES.length]
         title = EVENT_TITLES[(partner_idx + i) % EVENT_TITLES.length]
 
+        start = (today + day_offset.days).to_datetime.change(hour: time[:hour], min: time[:min])
+        k = partner_idx + i
+        # Odd multiples of 5 are online only; repeating online events (multiples of 20) keep their address.
+        online = (k % 5).zero?
+        online_address = OnlineAddress.find_or_create_by!(url: format(MEETING_URLS[(k / 5) % MEETING_URLS.length], k), link_type: :direct) if online
         Event.create!(
-          uid: "seed_event_#{partner.id}_#{i}",
-          summary: title,
+          uid: "seed_event_#{partner.id}_#{i}", summary: title,
           description: "#{title} at #{partner.name}. Everyone welcome!",
-          dtstart: (today + day_offset.days).to_datetime.change(hour: time[:hour], min: time[:min]),
+          dtstart: start, dtend: start + 90.minutes,
           organiser: partner,
-          calendar: calendar,
-          address: partner.address
+          calendar:,
+          address: online && k % 10 == 5 ? nil : partner.address,
+          online_address:,
+          rrule: (k % 4).zero? ? [RRULES[(k / 4) % RRULES.length]] : nil
         )
-        event_count += 1
       end
+      write_feed(partner, events)
+      event_count += events.size
 
       $stdout.puts "  #{partner.name}: #{num_events} events"
     end

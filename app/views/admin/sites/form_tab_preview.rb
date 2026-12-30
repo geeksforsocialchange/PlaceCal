@@ -21,7 +21,7 @@ class Views::Admin::Sites::FormTabPreview < Views::Admin::Base
   private
 
   def render_partners_section(site)
-    site_partners = PartnersQuery.new(site: site).call
+    site_partners = PartnersQuery.new(site:).call
 
     div(class: 'mb-8') do
       h3(class: 'text-lg font-bold mb-1 flex items-center gap-2') do
@@ -71,7 +71,7 @@ class Views::Admin::Sites::FormTabPreview < Views::Admin::Base
   def render_partner_row(partner)
     tr do
       td do
-        link_to(edit_admin_partner_path(partner), class: 'link link-hover text-placecal-orange font-medium') do
+        link_to(edit_admin_partner_path(partner), class: 'inline-block py-1 link link-hover text-placecal-orange-dark font-medium') do
           plain partner.name
         end
         span(class: 'badge badge-error badge-xs ml-1') { t('admin.labels.hidden') } if partner.hidden
@@ -82,7 +82,7 @@ class Views::Admin::Sites::FormTabPreview < Views::Admin::Base
   end
 
   def render_events_section(site)
-    site_events = EventsQuery.new(site: site).scope.upcoming.where(dtstart: ..30.days.from_now).order(:dtstart)
+    site_events = EventsQuery.new(site:).scope.upcoming.where(dtstart: ..30.days.from_now).order(:dtstart)
 
     div do
       h3(class: 'text-lg font-bold mb-1 flex items-center gap-2') do
@@ -142,14 +142,14 @@ class Views::Admin::Sites::FormTabPreview < Views::Admin::Base
         if event.organiser
           link_to(truncate(event.organiser.name, length: 25),
                   edit_admin_partner_path(event.organiser),
-                  class: 'link text-placecal-orange hover:text-orange-600 text-sm')
+                  class: 'link text-placecal-orange-dark hover:text-orange-800 text-sm')
         end
       end
       td do
         if event.calendar
           link_to(truncate(event.calendar.name, length: 20),
                   edit_admin_calendar_path(event.calendar),
-                  class: 'link text-placecal-orange hover:text-orange-600 text-sm')
+                  class: 'link text-placecal-orange-dark hover:text-orange-800 text-sm')
         end
       end
     end

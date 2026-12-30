@@ -139,6 +139,41 @@ RSpec.describe "Directory Partners", type: :request do
       expect(response).to be_successful
     end
 
+    it "links partnerships in the sidebar to the partner's page on the site's subdomain" do
+      site = create(:site, is_published: true)
+      site.neighbourhoods << partner.address.neighbourhood
+
+      get partner_url(partner, host: "lvh.me")
+
+      expect(response.body).to include(%(href="https://#{site.slug}.placecal.org/partners/#{partner.slug}"))
+    end
+
+    it "links partnerships in the sidebar to the partner's page on the site's own domain" do
+      serve_hosts("placecal.org", "*.placecal.org", "transdimension.uk")
+      served = create(:site, is_published: true, domain: "transdimension.uk")
+      external = create(:site, is_published: true, domain: "fruitsaladevents.co.uk")
+      [served, external].each { |site| site.neighbourhoods << partner.address.neighbourhood }
+
+      get partner_url(partner, host: "lvh.me")
+
+      expect(response.body).to include(%(href="https://transdimension.uk/partners/#{partner.slug}"))
+      expect(response.body).to include(%(href="https://fruitsaladevents.co.uk/partners/#{partner.id}"))
+    end
+
+    it "lists a tag-only partnership site the partner belongs to" do
+      partnership = create(:partnership)
+      tag_only_site = create(:site, is_published: true, name: "Tag Only Partnership")
+      tag_only_site.tags << partnership
+      partner.tags << partnership
+
+      get partner_url(partner, host: "lvh.me")
+
+      # A partnership site picks its partners by tag alone (#3368 D7, D24), so
+      # it has no neighbourhoods to be found through.
+      expect(tag_only_site.neighbourhoods).to be_empty
+      expect(response.body).to include("Tag Only Partnership")
+    end
+
     it "displays partner name in hero" do
       get partner_url(partner, host: "lvh.me")
       expect(response.body).to include(partner.name)
@@ -159,7 +194,7 @@ RSpec.describe "Directory Partners", type: :request do
       bare = create(:partner,
                     address: create(:address, neighbourhood: ward),
                     public_email: nil, public_phone: nil, url: nil,
-                    twitter_handle: nil, facebook_link: nil, instagram_handle: nil)
+                    social_links: [])
       get partner_url(bare, host: "lvh.me")
       expect(response.body).not_to include("tel:0161")
     end
@@ -200,7 +235,7 @@ RSpec.describe "Directory Partners", type: :request do
         12.times do |i|
           create(:event,
                  dtstart: (i + 1).days.from_now,
-                 calendar: calendar,
+                 calendar:,
                  organiser: partner)
         end
       end

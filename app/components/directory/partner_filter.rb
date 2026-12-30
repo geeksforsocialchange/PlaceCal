@@ -12,18 +12,25 @@ class Components::Directory::PartnerFilter < Components::Directory::Base
   prop :selected_neighbourhood, _Nilable(String), default: nil
 
   def view_template
-    # text-sm on the form so buttons/inputs (which an unlayered `font-size:100%`
-    # reset pins to the base size) inherit the same size as the native selects.
-    form(action: partners_path, method: 'get',
-         class: 'bg-home-background-3 rounded-card p-4 mb-4 text-sm') do
-      div(class: 'flex flex-wrap lg:flex-nowrap gap-3 items-end') do
-        render_search_field
-        Directory::CustomSelect(name: 'category', label_text: t('directory.filters.category'), default_label: t('directory.filters.all_categories'), options: @categories, selected: @selected_category) if @categories.any?
-        Directory::CustomSelect(name: 'partnership', label_text: t('directory.filters.partnership'), default_label: t('directory.filters.all_partnerships'), options: @partnerships_list, selected: @selected_partnership) if @partnerships_list.any?
-      end
-      div(class: 'flex flex-wrap gap-3 items-end mt-3') do
-        Directory::NeighbourhoodCascade(tree: @neighbourhoods_tree, selected: @selected_neighbourhood, label_text: t('directory.filters.neighbourhood')) if @neighbourhoods_tree.any?
-        render_buttons
+    UI::Card(variant: :panel, padding: :sm, tag: :form, action: partners_path, method: 'get') do
+      div(class: 'text-sm') do
+        UI::Stack(gap: :sm_md) do
+          UI::Cluster(gap: :sm_md, align: :end, nowrap_from: :lg) do
+            render_search_field
+            if @categories.any?
+              UI::Select(name: 'category', label_text: t('directory.filters.category'),
+                         default_label: t('directory.filters.all_categories'), options: @categories, selected: @selected_category)
+            end
+            if @partnerships_list.any?
+              UI::Select(name: 'partnership', label_text: t('directory.filters.partnership'),
+                         default_label: t('directory.filters.all_partnerships'), options: @partnerships_list, selected: @selected_partnership)
+            end
+          end
+          UI::Cluster(gap: :sm_md, align: :end) do
+            Directory::NeighbourhoodCascade(tree: @neighbourhoods_tree, selected: @selected_neighbourhood, label_text: t('directory.filters.neighbourhood')) if @neighbourhoods_tree.any?
+            render_buttons
+          end
+        end
       end
     end
   end
@@ -33,28 +40,15 @@ class Components::Directory::PartnerFilter < Components::Directory::Base
   def render_search_field
     # Full width on its own line when wrapped, so Category and Partnership get a
     # roomy half each instead of three cramped columns; shares the row on lg.
-    div(class: 'flex-1 basis-full lg:basis-auto min-w-35') do
-      label(for: 'q', class: 'block allcaps-label text-tertiary mb-1') { t('directory.filters.search') }
-      input(
-        type: 'text', name: 'q', id: 'q', value: @query,
-        placeholder: t('directory.filters.search_placeholder'),
-        class: 'w-full h-[42px] border-2 border-rules rounded-sm px-4 text-sm bg-background text-foreground outline-none focus:border-foreground transition-colors'
-      )
+    UI::Field(label: t('directory.filters.search'), id: 'q', class: 'flex-1 basis-full lg:basis-auto min-w-35') do
+      UI::Input(name: 'q', id: 'q', value: @query, placeholder: t('directory.filters.search_placeholder'))
     end
   end
 
   def render_buttons
-    div(class: 'flex gap-2 items-end') do
-      button(type: 'submit',
-             class: 'inline-flex items-center justify-center h-[42px] bg-foreground text-background rounded-sm px-5 text-sm font-bold border-2 border-foreground cursor-pointer hover:bg-tertiary hover:border-tertiary transition-colors') do
-        plain t('directory.filters.apply')
-      end
-      if any_filter_active?
-        a(href: partners_path,
-          class: 'with-no-sass inline-flex items-center justify-center h-[42px] rounded-sm px-4 text-sm font-bold bg-background text-foreground border-2 border-foreground no-underline hover:bg-foreground hover:text-background transition-colors') do
-          plain t('directory.filters.clear')
-        end
-      end
+    UI::Cluster(gap: :sm, align: :end, wrap: false) do
+      UI::Button(variant: :dark, size: :sm, shape: :field, type: 'submit') { t('directory.filters.apply') }
+      UI::Button(variant: :dark_outline, size: :sm, shape: :field, href: partners_path) { t('directory.filters.clear') } if any_filter_active?
     end
   end
 

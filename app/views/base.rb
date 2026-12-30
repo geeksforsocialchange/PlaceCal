@@ -35,9 +35,33 @@ class Views::Base < Phlex::HTML
   register_value_helper :current_user
   register_value_helper :policy
 
-  # I18n translate helper
-  def t(key, **)
-    I18n.t(key, **)
+  # I18n translate helper, theme-aware (PlaceCal::ThemeTranslation)
+  include PlaceCal::ThemeTranslation
+  # theme_scope and part (doc/extensions.md, "Styling hooks")
+  include PlaceCal::Theming::Hooks
+  include Components::SidebarHeading
+
+  # Optional heading between a listing page's hero and its filters, for example
+  # "All partners" (#3368). Core ships the locale key empty, so nothing renders
+  # unless a theme overrides `<ns>.index.list_heading`.
+  def list_heading(key)
+    text = t(key)
+    h2(**part(:list_heading)) { text } if text.present?
+  end
+
+  # For a turbo frame that reloads its own filters; results_status goes after the frame, since themes style it by its preceding sibling.
+  def results_frame_attributes(status_id, data: {})
+    { class: 'focus:outline-none',
+      data: data.merge(controller: 'results-frame', results_frame_status_value: status_id,
+                       action: 'focusin->results-frame#remember turbo:frame-load->results-frame#loaded') }
+  end
+
+  def results_status(id)
+    div(id:, role: 'status', class: 'sr-only')
+  end
+
+  def results_summary(text)
+    span(hidden: true, data: { results_frame_target: 'summary' }) { text }
   end
 
   if Rails.env.development?

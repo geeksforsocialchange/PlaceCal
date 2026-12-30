@@ -36,7 +36,7 @@ class PartnerDigestMailerPreview < ActionMailer::Preview
     events = Array.new(3) do |i|
       Event.new(id: i + 1, summary: "Friendly community event #{i + 1}", dtstart: (i + 1).days.from_now)
     end
-    PartnerDigest::Section.new(partner: partner, status: :healthy, last_import_at: 2.days.ago,
+    PartnerDigest::Section.new(partner:, status: :healthy, last_import_at: 2.days.ago,
                                upcoming_events: events, failing_calendars: [])
   end
 
@@ -44,14 +44,14 @@ class PartnerDigestMailerPreview < ActionMailer::Preview
     partner = Partner.new(id: 2, name: "Oldtown Library")
     calendar = Calendar.new(id: 1, name: "Library events", calendar_state: :error,
                             critical_error: "Connection refused")
-    PartnerDigest::Section.new(partner: partner, status: :failing, last_import_at: nil,
+    PartnerDigest::Section.new(partner:, status: :failing, last_import_at: nil,
                                upcoming_events: [], failing_calendars: [calendar])
   end
 
   def no_calendar_section
     partner = Partner.new(id: 3, name: "Greenfield Youth Centre")
     event = Event.new(id: 99, summary: "Hand-added open day", dtstart: 10.days.from_now)
-    PartnerDigest::Section.new(partner: partner, status: :no_calendar, last_import_at: nil,
+    PartnerDigest::Section.new(partner:, status: :no_calendar, last_import_at: nil,
                                upcoming_events: [event], failing_calendars: [])
   end
 end

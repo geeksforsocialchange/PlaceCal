@@ -144,8 +144,6 @@ export default class extends Controller {
 				this.showSelect(target);
 				this.populateSelect(target, data, this.getPlaceholder(level));
 				target.value = data[0].id;
-				// Visual hint that it was auto-selected
-				target.parentElement.classList.add("opacity-60");
 				this.updateOutput(data[0].id);
 
 				// Load next level from the parent scope, not the auto-selected item.
@@ -153,11 +151,16 @@ export default class extends Controller {
 				// descendants of the auto-selected item (e.g., Manchester is a direct
 				// child of North West, not Lancashire, but Lancashire is auto-selected
 				// as the only county).
-				await this.loadLevel(level - 1, parentId);
+				//
+				// At the top level there is no parent scope (parentId is null): the
+				// children endpoint would then return top-level roots instead of the
+				// auto-selected country's children, dead-ending every level below it.
+				// Fall back to the auto-selected id so the cascade can continue — this
+				// is what left the picker unusable whenever there was a single country.
+				await this.loadLevel(level - 1, parentId || data[0].id);
 			} else {
 				// Multiple options: show the dropdown
 				this.showSelect(target);
-				target.parentElement.classList.remove("opacity-60");
 				this.populateSelect(target, data, this.getPlaceholder(level));
 				// Add a "skip" option so users can bypass this optional level
 				// (e.g., select a district without picking a county first).
@@ -228,7 +231,6 @@ export default class extends Controller {
 		// Remove auto-select styling if user manually selected
 		const target = this.getTargetForLevel(level);
 		if (target) {
-			target.parentElement.classList.remove("opacity-60");
 		}
 
 		// Load children for the next level down
@@ -268,7 +270,6 @@ export default class extends Controller {
 	clearSelect(select, placeholder = "Select...") {
 		select.innerHTML = `<option value="">${placeholder}</option>`;
 		select.disabled = true;
-		select.parentElement.classList.remove("opacity-60");
 	}
 
 	// Clear all levels below the given level

@@ -6,28 +6,26 @@ class Components::Directory::Paginator < Components::Directory::Base
   def view_template
     return unless @pagy.pages > 1
 
-    nav(class: 'flex items-center justify-center gap-1 py-6', aria_label: t('directory.aria.pagination')) do
-      render_prev
-      render_pages
-      render_next
+    nav(class: 'py-6', aria_label: t('directory.aria.pagination')) do
+      UI::Cluster(gap: :xs, justify: :center, wrap: false) do
+        render_prev
+        render_pages
+        render_next
+      end
     end
   end
 
   private
 
   def render_prev
-    if @pagy.previous
-      a(href: pagy_url(@pagy.previous), class: pill_class) { safe('&larr;') }
-    else
-      span(class: "#{pill_class} opacity-30 pointer-events-none") { safe('&larr;') }
+    UI::Pill(variant: :page, href: (pagy_url(@pagy.previous) if @pagy.previous), disabled: !@pagy.previous) do
+      show_say('←', t('directory.aria.previous_page'))
     end
   end
 
   def render_next
-    if @pagy.next
-      a(href: pagy_url(@pagy.next), class: pill_class) { safe('&rarr;') }
-    else
-      span(class: "#{pill_class} opacity-30 pointer-events-none") { safe('&rarr;') }
+    UI::Pill(variant: :page, href: (pagy_url(@pagy.next) if @pagy.next), disabled: !@pagy.next) do
+      show_say('→', t('directory.aria.next_page'))
     end
   end
 
@@ -35,10 +33,8 @@ class Components::Directory::Paginator < Components::Directory::Base
     page_numbers.each do |item|
       if item == :gap
         span(class: 'px-1 text-tertiary') { plain '...' }
-      elsif item == @pagy.page
-        span(class: active_pill_class) { plain item.to_s }
       else
-        a(href: pagy_url(item), class: pill_class) { plain item.to_s }
+        UI::Pill(variant: :page, href: pagy_url(item), selected: item == @pagy.page) { plain item.to_s }
       end
     end
   end
@@ -60,14 +56,6 @@ class Components::Directory::Paginator < Components::Directory::Base
       result << p
     end
     result
-  end
-
-  def pill_class
-    'paginator-pill'
-  end
-
-  def active_pill_class
-    'paginator-pill--active'
   end
 
   def pagy_url(page)

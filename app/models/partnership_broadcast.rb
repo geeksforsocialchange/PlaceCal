@@ -30,7 +30,7 @@ class PartnershipBroadcast < ApplicationRecord
   # One broadcast per partnership per day, initially
   def enforce_daily_cap
     return if partnership.blank?
-    return unless self.class.where(partnership: partnership)
+    return unless self.class.where(partnership:)
                       .exists?(created_at: DAILY_CAP_WINDOW.ago..)
 
     errors.add(:base, :daily_cap)

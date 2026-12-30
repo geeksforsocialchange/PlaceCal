@@ -15,7 +15,6 @@ To run PlaceCal locally you will need to install the following dependencies:
 - [Node.js](https://nodejs.org/en/download) (see `.node-version`) & (optional) [nvm](https://github.com/nvm-sh/nvm) to manage it
 - [Yarn 1.x](https://classic.yarnpkg.com/lang/en/)
 - [ImageMagick](https://imagemagick.org/index.php) for image manipulation
-- [Graphviz](https://voormedia.github.io/rails-erd/install.html) for documentation diagrams
 - [Chrome/Chromium](https://www.chromium.org/chromium-projects/) for system tests along with a matching version of [Chromedriver](https://chromedriver.chromium.org/)
 
 ## Quickstart
@@ -37,6 +36,10 @@ bin/setup
 ```
 
 This will install dependencies, create the database, and seed it with development data.
+
+Ruby and Node updates arrive together in one Renovate PR on the first of each month. After you pull or switch branches, git hooks run `bin/sync-deps`, which installs a new Ruby with rbenv, then gems and node packages, whenever `.ruby-version` or a lockfile has changed. In a new git worktree, run `bin/sync-deps` once yourself, because the hooks only exist after its first `yarn install`.
+
+`bin/ruby-update` installs the Ruby in `.ruby-version`, runs `bin/setup`, then removes older patch versions of that Ruby (0.5 to 1GB each) unless another project next to this one uses them.
 
 - **Login**: `root@placecal.org` / `password`
 
@@ -131,6 +134,8 @@ Further documentation for PlaceCal is in the [PlaceCal Handbook](https://handboo
 
 The developer Procfile will load a `yard` language server, this is visible at `http://localhost:8808`.
 
+The [database schema diagram](doc/erd.md) shows the models and how they relate. It is a [Mermaid](https://mermaid.js.org/) entity-relationship diagram, which GitHub renders in `doc/erd.md`; the raw diagram is in `doc/erd.mmd`. `bin/rails erd` writes both files (configured in `.erdconfig`), and in development they are regenerated after every `db:migrate` and `db:rollback`. Commit them with the migration that changes them.
+
 If you are working with the code and are completely lost you can also try the [GFSC discord server](http://discord.gfsc.studio) where you can prod a human for answers.
 
 ### Folder structure
@@ -166,7 +171,6 @@ If you are working with the code and are completely lost you can also try the [G
 │   ├── validators              # Custom validators (e.g. postcode)
 │   └── views
 │       ├── admin               # Admin area
-│       ├── collections         # Deprecated feature to create arbitrary event collections
 │       ├── devise              # Authentication
 │       ├── events              # Event indexes and show page
 │       ├── join_mailer         # Templates for creating accounts
@@ -242,33 +246,26 @@ PlaceCal includes optional support for AI coding assistants. We're tool-agnostic
 
 **Note:** This is a legacy codebase with significant tech debt. AI assistants can help navigate and improve it, but expect some rough edges.
 
+### What's Included
+
+Two layers, both tracked in the repo as plain markdown:
+
+- **Context** — `AGENTS.md` and `doc/ai/` (`context.md` plus per-domain guidance in `doc/ai/prompts/`). Loaded automatically by Claude Code / Cursor; point other assistants at `AGENTS.md` and `doc/ai/context.md`.
+- **Plugins** — `doc/ai/plugins/` holds vendored, PlaceCal-adapted Claude Code plugins (a `better-stimulus` agent and a `rails-hotwire-driver` skill for verifying changes against the running dev server). See `doc/ai/plugins/README.md`.
+
 ### Setup
 
 ```sh
 bin/setup-ai
 ```
 
-This enables the optional `:ai` gem group and installs dependencies.
-
-### What's Included
-
-- `AGENTS.md` - Context file for AI assistants
-- `doc/ai/` - Agent configuration and prompts
-- `agents-swarm.yml` - Multi-agent swarm configuration
-
-### Using with Different Tools
-
-The configuration is designed to be adaptable:
-
-- **Claude Code / Cursor**: Uses `AGENTS.md` for context automatically
-- **Other assistants**: Point them at `AGENTS.md` and `doc/ai/context.md`
-- **Swarm-based tools**: Use `agents-swarm.yml` for multi-agent setups
+This symlinks the plugins from `doc/ai/plugins/` into your local (gitignored) `.claude/` and registers the RuboCop auto-correct hook in `.claude/settings.json` (your `settings.local.json` is left untouched). It's idempotent — re-run it any time. No gems are installed by this script; the assistant tooling is plain markdown + scripts.
 
 ### Disabling
 
 ```sh
-bundle config unset --local with
-bundle install
+rm -f .claude/agents/better-stimulus.md
+rm -f .claude/skills/rails-hotwire-driver
 ```
 
 ## Donations

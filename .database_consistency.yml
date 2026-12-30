@@ -2,15 +2,8 @@
 # https://github.com/djezzzl/database_consistency
 
 # Exclude models that don't have corresponding tables (HABTM join tables)
-CollectionEvent:
-  enabled: false # This is a HABTM join table (collections_events), not a standalone model
-
 SitesSupporter:
   enabled: false # This is a HABTM join table (sites_supporters), not a standalone model
-
-# OrganisationRelationship table exists but has no model - may be legacy/unused
-OrganisationRelationship:
-  enabled: false
 
 # User model - Devise manages these token uniqueness constraints
 User:
@@ -57,11 +50,6 @@ EmailSubscriptionEvent:
     ThreeStateBooleanChecker:
       enabled: false
 
-# Site model - sites_neighbourhood is the join table, not a direct association
-Site:
-  sites_neighbourhood:
-    enabled: false # This is a join table, indexed properly
-
 # Neighbourhood model - addresses can exist without a neighbourhood
 Neighbourhood:
   addresses:
@@ -72,6 +60,9 @@ Event:
   index_events_unique_per_calendar:
     UniqueIndexChecker:
       enabled: false # Intentional: enforced by DB constraint + rescue in EventResolver
+  sold_out:
+    ThreeStateBooleanChecker:
+      enabled: false # Intentional: nil means the source doesn't say whether the event is sold out
 
 # Foreign key cascade checks - we use model-level dependent options,
 # not database-level cascades, for safer application-level control
@@ -85,5 +76,16 @@ Address:
     ForeignKeyCascadeChecker:
       enabled: false # Using model-level dependent: :nullify
   partners:
+    ForeignKeyCascadeChecker:
+      enabled: false # Using model-level dependent: :nullify
+
+Partner:
+  children:
+    ForeignKeyCascadeChecker:
+      enabled: false # Using model-level dependent: :nullify
+  hosted_calendars:
+    ForeignKeyCascadeChecker:
+      enabled: false # Using model-level dependent: :nullify, after a before_destroy check
+  hosted_events:
     ForeignKeyCascadeChecker:
       enabled: false # Using model-level dependent: :nullify

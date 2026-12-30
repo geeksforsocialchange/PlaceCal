@@ -1,5 +1,19 @@
 # frozen_string_literal: true
 
+module EventTaskHelpers
+  module_function
+
+  def to_boolean(value)
+    ActiveModel::Type::Boolean.new.cast(value)
+  end
+
+  def to_date(value)
+    return Date.current.beginning_of_day if value.blank?
+
+    Date.parse(value)
+  end
+end
+
 namespace :events do
   # rails events:import_all_calendars
   #
@@ -18,16 +32,16 @@ namespace :events do
   #
   desc 'import events from the CLI process'
   task :import_all_calendars, %i[force_import from silence_db_exceptions] => [:environment] do |_t, args|
-    force_import = to_boolean(args[:force_import])
-    from = to_date(args[:from])
-    silence_db_exceptions = to_boolean(args[:silence_db_exceptions])
+    force_import = EventTaskHelpers.to_boolean(args[:force_import])
+    from = EventTaskHelpers.to_date(args[:from])
+    silence_db_exceptions = EventTaskHelpers.to_boolean(args[:silence_db_exceptions])
 
     puts "Importing all events. force_import=#{force_import}, from=#{from}, silence_db_exceptions=#{silence_db_exceptions}"
     puts "Running in '#{Rails.env}' environment"
 
     Calendar.find_each do |calendar|
-      calendar.update calendar_state: :in_queue
-      CalendarImporterJob.perform_now calendar.id, from, force_import, silence_db_exceptions
+      calendar.update calendar_state: :in_queue, import_job_id: nil
+      CalendarImporterJob.perform_now calendar.id, from, force_import, silence_db_exceptions:
 
     rescue StandardError => e
       puts "\n"
@@ -52,10 +66,11 @@ namespace :events do
   #
   desc 'import a specific calendar from a given date'
   task :import_calendar, %i[calendar_id from force_import] => [:environment] do |_t, args|
-    from = args[:from] ? to_date(args[:from]) : Date.current.beginning_of_day
+    from = args[:from] ? EventTaskHelpers.to_date(args[:from]) : Date.current.beginning_of_day
     calendar_id = args[:calendar_id]
-    force_import = args[:force_import] ? to_boolean(args[:force_import]) : true
+    force_import = args[:force_import] ? EventTaskHelpers.to_boolean(args[:force_import]) : true
 
+    Calendar.find(calendar_id).update calendar_state: :in_queue, import_job_id: nil
     CalendarImporterJob.perform_now calendar_id, from, force_import
   rescue StandardError => e
     backtrace = e.backtrace[...6]
@@ -67,10 +82,10 @@ namespace :events do
 
   desc 'scan for calendars to send to the importer worker'
   task :scan_for_calendars_needing_import, %i[force_import from] => [:environment] do |_t, args|
-    force_import = to_boolean(args[:force_import])
-    from = to_date(args[:from])
+    force_import = EventTaskHelpers.to_boolean(args[:force_import])
+    from = EventTaskHelpers.to_date(args[:from])
 
-    Calendar.queue_all_for_import!(force: force_import, from: from)
+    Calendar.queue_all_for_import!(force: force_import, from:)
   end
 
   desc 'empty the papertrail table for calendars'
@@ -78,17 +93,14 @@ namespace :events do
     PaperTrail::Version.all.delete_all
   end
 
-  desc 'Remove duplicate events (same uid, dtstart, dtend, calendar_id)'
-  task deduplicate: :environment do
-    deleted = Event.deduplicate!
+  # e.g. rails "events:unlisted_venues[20,csv]"
+  desc 'list the busiest venues of upcoming events that match no partner (read only)'
+  task :unlisted_venues, %i[limit format] => :environment do |_t, args|
+    format = args[:format].presence || 'text'
+    abort 'format must be text or csv' unless %w[text csv].include?(format)
 
-    if deleted.positive?
-      msg = "events:deduplicate removed #{deleted} duplicate event rows"
-      puts msg
-      Appsignal.send_error(StandardError.new(msg)) if defined?(Appsignal)
-    else
-      puts 'No duplicate events found'
-    end
+    report = UnlistedVenuesReport.new(limit: args[:limit])
+    puts format == 'csv' ? report.to_csv : report.to_text
   end
 
   desc 'clean up OnlineAddresses'
@@ -101,17 +113,5 @@ namespace :events do
 
     # TODO: For all ICS calendars, check their events and refresh their online event data
     # Currently it is impossible to do this because we don't know what parser an Event used after the fact :(
-  end
-
-  private
-
-  def to_boolean(value)
-    (@boolean ||= ActiveModel::Type::Boolean.new).cast value
-  end
-
-  def to_date(value)
-    return Date.current.beginning_of_day if value.blank?
-
-    Date.parse value
   end
 end

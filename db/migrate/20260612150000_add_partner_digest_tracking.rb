@@ -9,6 +9,7 @@ class AddPartnerDigestTracking < ActiveRecord::Migration[8.1]
     # surfaced in the admin partner index as a staleness indicator
     add_column :partners, :info_confirmed_at, :datetime
     add_column :partners, :info_confirmed_source, :string
-    add_reference :partners, :info_confirmed_by, foreign_key: { to_table: :users }
+    # Partners is a few hundred rows, so the brief lock is fine
+    safety_assured { add_reference :partners, :info_confirmed_by, foreign_key: { to_table: :users } }
   end
 end

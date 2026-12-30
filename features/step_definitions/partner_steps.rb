@@ -3,13 +3,13 @@
 # Step definitions for partner management
 
 Given("there is a partner called {string}") do |name|
-  @partner = create(:partner, name: name)
+  @partner = create(:partner, name:)
 end
 
 Given("there is a partner called {string} in {string}") do |name, ward_name|
   ward = Neighbourhood.find_by(name: ward_name) || create(:neighbourhood, name: ward_name)
   address = create(:address, neighbourhood: ward)
-  @partner = create(:partner, name: name, address: address)
+  @partner = create(:partner, name:, address:)
 end
 
 Given("the following partners exist:") do |table|
@@ -31,7 +31,10 @@ When("I create a new partner with name {string}") do |name|
   await_datatables
   click_link "Add Partner"
 
-  # Step 1: Name - wizard form uses partner_wizard controller
+  # Step 1: Name - wizard form uses partner_wizard controller.
+  # Wait for the controller to connect: a Continue click before connect is
+  # dropped (no Stimulus action listener yet) and the step never advances.
+  wait_for_wizard
   fill_in "partner_name", with: name
 
   # Wait for name validation debounce to complete and enable Continue button
@@ -84,7 +87,7 @@ Then("I should see the partner {string} in the list") do |name|
 end
 
 Then("the partner {string} should have summary {string}") do |name, summary|
-  partner = Partner.find_by(name: name)
+  partner = Partner.find_by(name:)
   expect(partner.summary).to eq(summary)
 end
 
@@ -99,7 +102,7 @@ end
 
 When("I visit the partner page for {string}") do |name|
   create_default_site
-  partner = Partner.find_by(name: name)
+  partner = Partner.find_by(name:)
   visit "/partners/#{partner.slug}"
 end
 
@@ -108,6 +111,6 @@ Then("I should see a paginator") do
 end
 
 Then("I should still be on the partner page for {string}") do |name|
-  partner = Partner.find_by(name: name)
+  partner = Partner.find_by(name:)
   expect(current_path).to include("/partners/#{partner.slug}")
 end

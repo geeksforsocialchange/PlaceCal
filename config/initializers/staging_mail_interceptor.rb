@@ -11,14 +11,15 @@ class StagingMailInterceptor
   FALLBACK = ENV.fetch('STAGING_MAIL_FALLBACK', 'support@placecal.org')
 
   def self.delivering_email(message)
+    message.cc = Array(message.cc).select { |address| allowed?(address) }.presence
+    message.bcc = Array(message.bcc).select { |address| allowed?(address) }.presence
+
     original = Array(message.to)
     safe = original.select { |address| allowed?(address) }
-    return if safe == original
+    return if safe == original && safe.any?
 
     message.header['X-Original-To'] = original.join(', ')
     message.to = safe.presence || [FALLBACK]
-    message.cc = Array(message.cc).select { |address| allowed?(address) }.presence
-    message.bcc = Array(message.bcc).select { |address| allowed?(address) }.presence
   end
 
   def self.allowed?(address)

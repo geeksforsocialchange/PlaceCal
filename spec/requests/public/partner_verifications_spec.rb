@@ -12,7 +12,7 @@ RSpec.describe "Partner verifications", type: :request do
 
   describe "GET /verify-partner" do
     it "shows the landing page without verifying anything" do
-      get partner_verification_url(host: host, token: token)
+      get partner_verification_url(host:, token:)
 
       expect(response).to be_successful
       expect(response.body).to include("Dalston Community Cafe")
@@ -21,7 +21,7 @@ RSpec.describe "Partner verifications", type: :request do
     end
 
     it "renders the expired page for an invalid token" do
-      get partner_verification_url(host: host, token: "nonsense")
+      get partner_verification_url(host:, token: "nonsense")
 
       expect(response).to have_http_status(:gone)
     end
@@ -29,7 +29,7 @@ RSpec.describe "Partner verifications", type: :request do
 
   describe "POST /verify-partner" do
     it "publishes the partner and records consent" do
-      post partner_verification_url(host: host), params: { token: token }
+      post partner_verification_url(host:), params: { token: }
 
       expect(response).to be_successful
       partner.reload
@@ -39,15 +39,15 @@ RSpec.describe "Partner verifications", type: :request do
     end
 
     it "is idempotent: verifying twice records consent once" do
-      post partner_verification_url(host: host), params: { token: token }
+      post partner_verification_url(host:), params: { token: }
 
-      expect { post partner_verification_url(host: host), params: { token: token } }
+      expect { post partner_verification_url(host:), params: { token: } }
         .not_to change(PartnerConsent, :count)
       expect(response).to be_successful
     end
 
     it "does nothing with an invalid token" do
-      post partner_verification_url(host: host), params: { token: "nonsense" }
+      post partner_verification_url(host:), params: { token: "nonsense" }
 
       expect(response).to have_http_status(:gone)
       expect(partner.reload.verified_at).to be_nil
@@ -56,7 +56,7 @@ RSpec.describe "Partner verifications", type: :request do
     it "records consent but does not unhide a partner hidden by a moderator" do
       partner.update!(hidden_reason: "Duplicate of another listing")
 
-      post partner_verification_url(host: host), params: { token: token }
+      post partner_verification_url(host:), params: { token: }
 
       partner.reload
       expect(partner.verified_at).to be_present

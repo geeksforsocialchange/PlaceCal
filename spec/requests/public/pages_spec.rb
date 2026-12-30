@@ -95,6 +95,29 @@ RSpec.describe "Public Pages", type: :request do
     end
   end
 
+  describe "GET /sustainability" do
+    it "renders the page with its comparison tables" do
+      get "/sustainability", headers: { "Host" => "lvh.me" }
+      expect(response).to be_successful
+      expect(response.body).to include(I18n.t("directory.pages.sustainability.title").gsub("'", "&#39;"))
+      expect(response.body).to include("<table>", "<th>Platform</th>")
+    end
+  end
+
+  describe "GET /accessibility" do
+    it "renders the statement from ACCESSIBILITY.md" do
+      get "/accessibility", headers: { "Host" => "lvh.me" }
+      expect(response).to be_successful
+      expect(response.body).to include(I18n.t("directory.pages.accessibility.title"))
+      expect(response.body).to include("<h2>Content written by partners</h2>")
+    end
+
+    it "is served on local sites too" do
+      get "/accessibility", headers: { "Host" => "#{site.slug}.lvh.me" }
+      expect(response).to be_successful
+    end
+  end
+
   describe "GET /our-story" do
     it "returns successful response" do
       get "/our-story", headers: { "Host" => "lvh.me" }
@@ -107,58 +130,29 @@ RSpec.describe "Public Pages", type: :request do
     end
   end
 
+  # The legacy informational pages are deleted (#3163); their URLs 301.
   describe "GET /find-placecal" do
-    it "returns successful response" do
+    it "permanently redirects to the partnerships index" do
       get "/find-placecal", headers: { "Host" => "lvh.me" }
-      expect(response).to be_successful
+      expect(response).to have_http_status(:moved_permanently)
+      expect(response).to redirect_to("/partnerships")
     end
   end
 
-  describe "GET /community-groups" do
-    it "returns successful response" do
-      get "/community-groups", headers: { "Host" => "lvh.me" }
-      expect(response).to be_successful
-    end
+  %w[community-groups vcses housing-providers metropolitan-areas
+     culture-tourism social-prescribers].each do |audience_slug|
+    describe "GET /#{audience_slug}" do
+      it "redirects temporarily to the join site" do
+        get "/#{audience_slug}", headers: { "Host" => "lvh.me" }
+        expect(response).to have_http_status(:found)
+        expect(response).to redirect_to("http://join.lvh.me/who-its-for/#{audience_slug}")
+      end
 
-    it "includes audience content" do
-      get "/community-groups", headers: { "Host" => "lvh.me" }
-      expect(response.body).to match(/communit/i)
-    end
-  end
-
-  # Audience pages
-  describe "GET /vcses" do
-    it "returns successful response" do
-      get "/vcses", headers: { "Host" => "lvh.me" }
-      expect(response).to be_successful
-    end
-  end
-
-  describe "GET /housing-providers" do
-    it "returns successful response" do
-      get "/housing-providers", headers: { "Host" => "lvh.me" }
-      expect(response).to be_successful
-    end
-  end
-
-  describe "GET /metropolitan-areas" do
-    it "returns successful response" do
-      get "/metropolitan-areas", headers: { "Host" => "lvh.me" }
-      expect(response).to be_successful
-    end
-  end
-
-  describe "GET /culture-tourism" do
-    it "returns successful response" do
-      get "/culture-tourism", headers: { "Host" => "lvh.me" }
-      expect(response).to be_successful
-    end
-  end
-
-  describe "GET /social-prescribers" do
-    it "returns successful response" do
-      get "/social-prescribers", headers: { "Host" => "lvh.me" }
-      expect(response).to be_successful
+      it "names the configured join host outside dev and test" do
+        allow(Rails.env).to receive(:local?).and_return(false)
+        get "/#{audience_slug}", headers: { "Host" => "evil.com" }
+        expect(response).to redirect_to("https://join.placecal.org/who-its-for/#{audience_slug}")
+      end
     end
   end
 

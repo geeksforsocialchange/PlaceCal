@@ -1,8 +1,47 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: users
+#
+#  id                      :bigint           not null, primary key
+#  access_token            :string
+#  access_token_expires_at :string
+#  avatar                  :string
+#  current_sign_in_at      :datetime
+#  current_sign_in_ip      :inet
+#  email                   :string           default(""), not null
+#  encrypted_password      :string           default("")
+#  first_name              :string
+#  invitation_accepted_at  :datetime
+#  invitation_created_at   :datetime
+#  invitation_limit        :integer
+#  invitation_sent_at      :datetime
+#  invitation_token        :string
+#  invited_by_type         :string
+#  last_name               :string
+#  last_sign_in_at         :datetime
+#  last_sign_in_ip         :inet
+#  phone                   :string
+#  remember_created_at     :datetime
+#  reset_password_sent_at  :datetime
+#  reset_password_token    :string
+#  role                    :string           not null
+#  sign_in_count           :integer          default(0), not null
+#  created_at              :datetime         not null
+#  updated_at              :datetime         not null
+#  invited_by_id           :integer
+#
+# Indexes
+#
+#  index_users_on_email                 (email) UNIQUE
+#  index_users_on_invitation_token      (invitation_token) UNIQUE
+#  index_users_on_reset_password_token  (reset_password_token) UNIQUE
+#
 class User < ApplicationRecord
   # ==== Includes / Extends ====
   include Validation
+  include User::EmailRecords
   extend Enumerize
 
   # Include default devise modules. Others available are:
@@ -62,23 +101,7 @@ class User < ApplicationRecord
 
   has_many :tags_users, dependent: :destroy
   has_many :tags, through: :tags_users
-
-  # Own email consent records are erased with the account (right to
-  # erasure; delete_all bypasses the events' append-only guard), while
-  # records of this user acting on others (consent recording, broadcasts)
-  # outlive it via nullify.
-  has_many :email_subscriptions, dependent: :delete_all
-  has_many :email_subscription_events, dependent: :delete_all
-  has_many :authored_email_subscription_events, class_name: 'EmailSubscriptionEvent',
-                                                foreign_key: :actor_id, inverse_of: :actor,
-                                                dependent: :nullify
-  has_many :recorded_partner_consents, class_name: 'PartnerConsent',
-                                       foreign_key: :recorded_by_id, inverse_of: :recorded_by,
-                                       dependent: :nullify
-  has_many :sent_partnership_broadcasts, class_name: 'PartnershipBroadcast',
-                                         foreign_key: :sender_id, inverse_of: :sender,
-                                         dependent: :nullify
-  has_many :partnerships, -> { where(type: 'Partnership') }, through: :tags_users, source: :tag
+  has_many :partnerships, through: :tags_users, source: :tag, class_name: 'Partnership'
 
   # ==== Uploaders ====
   mount_uploader :avatar, AvatarUploader
@@ -106,8 +129,11 @@ class User < ApplicationRecord
     "#{name} <#{email}>".strip
   end
 
-  # @return [String] "Firstname Lastname (email)"
+  # @return [String] "Firstname Lastname (email)", degrading gracefully when
+  #   either part is missing so we never render a bare "Name ()" (#3241)
   def display_name
+    return full_name.presence || "#{self.class.model_name.human} ##{id}" if email.blank?
+
     name = full_name.presence || email.split('@').first
     "#{name} (#{email})"
   end
@@ -135,22 +161,26 @@ class User < ApplicationRecord
     role == :national_admin
   end
 
+  # Memoised: the policies and admin partner scoping call these repeatedly,
+  # sometimes per partner in a loop, and each build expands the user's
+  # neighbourhood subtrees (or the whole table for a national admin).
+  #
   # @return [Array<Neighbourhood>] all neighbourhoods in this user's subtrees
   def owned_neighbourhoods
-    if national_admin?
-      Neighbourhood.all.to_a
-    else
-      neighbourhoods.collect(&:subtree).flatten
-    end
+    @owned_neighbourhoods ||= if national_admin?
+                                Neighbourhood.all.to_a
+                              else
+                                neighbourhoods.collect(&:subtree).flatten
+                              end
   end
 
   # @return [Array<Integer>] all neighbourhood IDs in this user's subtrees
   def owned_neighbourhood_ids
-    if national_admin?
-      Neighbourhood.pluck(:id)
-    else
-      owned_neighbourhoods.collect(&:id)
-    end
+    @owned_neighbourhood_ids ||= if national_admin?
+                                   Neighbourhood.pluck(:id)
+                                 else
+                                   owned_neighbourhoods.collect(&:id)
+                                 end
   end
 
   # @param partner_id [Integer]
@@ -241,6 +271,12 @@ class User < ApplicationRecord
     tags.any? { |tag| tag[:type] == 'Partnership' }
   end
 
+  # Stops at the first role found, unlike admin_roles, as the admin sidebar asks on every page
+  # @return [Boolean]
+  def any_admin_role?
+    root? || national_admin? || editor? || neighbourhood_admin? || partner_admin? || partnership_admin? || site_admin?
+  end
+
   # @return [String] comma-separated list of active admin role names
   def admin_roles
     types = []
@@ -268,7 +304,7 @@ class User < ApplicationRecord
 
     return true unless neighbourhood_admin?
 
-    res = Geocoder.search(postcode).first&.data
+    res = PostcodeLookup.call_or_nil(postcode)
     return false unless res
 
     neighbourhood = Neighbourhood.find_from_postcodesio_response(res)

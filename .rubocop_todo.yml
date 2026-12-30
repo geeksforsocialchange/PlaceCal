@@ -6,12 +6,6 @@
 # Note that changes in the inspected code, or installation of new
 # versions of RuboCop, may require this file to be generated again.
 
-# Offense count: 6
-GraphQL/ArgumentDescription:
-  Exclude:
-    - 'app/graphql/types/event_queries.rb'
-    - 'app/graphql/types/query_type.rb'
-
 # Offense count: 4
 # Configuration parameters: MaxFields, Prefixes.
 # Prefixes: is, has, with, avg, min, max
@@ -21,48 +15,6 @@ GraphQL/ExtractType:
     - 'app/graphql/types/article_type.rb'
     - 'app/graphql/types/event_type.rb'
     - 'app/graphql/types/neighbourhood_type.rb'
-
-# Offense count: 59
-# This cop supports safe autocorrection (--autocorrect).
-# Configuration parameters: AllowHeredoc, AllowURI, AllowQualifiedName, URISchemes, AllowRBSInlineAnnotation, AllowCopDirectives, AllowedPatterns, SplitStrings.
-# URISchemes: http, https
-Layout/LineLength:
-  Max: 515
-
-# Offense count: 1
-# Configuration parameters: IgnoreLiteralBranches, IgnoreConstantBranches, IgnoreDuplicateElseBranch.
-Lint/DuplicateBranch:
-  Exclude:
-    - 'lib/tasks/db.rake'
-
-# Offense count: 1
-# This cop supports safe autocorrection (--autocorrect).
-Lint/LiteralAsCondition:
-  Exclude:
-    - 'app/models/site.rb'
-
-# Offense count: 16
-# This cop supports safe autocorrection (--autocorrect).
-Lint/UselessAssignment:
-  Exclude:
-    - 'app/jobs/calendar_importer/parsers/eventbrite.rb'
-    - 'app/jobs/calendar_importer/parsers/manchester_uni.rb'
-    - 'app/jobs/calendar_importer_job.rb'
-    - 'app/models/address.rb'
-    - 'app/models/calendar.rb'
-    - 'app/models/event.rb'
-    - 'app/models/partner.rb'
-    - 'app/policies/calendar_policy.rb'
-    - 'features/step_definitions/calendar_steps.rb'
-    - 'lib/tasks/db.rake'
-    - 'lib/tasks/neighbourhoods.rake'
-    - 'spec/requests/admin/partners_spec.rb'
-
-# Offense count: 1
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Lint/UselessMethodDefinition:
-  Exclude:
-    - 'app/graphql/place_cal_schema.rb'
 
 # Offense count: 72
 # Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes.
@@ -95,87 +47,9 @@ Metrics/MethodLength:
 Metrics/PerceivedComplexity:
   Max: 15
 
-# Offense count: 8
-Naming/AccessorMethodName:
-  Exclude:
-    - 'app/datatables/article_datatable.rb'
-    - 'app/datatables/calendar_datatable.rb'
-    - 'app/datatables/neighbourhood_datatable.rb'
-    - 'app/datatables/partner_datatable.rb'
-    - 'app/datatables/partnership_datatable.rb'
-    - 'app/datatables/site_datatable.rb'
-    - 'app/datatables/tag_datatable.rb'
-    - 'app/datatables/user_datatable.rb'
-
-# Offense count: 2
-# Configuration parameters: EnforcedStyle, AllowedPatterns, ForbiddenIdentifiers, ForbiddenPatterns.
-# SupportedStyles: snake_case, camelCase
-# ForbiddenIdentifiers: __id__, __send__
-Naming/MethodName:
-  Exclude:
-    - 'app/graphql/types/event_type.rb'
-
-# Offense count: 5
-# Configuration parameters: MinNameLength, AllowNamesEndingInNumbers, AllowedNames, ForbiddenNames.
-# AllowedNames: as, at, by, cc, db, id, if, in, io, ip, of, on, os, pp, to
-Naming/MethodParameterName:
-  Exclude:
-    - 'app/controllers/application_controller.rb'
-    - 'app/controllers/graphql_controller.rb'
-    - 'app/jobs/calendar_importer_job.rb'
-    - 'config/initializers/kramdown.rb'
-
-# Offense count: 7
-# Configuration parameters: NamePrefix, ForbiddenPrefixes, AllowedMethods, MethodDefinitionMacros, UseSorbetSigs.
-# NamePrefix: is_, has_, have_, does_
-# ForbiddenPrefixes: is_, has_, have_, does_
-# AllowedMethods: is_a?
-# MethodDefinitionMacros: define_method, define_singleton_method
-Naming/PredicatePrefix:
-  Exclude:
-    - 'app/helpers/application_helper.rb'
-    - 'app/jobs/calendar_importer/event_resolver.rb'
-    - 'app/jobs/calendar_importer/events/base.rb'
-    - 'app/models/calendar.rb'
-    - 'app/models/partner.rb'
-    - 'app/uploaders/supporter_logo_uploader.rb'
-
-# Offense count: 20
-# Configuration parameters: Database.
-# SupportedDatabases: mysql, postgresql
-Rails/BulkChangeTable:
-  Enabled: false
-
-# Offense count: 8
-Rails/CreateTableWithTimestamps:
-  Exclude:
-    - 'db/migrate/20170726032515_create_initial_tables.rb'
-    - 'db/migrate/20181009162402_add_organisation_relationships_table.rb'
-
-# Offense count: 1
-# This cop supports unsafe autocorrection (--autocorrect-all).
-# Configuration parameters: EnforcedStyle, AllowToTime.
-# SupportedStyles: strict, flexible
-Rails/Date:
-  Exclude:
-    - 'app/controllers/application_controller.rb'
-
-# Offense count: 8
-# This cop supports safe autocorrection (--autocorrect).
-# Configuration parameters: EnforcedStyle.
-# SupportedStyles: slashes, arguments
-Rails/FilePath:
-  Exclude:
-    - 'config/application.rb'
-    - 'config/environments/development.rb'
-    - 'config/initializers/assets.rb'
-    - 'lib/tasks/db.rake'
-
-# Offense count: 8
+# Offense count: 6
 Rails/HasAndBelongsToMany:
   Exclude:
-    - 'app/models/collection.rb'
-    - 'app/models/event.rb'
     - 'app/models/partner.rb'
     - 'app/models/site.rb'
     - 'app/models/supporter.rb'
@@ -192,82 +66,10 @@ Rails/HelperInstanceVariable:
 Rails/I18nLocaleTexts:
   Enabled: false
 
-# Offense count: 5
+# Offense count: 2
 Rails/LexicallyScopedActionFilter:
   Exclude:
     - 'app/controllers/admin/application_controller.rb'
-    - 'app/controllers/admin/tags_controller.rb'
-    - 'app/controllers/collections_controller.rb'
-    - 'app/controllers/pages_controller.rb'
-    - 'app/controllers/sites_controller.rb'
-
-# Offense count: 3
-# Configuration parameters: Database.
-# SupportedDatabases: mysql
-Rails/NotNullColumn:
-  Exclude:
-    - 'db/migrate/20181009162402_add_organisation_relationships_table.rb'
-
-# Offense count: 4
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Rails/Output:
-  Exclude:
-    - 'app/jobs/calendar_importer_job.rb'
-
-# Offense count: 6
-Rails/ReversibleMigration:
-  Exclude:
-    - 'db/migrate/20181031134053_change_calendar_contact_details_to_type_string.rb'
-
-# Offense count: 3
-# Configuration parameters: ForbiddenMethods, AllowedMethods.
-# ForbiddenMethods: decrement!, decrement_counter, increment!, increment_counter, insert, insert!, insert_all, insert_all!, toggle!, touch, touch_all, update_all, update_attribute, update_column, update_columns, update_counters, upsert, upsert_all
-Rails/SkipsModelValidations:
-  Exclude:
-    - 'db/migrate/20240125175508_partner_hidden_attribute_set_value.rb'
-    - 'db/migrate/20240411200641_partner_can_be_assigned_events_set_value.rb'
-    - 'db/migrate/20240422092628_set_calendar_checksum_date.rb'
-
-# Offense count: 12
-# This cop supports unsafe autocorrection (--autocorrect-all).
-# Configuration parameters: EnforcedStyle.
-# SupportedStyles: strict, flexible
-Rails/TimeZone:
-  Exclude:
-    - 'app/graphql/types/query_type.rb'
-    - 'app/jobs/calendar_importer/events/ticketsolve_event.rb'
-    - 'app/models/calendar.rb'
-    - 'app/models/event.rb'
-    - 'app/models/partner.rb'
-    - 'lib/tasks/db.rake'
-
-# Offense count: 1
-# Configuration parameters: Environments.
-# Environments: development, test, production
-Rails/UnknownEnv:
-  Exclude:
-    - 'app/controllers/application_controller.rb'
-
-# Offense count: 2
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Rails/WhereEquals:
-  Exclude:
-    - 'app/models/article.rb'
-    - 'app/models/event.rb'
-
-# Offense count: 1
-# This cop supports unsafe autocorrection (--autocorrect-all).
-# Configuration parameters: EnforcedStyle.
-# SupportedStyles: exists, where
-Rails/WhereExists:
-  Exclude:
-    - 'app/policies/application_policy.rb'
-
-# Offense count: 8
-Rake/MethodDefinitionInTask:
-  Exclude:
-    - 'lib/tasks/db.rake'
-    - 'lib/tasks/events.rake'
 
 # Offense count: 223
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -277,63 +79,3 @@ Rake/MethodDefinitionInTask:
 # SupportedStylesForModules: ~, nested, compact
 Style/ClassAndModuleChildren:
   Enabled: false
-
-# Offense count: 1
-# This cop supports unsafe autocorrection (--autocorrect-all).
-# Configuration parameters: AllowedReceivers.
-# AllowedReceivers: params
-Style/CollectionCompact:
-  Exclude:
-    - 'app/helpers/map_helper.rb'
-
-# Offense count: 2
-# This cop supports safe autocorrection (--autocorrect).
-# Configuration parameters: MaxUnannotatedPlaceholdersAllowed, Mode, AllowedMethods, AllowedPatterns.
-# SupportedStyles: annotated, template, unannotated
-# AllowedMethods: redirect
-Style/FormatStringToken:
-  EnforcedStyle: unannotated
-
-# Offense count: 2
-# This cop supports unsafe autocorrection (--autocorrect-all).
-Style/GlobalStdStream:
-  Exclude:
-    - 'config/environments/production.rb'
-    - 'config/environments/staging.rb'
-
-# Offense count: 9
-# This cop supports safe autocorrection (--autocorrect).
-# Configuration parameters: MinBodyLength, AllowConsecutiveConditionals.
-Style/GuardClause:
-  Exclude:
-    - 'app/controllers/users/auth_common.rb'
-    - 'app/graphql/types/event_queries.rb'
-    - 'app/jobs/calendar_importer/event_resolver.rb'
-    - 'app/models/partner.rb'
-    - 'db/migrate/20191031170146_add_foreign_key_constraint_to_active_storage_attachments_for_blob_id.active_storage.rb'
-
-# Offense count: 1
-# Configuration parameters: MinBranchesCount.
-Style/HashLikeCase:
-  Exclude:
-    - 'lib/tasks/db.rake'
-
-# Offense count: 9
-# This cop supports safe autocorrection (--autocorrect).
-Style/IfUnlessModifier:
-  Exclude:
-    - 'app/graphql/types/event_queries.rb'
-    - 'app/jobs/calendar_importer/event_resolver.rb'
-    - 'app/models/partner.rb'
-    - 'db/migrate/20191031170146_add_foreign_key_constraint_to_active_storage_attachments_for_blob_id.active_storage.rb'
-    - 'features/step_definitions/tom_select_steps.rb'
-    - 'spec/factories/calendars.rb'
-
-# Offense count: 3
-# Configuration parameters: AllowedMethods.
-# AllowedMethods: respond_to_missing?
-Style/OptionalBooleanParameter:
-  Exclude:
-    - 'app/controllers/application_controller.rb'
-    - 'app/controllers/concerns/map_markers.rb'
-    - 'app/jobs/calendar_importer_job.rb'

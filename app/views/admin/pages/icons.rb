@@ -17,7 +17,10 @@ class Views::Admin::Pages::Icons < Views::Admin::Base
     'Triangle' => %i[triangle_up triangle_down triangle_left triangle_right],
     'Event' => %i[event_date event_duration event_place event_repeats event_time],
     'Contact' => %i[contact_email contact_facebook contact_instagram contact_instagram_circle contact_phone
-                    contact_twitter contact_website],
+                    contact_twitter contact_website contact_bluesky contact_linkedin contact_mastodon
+                    contact_threads contact_tiktok contact_x contact_youtube contact_whatsapp contact_telegram
+                    contact_discord contact_linktree contact_pixelfed contact_bandcamp contact_soundcloud
+                    contact_twitch contact_vimeo],
     'Misc' => %i[misc_menu misc_place misc_question_mark misc_repeats misc_roundel misc_time],
     'Home' => %i[home_quote_open home_quote_close home_slide home_minus home_plus]
   }.freeze
@@ -160,7 +163,7 @@ class Views::Admin::Pages::Icons < Views::Admin::Base
           colors.each do |css_class, label_text|
             div(class: 'flex flex-col items-center') do
               div(class: 'flex items-center justify-center p-2 rounded-lg bg-base-200/50 mb-2') do
-                icon(:check_circle, size: '8', css_class: css_class)
+                icon(:check_circle, size: '8', css_class:)
               end
               code(class: 'text-xs font-mono text-gray-600') { "'#{css_class}'" }
               p(class: 'text-xs mt-1') { label_text }

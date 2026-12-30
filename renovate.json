@@ -8,6 +8,7 @@
 	],
 	"automerge": true,
 	"automergeStrategy": "squash",
+	"rebaseWhen": "conflicted",
 	"labels": ["dependencies"],
 	"lockFileMaintenance": {
 		"enabled": true
@@ -19,8 +20,10 @@
 	},
 	"packageRules": [
 		{
-			"matchManagers": ["bundler"],
-			"rangeStrategy": "update-lockfile"
+			"description": "The ruby and node group already updates this version, together with .ruby-version",
+			"matchDatasources": ["docker"],
+			"matchPackageNames": ["docker.io/library/ruby"],
+			"enabled": false
 		},
 		{
 			"matchDatasources": ["docker"],
@@ -33,9 +36,58 @@
 			"minimumReleaseAge": "7 days"
 		},
 		{
+			"description": "The Ruby client drives the npm package's Playwright, so they update together",
+			"matchPackageNames": ["playwright", "playwright-ruby-client"],
+			"groupName": "playwright"
+		},
+		{
+			"description": "Ruby and Node land together once a month for a person to merge, since each needs installing locally",
+			"matchDepNames": ["ruby", "node"],
+			"groupName": "ruby and node",
+			"schedule": ["* 0-3 1 * *"],
+			"automerge": false,
+			"minimumReleaseAge": "7 days"
+		},
+		{
+			"matchDepNames": ["ruby"],
+			"allowedVersions": "!/^\\d+\\.\\d+\\.0$/"
+		},
+		{
 			"groupName": "node version",
 			"matchDepNames": ["node"],
 			"matchManagers": ["nodenv", "npm", "custom.regex"]
+		},
+		{
+			"description": "npm supplies these packages' CSS and the importmap their JS, so both copies update together",
+			"matchPackageNames": ["tom-select"],
+			"groupName": "tom-select"
+		},
+		{
+			"matchPackageNames": ["leaflet"],
+			"groupName": "leaflet"
+		},
+		{
+			"matchPackageNames": ["@hotwired/turbo", "@hotwired/turbo-rails"],
+			"groupName": "turbo"
+		}
+	],
+	"customManagers": [
+		{
+			"customType": "regex",
+			"description": "Importmap pins load npm packages from jsdelivr",
+			"managerFilePatterns": ["/^config/importmap\\.rb$/"],
+			"matchStrings": [
+				"https://cdn\\.jsdelivr\\.net/npm/(?<depName>(?:@[^/@]+/)?[^/@]+)@(?<currentValue>[^/]+)/"
+			],
+			"datasourceTemplate": "npm"
+		},
+		{
+			"customType": "regex",
+			"description": "The AI bot list that robots.txt is generated from",
+			"managerFilePatterns": ["/^app/services/robots_updater\\.rb$/"],
+			"matchStrings": ["VERSION = '(?<currentValue>v[^']+)'"],
+			"depNameTemplate": "ai-robots-txt/ai.robots.txt",
+			"datasourceTemplate": "github-tags"
 		}
 	]
 }

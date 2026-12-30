@@ -23,18 +23,23 @@ on:
 permissions:
   contents: read
 
+# These lint / security / test jobs mirror config/ci.rb, which devs can run
+# locally in one shot with `bin/ci` (Rails 8.1 ActiveSupport::ContinuousIntegration).
+# Keep the two in sync — a check added here should be added there, and vice
+# versa. CI keeps the jobs split and the test suite parallelised for speed;
+# bin/ci runs the same steps sequentially.
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@89f90524b88a01fe6e0b732220432cc6142926af # v1.313.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
           cache-version: 3
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".node-version"
           cache: yarn
@@ -45,18 +50,44 @@ jobs:
           bin/yarn run format:check
           bundle exec rubocop
 
+      - name: Check the AI bot list generates
+        run: bundle exec rails robots:update
+
+      - name: Check extensions stay inside the contract
+        run: bundle exec bin/check-extension-tree
+
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@89f90524b88a01fe6e0b732220432cc6142926af # v1.313.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
           cache-version: 3
 
       - name: Run Brakeman
         run: bundle exec brakeman --no-pager
+
+      # npm's advisory endpoint periodically drops or 503s requests. Retry, and
+      # if npm still cannot answer, warn rather than fail: a registry outage is
+      # not a vulnerability. Real findings still fail the job.
+      - name: Audit JavaScript dependencies (importmap)
+        run: |
+          for attempt in 1 2 3; do
+            if output=$(bin/importmap audit 2>&1); then
+              echo "$output"
+              exit 0
+            fi
+            echo "$output"
+            if ! echo "$output" | grep -qE "Importmap::Npm::HTTPError|transport error|Unexpected error response 5"; then
+              echo "::error::importmap audit reported vulnerable packages"
+              exit 1
+            fi
+            echo "npm advisory endpoint unavailable (attempt $attempt of 3)"
+            sleep $((attempt * 30))
+          done
+          echo "::warning::importmap audit skipped: npm advisory endpoint unavailable after 3 attempts"
 
   test:
     runs-on: ubuntu-latest
@@ -91,32 +122,56 @@ jobs:
       CI: true
 
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: ruby/setup-ruby@89f90524b88a01fe6e0b732220432cc6142926af # v1.313.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
           cache-version: 3
 
       - name: Install Imagemagick and libvips
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick libvips-dev
-
-      - name: Install Chrome for browser tests
-        if: matrix.suite == 'system' || startsWith(matrix.suite, 'cucumber')
-        uses: browser-actions/setup-chrome@2e1d749697dd1612b833dba4a722266286fbefcd # latest
-        id: setup-chrome
+        if: matrix.suite == 'unit'
+        timeout-minutes: 8
+        uses: ./.github/actions/install-apt-packages
         with:
-          chrome-version: stable
+          packages: imagemagick libvips42t64
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".node-version"
           cache: yarn
       - run: yarn install --frozen-lockfile
+
+      - name: Read Playwright version
+        if: matrix.suite != 'unit'
+        id: playwright
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      # Chromium's system libraries come from the same .deb cache as ImageMagick and libvips.
+      - name: Install Imagemagick, libvips and Chromium libraries
+        if: matrix.suite != 'unit'
+        timeout-minutes: 20
+        uses: ./.github/actions/install-apt-packages
+        with:
+          packages: imagemagick libvips42t64
+          key: playwright-${{ steps.playwright.outputs.version }}
+          extra-packages-command: >-
+            yarn -s playwright install-deps --dry-run chromium
+            | awk '/^Missing system dependencies/ { found = 1; sub(/^[^:]*:/, "") } found'
+            | tr -s ' ' '\n' | grep -E '^[a-z0-9][a-z0-9.+-]+$' || true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.suite != 'unit'
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Playwright Chromium
+        if: matrix.suite != 'unit'
+        timeout-minutes: 8
+        run: yarn playwright install --only-shell chromium
 
       - name: Prepare database
         run: bin/rails db:test:prepare
@@ -124,19 +179,18 @@ jobs:
       - name: Build assets
         run: |
           bin/yarn run build:all
-          bin/rails dartsass:build
 
       - name: Verify compiled CSS is not empty
         run: |
-          css_file="app/assets/builds/application.css"
+          css_file="app/assets/builds/public_tailwind.css"
           if [ ! -f "$css_file" ]; then
-            echo "ERROR: No compiled application.css found in app/assets/builds/"
+            echo "ERROR: No compiled public_tailwind.css found in app/assets/builds/"
             exit 1
           fi
           size=$(wc -c < "$css_file")
-          echo "application.css size: $size bytes"
-          if [ "$size" -lt 10000 ]; then
-            echo "ERROR: application.css is suspiciously small ($size bytes) — CSS compilation may have failed silently"
+          echo "public_tailwind.css size: $size bytes"
+          if [ "$size" -lt 30000 ]; then
+            echo "ERROR: public_tailwind.css is suspiciously small ($size bytes): CSS compilation may have failed silently"
             exit 1
           fi
 
@@ -151,21 +205,15 @@ jobs:
       - name: Run RSpec system tests
         if: matrix.suite == 'system'
         run: RUN_SLOW_TESTS=true bundle exec rspec spec/system
-        env:
-          BROWSER_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
 
       # Cucumber split into 2 parallel jobs by directory for faster CI
       - name: Run Cucumber features (admin)
         if: matrix.suite == 'cucumber-admin'
         run: bundle exec cucumber --tags "not @wip" features/admin
-        env:
-          BROWSER_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
 
       - name: Run Cucumber features (public)
         if: matrix.suite == 'cucumber-public'
         run: bundle exec cucumber --tags "not @wip" features/public features/authentication.feature
-        env:
-          BROWSER_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
 
       - name: Check database consistency
         if: matrix.suite == 'unit'
@@ -173,10 +221,18 @@ jobs:
 
       - if: failure()
         name: Upload test screenshots
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-screenshots-${{ matrix.suite }}
           path: tmp/capybara/
+          if-no-files-found: ignore
+
+      - if: failure() && matrix.suite != 'unit'
+        name: Upload Playwright traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces-${{ matrix.suite }}
+          path: tmp/playwright-traces/
           if-no-files-found: ignore
 
   # This job provides a single status check for branch protection rules
@@ -196,12 +252,35 @@ jobs:
           fi
           echo "All checks passed!"
 
-  deploy:
+  # A separate job because an outdated deploy that joins the queue cancels a newer one waiting there
+  newest:
     needs: [lint, security, test]
     runs-on: ubuntu-latest
     if: >-
       github.repository == 'geeksforsocialchange/PlaceCal' &&
       (github.ref == 'refs/heads/main' || github.event_name == 'release' || github.event_name == 'workflow_dispatch')
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+      - name: Check main hasn't moved on
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deploy=true
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [ "$newest" != "$GITHUB_SHA" ]; then
+              deploy=false
+              echo "::notice::Not deploying $GITHUB_SHA: main is now at $newest, which gets its own deploy"
+            fi
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: newest
+    runs-on: ubuntu-latest
+    if: needs.newest.outputs.deploy == 'true'
     concurrency:
       group: deploy-${{ github.event_name == 'release' && 'production' || github.event.inputs.destination || 'staging' }}
       cancel-in-progress: false
@@ -217,7 +296,7 @@ jobs:
       REGISTRY: ghcr.io
 
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set deploy destination
         id: dest
@@ -231,13 +310,13 @@ jobs:
           fi
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4.2.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.repository_owner }}
           password: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
 
-      - uses: ruby/setup-ruby@89f90524b88a01fe6e0b732220432cc6142926af # v1.313.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
           cache-version: 3
@@ -248,9 +327,7 @@ jobs:
           ssh-private-key: ${{ steps.dest.outputs.destination == 'production' && secrets.KAMAL_PRODUCTION_SSH_KEY || secrets.KAMAL_STAGING_SSH_KEY }}
 
       - name: Deploy with Kamal
-        run: |
-          gem install kamal -v '~> 2.10'
-          kamal deploy -d ${{ steps.dest.outputs.destination }}
+        run: bundle exec kamal deploy -d ${{ steps.dest.outputs.destination }}
         env:
           # Kamal builds + pushes the Docker image to GHCR, then deploys to server
           KAMAL_REGISTRY_USERNAME: ${{ github.repository_owner }}
@@ -274,6 +351,7 @@ jobs:
           MAILERSEND_PASSWORD: ${{ secrets.MAILERSEND_PASSWORD }}
           APPSIGNAL_PUSH_API_KEY: ${{ secrets.APPSIGNAL_PUSH_API_KEY }}
           EVENTBRITE_TOKEN: ${{ secrets.EVENTBRITE_TOKEN }}
+          MATOMO_TOKEN_AUTH: ${{ secrets.MATOMO_TOKEN_AUTH }}
           # SSL (Cloudflare Origin CA certificate — per-destination)
           SSL_CERTIFICATE_PEM: ${{ steps.dest.outputs.destination == 'production' && secrets.PRODUCTION_SSL_CERTIFICATE_PEM || secrets.STAGING_SSL_CERTIFICATE_PEM }}
           SSL_PRIVATE_KEY_PEM: ${{ steps.dest.outputs.destination == 'production' && secrets.PRODUCTION_SSL_PRIVATE_KEY_PEM || secrets.STAGING_SSL_PRIVATE_KEY_PEM }}

@@ -59,7 +59,7 @@ RSpec.describe "Admin::PartnershipBroadcasts", type: :request do
     end
 
     it "enforces the daily cap" do
-      create(:partnership_broadcast, partnership: partnership, sender: sender)
+      create(:partnership_broadcast, partnership:, sender:)
 
       post admin_partnership_broadcasts_url(partnership, host: admin_host),
            params: valid_params.merge(confirmed: "true")
@@ -69,7 +69,7 @@ RSpec.describe "Admin::PartnershipBroadcasts", type: :request do
     end
 
     it "lists past broadcasts" do
-      create(:partnership_broadcast, partnership: partnership, sender: sender, subject: "Past update")
+      create(:partnership_broadcast, partnership:, sender:, subject: "Past update")
 
       get admin_partnership_broadcasts_url(partnership, host: admin_host)
 

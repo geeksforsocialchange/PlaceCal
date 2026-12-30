@@ -9,7 +9,8 @@ class Views::Directory::Partnerships::Index < Views::Base
 
   def view_template
     content_for(:title) { Partnership.model_name.human(count: 2) }
-    content_for(:description) { "Explore #{@partnership_count} partnerships serving #{@total_partners} partners on PlaceCal." }
+    content_for(:og_page) { 'partnerships' }
+    content_for(:description) { t('directory.partnerships.index.description', count: @partnership_count, partners: @total_partners) }
 
     Directory::PageHero(
       title: t('directory.partnerships.index.hero_title'),
@@ -19,36 +20,27 @@ class Views::Directory::Partnerships::Index < Views::Base
     )
 
     div(class: 'container-public py-6') do
-      render_search
-      div(class: 'lg:columns-2 gap-x-4') do
-        partnership_list.each do |partnership|
-          Directory::PartnershipCard(partnership: partnership)
+      UI::Stack(gap: :lg) do
+        render_search
+        if partnership_list.any?
+          div(class: 'lg:columns-2 gap-x-4') do
+            partnership_list.each do |partnership|
+              Directory::PartnershipCard(partnership:)
+            end
+          end
+        else
+          render_empty_state
         end
       end
-      render_empty_state if partnership_list.empty?
     end
   end
 
   private
 
   def render_search
-    form(action: partnerships_path, method: 'get',
-         class: 'mb-6') do
-      div(class: 'flex items-center bg-home-background-3 rounded-full p-1 pl-2 max-w-(--width-search)') do
-        div(class: 'px-2 text-tertiary') do
-          raw(view_context.icon(:search, size: nil, css_class: 'w-4 h-4'))
-        end
-        input(
-          type: 'text', name: 'q', value: @query,
-          placeholder: t('directory.partnerships.index.search_placeholder'),
-          class: 'flex-1 border-0 bg-transparent py-2 text-foreground text-sm outline-none placeholder:text-tertiary'
-        )
-        button(type: 'submit',
-               class: 'bg-foreground text-background rounded-full px-4 py-1.5 text-sm font-bold border-0 cursor-pointer hover:bg-tertiary transition-colors') do
-          plain t('directory.partnerships.index.search_button')
-        end
-      end
-    end
+    UI::SearchBar(action: partnerships_path, value: @query, size: :sm, width: :md,
+                  placeholder: t('directory.partnerships.index.search_placeholder'),
+                  button_label: t('directory.partnerships.index.search_button'))
   end
 
   def render_empty_state

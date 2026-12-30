@@ -106,7 +106,7 @@ class Views::Mailers::PartnerDigest::Digest < Views::Mailers::Base
     ul do
       events.each do |event|
         li do
-          plain "#{l(event.dtstart, format: :datetime)} — "
+          plain "#{l(event.dtstart, format: :digest_event)}: "
           a(href: event.permalink) { event.summary }
         end
       end

@@ -4,33 +4,26 @@
 # through the directory page chrome. Keeps long-form legal copy reviewable in
 # diffs and editable without touching Ruby — see issue #3248.
 class Views::Directory::MarkdownPage < Views::Base
-  CONTENT_DIR = Rails.root.join('app/content')
+  theme_scope :markdown_page, parts: { root: 'The column under the hero holding the document.' }
 
   prop :slug, String
   prop :title, String
   prop :breadcrumb_label, String
   prop :document_title, String
+  prop :description, String
 
   def view_template
     content_for(:title) { @document_title }
+    content_for(:description) { @description }
+    content_for(:og_page) { @slug }
 
     Directory::PageHero(
       title: @title,
       breadcrumb_label: @breadcrumb_label
     )
 
-    div(class: 'container-public py-8') do
-      div(class: 'markdown-content max-w-(--width-prose-lg) text-base leading-relaxed') do
-        raw safe(rendered_html)
-      end
+    div(**part(:root, class: 'container-public py-8')) do
+      Directory::MarkdownContent(slug: @slug)
     end
-  end
-
-  private
-
-  def rendered_html
-    markdown = CONTENT_DIR.join("#{@slug}.md").read
-    html = Kramdown::Document.new(markdown).to_html
-    Rails::HTML5::SafeListSanitizer.new.sanitize(html)
   end
 end

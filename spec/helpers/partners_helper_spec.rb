@@ -42,6 +42,15 @@ RSpec.describe PartnersHelper, type: :helper do
     end
   end
 
+  describe "#options_for_partner_users" do
+    it "labels users by name and sorts them by it" do
+      zed = create(:user, first_name: "Zed", email: "a@example.org")
+      amy = create(:user, first_name: "amy", email: "z@example.org")
+      expect(helper.options_for_partner_users(partner).map(&:last)).to eq([amy.id, zed.id])
+      expect(helper.options_for_partner_users(partner)).to include([amy.display_name, amy.id])
+    end
+  end
+
   describe "#options_for_partner_partnerships" do
     let(:partnership_admin) { create(:neighbourhood_admin) }
     let(:partnership_tag) { create(:partnership) }
@@ -88,6 +97,20 @@ RSpec.describe PartnersHelper, type: :helper do
 
         expect(helper.options_for_partner_partnerships.sort).to eq(expected.sort)
       end
+    end
+  end
+
+  describe "#partner_has_unmappable_postcode?" do
+    it "is true when the partner's address postcode can't be mapped to a neighbourhood" do
+      partner.errors.add(:"address.postcode", I18n.t("activerecord.errors.models.address.attributes.postcode.unmapped"))
+
+      expect(helper.partner_has_unmappable_postcode?(partner)).to be(true)
+    end
+
+    it "is falsey for other postcode problems" do
+      partner.errors.add(:"address.postcode", I18n.t("activerecord.errors.models.address.attributes.postcode.not_found"))
+
+      expect(helper).not_to be_partner_has_unmappable_postcode(partner)
     end
   end
 end

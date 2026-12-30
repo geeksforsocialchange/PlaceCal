@@ -98,6 +98,79 @@ RSpec.describe "GraphQL Partners", type: :request do
       # GraphQL returns error when record not found
       expect(result["errors"]).to be_present
     end
+
+    it "returns a null locality when the address has no neighbourhood" do
+      partner.address.update_columns(neighbourhood_id: nil) # rubocop:disable Rails/SkipsModelValidations -- legacy data saves would now reject
+      result = execute_query(query, variables: { id: partner.id })
+
+      expect(result["errors"]).to be_nil
+      expect(result["data"]["partner"]["address"]["addressLocality"]).to be_nil
+    end
+
+    it "returns null opening hours when they are blank or not JSON" do
+      hours_query = "query($id: ID!) { partner(id: $id) { openingHours { dayOfWeek } } }"
+      ["", "not json"].each do |stored|
+        partner.update_columns(opening_times: stored) # rubocop:disable Rails/SkipsModelValidations -- legacy data saves would now reject
+        result = execute_query(hours_query, variables: { id: partner.id })
+
+        expect(result["errors"]).to be_nil
+        expect(result["data"]["partner"]["openingHours"]).to be_nil
+      end
+    end
+  end
+
+  describe "partner social link fields" do
+    let(:partner) do
+      create(:riverside_partner, social_links: ["https://social.coop/@rch", "https://www.facebook.com/groups/rch",
+                                                "https://twitter.com/rch", "https://www.instagram.com/rch/",
+                                                "https://x.com/rch_new"])
+    end
+    let(:query) do
+      <<-GRAPHQL
+        query($id: ID!) {
+          partner(id: $id) {
+            twitterUrl
+            facebookUrl
+            instagramUrl
+            socialLinks { url platform name handle }
+          }
+        }
+      GRAPHQL
+    end
+
+    it "lists every link with its recognised platform, name and handle" do
+      result = execute_query(query, variables: { id: partner.id })
+
+      expect(result["errors"]).to be_nil
+      expect(result["data"]["partner"]["socialLinks"]).to eq(
+        [
+          { "url" => "https://social.coop/@rch", "platform" => "mastodon", "name" => "Mastodon", "handle" => "@rch@social.coop" },
+          { "url" => "https://www.facebook.com/groups/rch", "platform" => "facebook", "name" => "Facebook", "handle" => nil },
+          { "url" => "https://twitter.com/rch", "platform" => "x", "name" => "X", "handle" => "@rch" },
+          { "url" => "https://www.instagram.com/rch/", "platform" => "instagram", "name" => "Instagram", "handle" => "@rch" },
+          { "url" => "https://x.com/rch_new", "platform" => "x", "name" => "X", "handle" => "@rch_new" }
+        ]
+      )
+    end
+
+    it "keeps the single-network URL fields, as full URLs from the first link on each network" do
+      result = execute_query(query, variables: { id: partner.id })
+
+      expect(result["data"]["partner"]).to include(
+        "twitterUrl" => "https://twitter.com/rch",
+        "facebookUrl" => "https://www.facebook.com/groups/rch",
+        "instagramUrl" => "https://www.instagram.com/rch/"
+      )
+    end
+
+    it "returns an empty list and null URLs for a partner with no links" do
+      partner.update!(social_links: [])
+      result = execute_query(query, variables: { id: partner.id })
+
+      expect(result["data"]["partner"]).to eq(
+        "twitterUrl" => nil, "facebookUrl" => nil, "instagramUrl" => nil, "socialLinks" => []
+      )
+    end
   end
 
   describe "partner events field" do
@@ -148,6 +221,42 @@ RSpec.describe "GraphQL Partners", type: :request do
 
       expect(recurring["repeatFrequency"]).to eq("Weekly")
       expect(one_off["repeatFrequency"]).to be_nil
+    end
+
+    it "returns at most the documented number of events, soonest first" do
+      stub_const("Types::PartnerType::LIST_LIMIT", 2)
+      create(:event, organiser: partner, dtstart: 1.day.from_now)
+      create(:event, organiser: partner, dtstart: 2.weeks.from_now)
+
+      events = execute_query(query, variables: { id: partner.id })["data"]["partner"]["events"]
+
+      expect(events.pluck("startDate")).to eq([1.day.from_now, 1.week.from_now].map(&:iso8601))
+    end
+  end
+
+  describe "partner articles field" do
+    let(:partner) { create(:partner) }
+    let(:query) do
+      <<-GRAPHQL
+        query($id: ID!) {
+          partner(id: $id) {
+            articles { headline }
+          }
+        }
+      GRAPHQL
+    end
+
+    it "returns at most the documented number of published articles, newest first" do
+      stub_const("Types::PartnerType::LIST_LIMIT", 2)
+      { "Old" => 3.days.ago, "Newer" => 2.days.ago, "Newest" => 1.day.ago }.each do |title, published_at|
+        create(:article, title:, published_at:, partners: [partner])
+      end
+      create(:draft_article, title: "Draft", partners: [partner])
+      create(:article, title: "Other partner's", published_at: Time.current, partners: [create(:partner)])
+
+      articles = execute_query(query, variables: { id: partner.id })["data"]["partner"]["articles"]
+
+      expect(articles.pluck("headline")).to eq(%w[Newest Newer])
     end
   end
 

@@ -2,14 +2,15 @@
 
 require "capybara/rails"
 require "capybara/rspec"
-require "selenium-webdriver"
 
 # Disable CSS animations for faster, more reliable tests
 Capybara.disable_animation = true
 
 # Configure default host for system tests
 Capybara.configure do |config|
-  config.default_max_wait_time = 5
+  # CI runs the JS-heavy system suite on 2-core runners where waits that are
+  # comfortable locally get missed under load (issue #3341).
+  config.default_max_wait_time = ENV["CI"] ? 10 : 5
   config.server = :puma, { Silent: true }
   config.always_include_port = true
 end
@@ -24,7 +25,10 @@ RSpec.configure do |config|
   # Clean up after each system test. reset_sessions! clears cookies but not
   # sessionStorage, so leftover keys (e.g. partnerTabAfterSave from save-bar)
   # can leak into the next test and silently switch tabs on page load.
-  config.after(type: :system) do
+  config.after(type: :system) do |example|
+    PlaywrightTrace.stop(example)
+    InputDiagnostics.report(page, example) if example.exception
+
     begin
       page.execute_script("window.sessionStorage.clear()")
     rescue StandardError
@@ -33,6 +37,5 @@ RSpec.configure do |config|
     Capybara.reset_sessions!
   end
 
-  # Filter Selenium from backtraces
-  config.filter_gems_from_backtrace("capybara", "selenium-webdriver")
+  config.filter_gems_from_backtrace("capybara", "capybara-playwright-driver", "playwright-ruby-client")
 end

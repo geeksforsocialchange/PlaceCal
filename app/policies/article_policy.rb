@@ -1,13 +1,12 @@
 # frozen_string_literal: true
 
 class ArticlePolicy < ApplicationPolicy
-  # The permissions for /index, which are basically universal across all actions someone can take
-  # This is just a litmus test and we flesh out the list of Articles someone can see in Scope#resolve,
-  # and the list of fields they can edit for each Article in #permitted_attributes/#disabled_fields
+  # Whether someone can use the articles section at all, and so list and create articles.
+  # Scope#resolve decides which existing Articles they can open, change or delete.
   #
   # @return [Boolean]
   def index?
-    return true if user.root? || user.editor?
+    return true if manages_all_articles?
     return true if user.partner_admin? && user.partners.any?
 
     # True if neighbourhood admin oversees any partners
@@ -15,7 +14,7 @@ class ArticlePolicy < ApplicationPolicy
   end
 
   def show?
-    index?
+    update?
   end
 
   def create?
@@ -27,7 +26,9 @@ class ArticlePolicy < ApplicationPolicy
   end
 
   def update?
-    index?
+    return true if manages_all_articles?
+
+    index? && scope.exists?(id: record.id)
   end
 
   def edit?
@@ -48,7 +49,7 @@ class ArticlePolicy < ApplicationPolicy
   #
   # @returns [Array<String>] A list of URL Parameters
   def permitted_attributes
-    [:title, :author_id, :body, :published_at, :is_draft, :article_image,
+    [:title, :author_id, :body, :published_at, :is_draft, :article_image, :image_credit, :pull_quote,
      { partner_ids: [] }, { tag_ids: [] }]
   end
 
@@ -57,13 +58,17 @@ class ArticlePolicy < ApplicationPolicy
   # @return [Array<String>] A list of URL Parameters the user cannot edit
   def disabled_fields
     # Partner admins can edit the assigned partners for the article
-    if user.root? || user.editor?
+    if manages_all_articles?
       %i[]
     elsif user.partner_admin? || user.neighbourhood_admin?
       %i[author_id]
     else # Should never be hit, but it's useful as a guard
       %i[title author_id body published_at is_draft article_image partner_ids]
     end
+  end
+
+  def manages_all_articles?
+    user.root? || user.editor?
   end
 
   class Scope < Scope

@@ -3,7 +3,6 @@
 class Components::Admin::CascadingNeighbourhoodFields < Components::Admin::Base
   prop :form, ActionView::Helpers::FormBuilder
   prop :show_remove, _Boolean, default: true
-  prop :relation_type, _Nilable(String), default: nil
   prop :title, _Nilable(String), default: nil
 
   def view_template
@@ -22,7 +21,6 @@ class Components::Admin::CascadingNeighbourhoodFields < Components::Admin::Base
         render_selectors
       end
 
-      raw(@form.hidden_field(:relation_type, value: @relation_type)) if @relation_type.present?
       raw(@form.hidden_field(:neighbourhood_id, data: { cascading_neighbourhood_target: 'output' }))
     end
   end
@@ -40,10 +38,7 @@ class Components::Admin::CascadingNeighbourhoodFields < Components::Admin::Base
       div(class: 'flex items-center gap-1') do
         span(class: 'loading loading-spinner loading-xs hidden',
              data_cascading_neighbourhood_target: 'loading')
-        if @show_remove
-          nested_form_remove_link(@form, capture { icon(:trash, size: '4') },
-                                  class: 'btn btn-ghost btn-sm btn-square text-error')
-        end
+        nested_form_remove_link(@form, 'btn btn-ghost btn-sm btn-square text-error') { icon(:trash, size: '4') } if @show_remove
       end
     end
   end
@@ -65,8 +60,9 @@ class Components::Admin::CascadingNeighbourhoodFields < Components::Admin::Base
 
   def render_selector(target, label_text, action, enabled: false, initial_option: '')
     div(class: 'flex items-center gap-3') do
-      label(class: 'text-sm text-base-content/70 w-16 shrink-0') { label_text }
+      label(for: selector_id(target), class: 'text-sm text-base-content/70 w-16 shrink-0') { label_text }
       select(
+        id: selector_id(target),
         class: "select select-bordered select-sm bg-base-100 #{'disabled:bg-base-200 disabled:text-gray-400 ' unless enabled}flex-1",
         **{ 'data-cascading-neighbourhood-target' => target },
         **{ 'data-action' => "change->cascading-neighbourhood##{action}" },
@@ -77,11 +73,16 @@ class Components::Admin::CascadingNeighbourhoodFields < Components::Admin::Base
     end
   end
 
+  def selector_id(target)
+    @form.field_id(:neighbourhood_id, target)
+  end
+
   def render_hidden_selector(target, row_target, label_text, action, initial_option)
     div(class: 'flex items-center gap-3 hidden',
         **{ 'data-cascading-neighbourhood-target' => row_target }) do
-      label(class: 'text-sm text-base-content/70 w-16 shrink-0') { label_text }
+      label(for: selector_id(target), class: 'text-sm text-base-content/70 w-16 shrink-0') { label_text }
       select(
+        id: selector_id(target),
         class: 'select select-bordered select-sm bg-base-100 disabled:bg-base-200 disabled:text-gray-400 flex-1',
         **{ 'data-cascading-neighbourhood-target' => target },
         **{ 'data-action' => "change->cascading-neighbourhood##{action}" },

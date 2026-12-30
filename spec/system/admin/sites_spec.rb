@@ -10,7 +10,7 @@ RSpec.describe "Admin Sites", :slow, type: :system do
   let!(:riverside_ward) { create(:riverside_ward) }
   let!(:oldtown_ward) { create(:oldtown_ward) }
   let!(:sites_neighbourhood) do
-    create(:sites_neighbourhood, site: site, neighbourhood: riverside_ward)
+    create(:sites_neighbourhood, site:, neighbourhood: riverside_ward)
   end
 
   describe "tom-select inputs on site form" do
@@ -55,34 +55,31 @@ RSpec.describe "Admin Sites", :slow, type: :system do
       click_site_tab "Partnerships"
       tags_node = tom_select_node("site_tags")
       tom_select partnership.name, xpath: tags_node.path
-      assert_tom_select_multiple [partnership.name_with_type], tags_node
+      assert_tom_select_multiple [partnership.name], tags_node
     end
   end
 
-  describe "primary neighbourhood rendering" do
-    it "does not render primary neighbourhood in other neighbourhoods section" do
+  describe "neighbourhoods list" do
+    it "removes the only neighbourhood and saves", :aggregate_failures do
       click_link "Sites"
       await_datatables
-
       click_link site.name
-
-      # Wait for the page to load
       find("button", text: "Save")
 
-      # Navigate to Neighbourhoods tab
-      find("input.tab[aria-label*='Neighbourhoods']").click
+      # Re-clicks if the click is dropped (#3341)
+      click_tab_matching("input.tab[aria-label*='Neighbourhoods']")
 
-      # The site has a primary neighbourhood (sites_neighbourhood created in setup)
-      # Check that the nested form for additional neighbourhoods only has the "Add" button,
-      # not any existing neighbourhood cards (since @site only has a primary neighbourhood)
-      other_neighbourhoods_section = find(:xpath, "//h2[contains(., 'Other Neighbourhoods')]/ancestor::div[contains(@class, 'card')][1]")
+      within(".nested-form-sites-neighbourhoods") do
+        expect(page).to have_css(".nested-fields.card", text: riverside_ward.shortname, count: 1)
+        expect(page).to have_link("Add neighbourhood")
+        find(".nested-fields.card a[data-action*='nested-form#remove']").click
+        expect(page).to have_no_css(".nested-fields.card")
+      end
 
-      # Should have the "Add neighbourhood" button
-      expect(other_neighbourhoods_section).to have_link("Add neighbourhood")
+      click_button "Save"
 
-      # Should NOT have any neighbourhood cards in the "Other neighbourhoods" section
-      # (neighbourhood cards have the .nested-fields class)
-      expect(other_neighbourhoods_section).not_to have_css(".nested-fields.card")
+      expect(page).to have_text("Site was saved successfully")
+      expect(site.reload.neighbourhoods).to be_empty
     end
   end
 end

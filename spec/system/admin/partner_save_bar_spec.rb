@@ -22,7 +22,7 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
 
     loop do
       attempts += 1
-      break if page.has_css?('input[aria-label="📋 Basic Info"]')
+      break if page.has_css?('input[aria-label="Basic Info"]')
 
       if attempts >= max_attempts
         # Debug output on final failure
@@ -47,13 +47,9 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
     wait_for_save_bar
   end
 
-  # Helper to modify form fields in a way that triggers JavaScript input events
-  # Capybara's fill_in doesn't always trigger native events properly in headless Chrome
+  # Types the value as real keystrokes so the save bar sees input events
   def modify_field(selector, value)
-    input = find(selector)
-    input.click
-    input.native.clear
-    input.send_keys(value)
+    find(selector).set(value)
   end
 
   describe "tab-aware buttons" do
@@ -69,8 +65,9 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
     end
 
     it "shows Back, Save, and Continue buttons on middle tabs" do
-      # Go to Location tab
-      find('input[aria-label="📍 Location"]').click
+      # go_to_place_tab waits for the tab's :checked state, so the click can't
+      # be silently swallowed before the save-bar listeners react (flaky in CI)
+      go_to_place_tab
 
       # Wait for button visibility to update (JavaScript runs on setTimeout)
       expect(page).to have_button("Back")
@@ -79,8 +76,7 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
     end
 
     it "shows Back and Save buttons on Preview tab (no Continue)" do
-      # Go to Preview tab
-      find('input[aria-label="👁️ Preview"]').click
+      go_to_partner_tab("Preview")
 
       expect(page).to have_button("Back")
       expect(page).to have_button("Save")
@@ -114,22 +110,26 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
     end
 
     it "changes button text to include Save when dirty" do
-      # Go to a middle tab first
-      find('input[aria-label="📍 Location"]').click
+      # Go to a middle tab first (waits for :checked — a raw click can be
+      # swallowed before the save-bar listeners react, flaky in CI)
+      go_to_place_tab
 
       # Initially shows "Back" and "Continue"
       expect(page).to have_button("Back")
       expect(page).to have_button("Continue", visible: :all)
 
       # Go back to basic and modify
-      find('input[aria-label="📋 Basic Info"]').click
+      go_to_basic_info_tab
       modify_field('input[name="partner[name]"]', "Modified Partner Name")
 
       # Go to location tab again
       # Accept the confirmation dialog
       accept_confirm do
-        find('input[aria-label="📍 Location"]').click
+        find('input[aria-label="Location"]').click
       end
+
+      # Wait for the accepted tab switch to land before asserting the buttons
+      expect(page).to have_css('input[aria-label="Location"]:checked', visible: :all)
 
       # Now should show "Save & Back" and "Save & Continue"
       expect(page).to have_button("Save & Back")
@@ -148,22 +148,22 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
 
       # Try to switch tabs - should prompt
       dismiss_confirm do
-        find('input[aria-label="📍 Location"]').click
+        find('input[aria-label="Location"]').click
       end
 
       # Should still be on Basic Info tab
-      expect(page).to have_css('input[aria-label="📋 Basic Info"]:checked', visible: :all)
+      expect(page).to have_css('input[aria-label="Basic Info"]:checked', visible: :all)
     end
 
     it "allows tab switch when confirmed" do
       modify_field('input[name="partner[name]"]', "Modified Partner Name")
 
       accept_confirm do
-        find('input[aria-label="📍 Location"]').click
+        find('input[aria-label="Location"]').click
       end
 
       # Should now be on Location tab
-      expect(page).to have_css('input[aria-label="📍 Location"]:checked', visible: :all)
+      expect(page).to have_css('input[aria-label="Location"]:checked', visible: :all)
     end
 
     it "does not prompt when switching tabs without changes" do
@@ -179,6 +179,13 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
       # Switch tabs without making changes - no prompt expected
       go_to_place_tab
     end
+
+    it "stays clean when a field fires a change event without changing" do
+      expect(page).to have_css(".ts-wrapper", visible: :all)
+      page.execute_script("document.querySelector('input[name=\"partner[name]\"]').dispatchEvent(new Event('change', { bubbles: true }))")
+
+      go_to_place_tab
+    end
   end
 
   describe "navigation with Continue/Back buttons" do
@@ -192,18 +199,18 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
       click_button "Continue"
 
       # Wait for tab navigation and verify Location tab is checked
-      expect(page).to have_css('input[aria-label="📍 Location"]:checked', visible: :all)
+      expect(page).to have_css('input[aria-label="Location"]:checked', visible: :all)
     end
 
     it "navigates to previous tab when clicking Back without changes" do
-      # Go to Location tab first
-      find('input[aria-label="📍 Location"]').click
+      # Go to Location tab first (re-clicks if the click is dropped, #3341)
+      go_to_place_tab
       expect(page).to have_button("Back", visible: :visible)
 
       click_button "Back"
 
       # Should be back on Basic Info tab
-      expect(page).to have_css('input[aria-label="📋 Basic Info"]:checked', visible: :all)
+      expect(page).to have_css('input[aria-label="Basic Info"]:checked', visible: :all)
     end
   end
 end

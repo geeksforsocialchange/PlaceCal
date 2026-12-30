@@ -13,6 +13,7 @@ en:
       locked: "Your account is locked."
       last_attempt: "You have one more attempt before your account is locked."
       not_found_in_database: "Invalid %{authentication_keys} or password."
+      session_expired: "Your session has expired. Please sign in again."
       timeout: "Your session expired. Please sign in again to continue."
       unauthenticated: "You need to sign in or sign up before continuing."
       unconfirmed: "You have to confirm your email address before continuing."
@@ -31,9 +32,21 @@ en:
     passwords:
       no_token: "You can't access this page without coming from a password reset email. If you do come from a password reset email, please make sure you used the full URL provided."
       send_instructions: "You will receive an email with instructions on how to reset your password in a few minutes."
-      send_paranoid_instructions: "If your email address exists in our database, you will receive a password recovery link at your email address in a few minutes."
+      send_paranoid_instructions: "If a PlaceCal account is associated with the submitted email address, password reset instructions have been sent."
       updated: "Your password has been changed successfully. You are now signed in."
       updated_not_active: "Your password has been changed successfully."
+      new:
+        title: "Forgot your password?"
+        breadcrumb: "Forgot password"
+        intro: "Enter the email address associated with your PlaceCal account and we will send you an email with password reset instructions."
+        submit: "Submit"
+      edit:
+        title: "Change your password"
+        breadcrumb: "Reset password"
+        new_password: "New password"
+        minimum_length: "(%{count} characters minimum)"
+        confirm_new_password: "Confirm new password"
+        submit: "Change my password"
     registrations:
       destroyed: "Bye! Your account has been successfully cancelled. We hope to see you again soon."
       signed_up: "Welcome! You have signed up successfully."
@@ -46,6 +59,14 @@ en:
       signed_in: "Signed in successfully."
       signed_out: "Signed out successfully."
       already_signed_out: "Signed out successfully."
+      new:
+        title: "Log in"
+        submit: "Log in"
+    shared:
+      kicker: "Account"
+      links:
+        log_in: "Log in"
+        forgot_your_password: "Forgot your password?"
     unlocks:
       send_instructions: "You will receive an email with instructions for how to unlock your account in a few minutes."
       send_paranoid_instructions: "If your account exists, you will receive an email with instructions for how to unlock it in a few minutes."

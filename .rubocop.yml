@@ -26,6 +26,8 @@ AllCops:
     - "vendor/**/*"
     - ".git/**/*"
     - "db/schema.rb"
+    - "db/migrate/**/*" # migrations are history, not rewritten
+    - "doc/ai/plugins/**/*" # vendored AI tooling scripts, not app code
 
 # =============================================================================
 # GraphQL cops
@@ -58,6 +60,9 @@ Layout/LineContinuationLeadingSpace:
 
 Layout/LineContinuationSpacing:
   Enabled: false
+
+Layout/LineLength:
+  Max: 200
 
 # Enforce consistent section ordering in model files.
 # Maps to the section template defined in #3081.
@@ -146,7 +151,6 @@ Lint/MissingSuper:
     - "app/components/**/*.rb"
     - "app/jobs/calendar_importer/events/eventbrite_event.rb"
     - "app/jobs/calendar_importer/events/ics_event.rb"
-    - "app/jobs/calendar_importer/events/manchester_uni_event.rb"
     - "app/jobs/calendar_importer/events/meetup_event.rb"
     - "app/policies/user_policy.rb"
 
@@ -227,6 +231,11 @@ Naming/MemoizedInstanceVariableName:
   Exclude:
     - "app/components/**/*.rb"
 
+# ajax-datatables-rails calls get_raw_records by that name
+Naming/AccessorMethodName:
+  Exclude:
+    - "app/datatables/**/*.rb"
+
 Naming/BlockForwarding:
   Enabled: false
 
@@ -294,6 +303,13 @@ Rails/StrongParametersExpect:
 
 Rails/ThreeStateBooleanColumn:
   Enabled: false
+
+Rails/UnknownEnv:
+  Environments:
+    - development
+    - test
+    - production
+    - staging
 
 # =============================================================================
 # Rake cops
@@ -417,7 +433,8 @@ Style/HashEachMethods:
   Enabled: false
 
 Style/HashSyntax:
-  Enabled: false
+  EnforcedStyle: ruby19_no_mixed_keys
+  EnforcedShorthandSyntax: always
 
 Style/RedundantConstantBase:
   Enabled: false

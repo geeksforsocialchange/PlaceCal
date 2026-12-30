@@ -6,24 +6,8 @@ module PartnersHelper
   def options_for_partner_users(partner)
     existing_ids = partner.user_ids
     User.where.not(id: existing_ids)
-        .order(:email)
-        .map { |u| [u.email, u.id] }
-  end
-
-  def options_for_service_area_neighbourhoods(for_partner)
-    legacy_neighbourhoods = for_partner.service_area_neighbourhoods.where.not(release_date: Neighbourhood::LATEST_RELEASE_DATE)
-
-    scope = Neighbourhood.find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods(@all_neighbourhoods, legacy_neighbourhoods)
-
-    scope
-      .order(:name)
-      .all
-      .collect do |ward|
-        name = ward.contextual_name
-        name += " - #{ward.release_date.year}/#{ward.release_date.month}" if ward.legacy_neighbourhood?
-
-        { name: name, id: ward.id }
-      end
+        .map { |u| [u.display_name, u.id] }
+        .sort_by { |label, _id| label.downcase }
   end
 
   # Returns partnerships as [name, id] pairs for partner assignment
@@ -78,7 +62,7 @@ module PartnersHelper
     return if @sites.blank? || @partner.blank?
 
     @sites
-      .map { |site| link_to site.name, "#{site.url.chomp('/')}/partners/#{@partner.slug}", target: '_blank', rel: 'noopener' }
+      .map { |site| link_to site.name, "#{site.canonical_url}/partners/#{@partner.slug}", target: '_blank', rel: 'noopener' }
       .join(', ')
       .html_safe
   end
@@ -87,6 +71,6 @@ module PartnersHelper
     problems = partner.errors['address.postcode']
     return if problems.empty?
 
-    problems.include? 'has been found but could not be mapped to a neighbourhood at this time'
+    problems.include? I18n.t('activerecord.errors.models.address.attributes.postcode.unmapped')
   end
 end

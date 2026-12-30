@@ -7,7 +7,7 @@ RSpec.describe PartnershipBroadcast, type: :model do
   let(:sender) { create(:root_user) }
 
   def build_broadcast(**attrs)
-    described_class.new(partnership: partnership, sender: sender,
+    described_class.new(partnership:, sender:,
                         subject: "Hello", body: "An update", **attrs)
   end
 
@@ -30,7 +30,7 @@ RSpec.describe PartnershipBroadcast, type: :model do
     it "does not cap other partnerships" do
       build_broadcast.save!
 
-      other = described_class.new(partnership: create(:partnership), sender: sender,
+      other = described_class.new(partnership: create(:partnership), sender:,
                                   subject: "Hello", body: "An update")
       expect(other).to be_valid
     end

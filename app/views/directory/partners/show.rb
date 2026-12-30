@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class Views::Directory::Partners::Show < Views::Partners::Show
+class Views::Directory::Partners::Show < Views::Sites::Partners::Show
   def view_template
     set_content_for_tags
 
@@ -12,14 +12,14 @@ class Views::Directory::Partners::Show < Views::Partners::Show
     )
 
     div(class: 'container-public py-6') do
-      div(class: 'lg:grid lg:grid-cols-[1fr_var(--width-sidebar)] lg:gap-8') do
+      div(class: 'lg:grid lg:grid-cols-sidebar lg:gap-8') do
         div do
           render_directory_about
           render_directory_events
           render_directory_location
           render_directory_accessibility
         end
-        Directory::PartnerSidebar(partner: partner, containing_sites: containing_sites || [])
+        Directory::PartnerSidebar(partner:, containing_sites: containing_sites || [])
       end
     end
   end
@@ -31,29 +31,30 @@ class Views::Directory::Partners::Show < Views::Partners::Show
   end
 
   def render_directory_events
-    flat = events.respond_to?(:values) ? events.values.flatten : Array(events)
+    flat = ongoing + (events.respond_to?(:values) ? events.values.flatten : Array(events))
     return unless flat.any?
 
     div(class: 'py-4') do
-      h2(class: 'udl udl--fw allcaps text-xl') { t('directory.partners.show.upcoming_events') }
+      UI::RuledHeading(caps: true, rule: :full, size: :lg) { t('directory.partners.show.upcoming_events') }
       flat.first(10).each do |event|
-        Directory::EventRow(event: event, context_partner: partner)
+        Directory::EventRow(event:, context_partner: partner)
       end
       Directory::OverflowToggle(items: flat.drop(10), label_key: 'directory.partners.show.show_more_events') do |event|
-        Directory::EventRow(event: event, context_partner: partner)
+        Directory::EventRow(event:, context_partner: partner)
       end
     end
   end
 
   def render_directory_location
-    return unless partner.address || map || partner.has_service_areas?
+    return unless partner.address || map || partner.service_areas?
 
     div(class: 'py-4') do
-      h2(class: 'udl udl--fw allcaps text-xl') { t('directory.partners.show.location') }
-      p(class: 'mb-3') { t('directory.partners.show.serves', area: partner_service_area_text(partner)) } if partner.has_service_areas?
-      div(class: 'grid grid-cols-[1fr_auto] gap-4 items-start') do
-        Map(points: map, site: site&.slug, compact: true) if map
-        Address(address: partner.address) if partner.address
+      UI::RuledHeading(caps: true, rule: :full, size: :lg) { t('directory.partners.show.location') }
+      p(class: 'mb-3') { t('directory.partners.show.serves', area: partner_service_area_text(partner)) } if partner.service_areas?
+      # Address first so phones show it above the map; wider screens put the map on the left
+      div(class: 'grid gap-4 items-start md:grid-cols-main-auto') do
+        div(class: 'md:order-last') { Shared::Address(address: partner.address) } if partner.address
+        Shared::Map(points: map, compact: true) if map
       end
     end
   end
@@ -62,9 +63,9 @@ class Views::Directory::Partners::Show < Views::Partners::Show
     return if partner.accessibility_info_html.blank?
 
     div(class: 'py-4') do
-      h2(class: 'udl udl--fw allcaps text-xl') { t('directory.partners.show.accessibility_info') }
-      div do
-        raw safe(partner.accessibility_info_html.to_s)
+      UI::RuledHeading(caps: true, rule: :full, size: :lg) { t('directory.partners.show.accessibility_info') }
+      div(class: 'markdown-content') do
+        raw safe(OrganiserHtml.call(partner.accessibility_info_html, under: 2))
       end
     end
   end

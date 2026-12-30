@@ -27,35 +27,33 @@ class Views::Devise::Base < Views::Base
   def render_error_messages
     return if resource.errors.empty?
 
-    div(class: 'rounded-card bg-secondary px-4 py-3 mb-4') do
-      h2(class: 'font-bold text-sm text-foreground mb-1') do
-        plain "#{resource.errors.count} error(s) prevented this form from being saved:"
+    UI::Card(variant: :highlight, padding: :sm) do
+      h2(class: 'font-bold text-sm mb-1') do
+        plain t('errors.messages.not_saved', count: resource.errors.count, resource: resource.model_name.human.downcase)
       end
-      ul(class: 'list-disc pl-5 text-sm text-foreground') do
+      ul(class: 'list-disc pl-5 text-sm') do
         resource.errors.full_messages.each { |msg| li { msg } }
       end
     end
   end
 
   def render_shared_links
-    div(class: 'flex flex-col gap-1 text-sm') do
+    UI::Stack(gap: :xs) do
       if controller_name != 'sessions'
         a(href: new_session_path(resource_name),
-          class: 'text-foreground underline hover:decoration-primary') { 'Log in' }
+          class: 'text-sm underline hover:decoration-primary') { t('devise.shared.links.log_in') }
       end
 
       if devise_mapping.recoverable? && controller_name != 'passwords' && controller_name != 'registrations'
         a(href: new_password_path(resource_name),
-          class: 'text-foreground underline hover:decoration-primary') { 'Forgot your password?' }
+          class: 'text-sm underline hover:decoration-primary') { t('devise.shared.links.forgot_your_password') }
       end
     end
   end
 
-  def input_class
-    'w-full border-2 border-rules rounded-card px-4 py-2 text-sm bg-background text-foreground outline-none focus:border-foreground transition-colors'
-  end
-
-  def submit_class
-    'bg-foreground text-background rounded-card px-6 py-3 text-sm font-bold border-0 cursor-pointer hover:bg-tertiary transition-colors'
+  def render_field(form, attribute, type:, label: resource.class.human_attribute_name(attribute), hint: nil, **)
+    UI::Field(label:, id: form.field_id(attribute), hint:) do |field|
+      UI::Input(type:, name: form.field_name(attribute), id: form.field_id(attribute), aria: { describedby: field.hint_id }, **)
+    end
   end
 end

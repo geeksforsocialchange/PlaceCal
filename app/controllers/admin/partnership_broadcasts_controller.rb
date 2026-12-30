@@ -23,7 +23,7 @@ module Admin
     def new
       @broadcast = PartnershipBroadcast.new(partnership: @partnership)
       authorize @broadcast
-      render Views::Admin::PartnershipBroadcasts::New.new(broadcast: @broadcast, recipients: recipients)
+      render Views::Admin::PartnershipBroadcasts::New.new(broadcast: @broadcast, recipients:)
     end
 
     def create
@@ -35,11 +35,11 @@ module Admin
       authorize @broadcast
 
       if @broadcast.invalid?
-        render Views::Admin::PartnershipBroadcasts::New.new(broadcast: @broadcast, recipients: recipients),
+        render Views::Admin::PartnershipBroadcasts::New.new(broadcast: @broadcast, recipients:),
                status: :unprocessable_content
       elsif params[:confirmed] != 'true'
         # Confirm step: nothing is saved or sent yet
-        render Views::Admin::PartnershipBroadcasts::Confirm.new(broadcast: @broadcast, recipients: recipients)
+        render Views::Admin::PartnershipBroadcasts::Confirm.new(broadcast: @broadcast, recipients:)
       else
         @broadcast.save!
         enqueue_deliveries

@@ -2,7 +2,6 @@
 
 require "rails_helper"
 
-# rubocop:disable Rails/SkipsModelValidations
 RSpec.describe "Admin Partners Datatable", :slow, type: :system do
   include_context "admin login"
 
@@ -19,9 +18,9 @@ RSpec.describe "Admin Partners Datatable", :slow, type: :system do
 
   let!(:partner_alpha) do
     address = create(:address, neighbourhood: ward1)
-    partner = create(:partner, name: "Alpha Community Centre", address: address)
+    partner = create(:partner, name: "Alpha Community Centre", address:)
     create(:calendar, organiser: partner)
-    create(:partner_admin, partner: partner)
+    create(:partner_admin, partner:)
     partner.tags << partnership1
     partner.tags << category1
     partner
@@ -29,7 +28,7 @@ RSpec.describe "Admin Partners Datatable", :slow, type: :system do
 
   let!(:partner_beta) do
     address = create(:address, neighbourhood: ward2)
-    partner = create(:partner, name: "Beta Youth Club", address: address)
+    partner = create(:partner, name: "Beta Youth Club", address:)
     partner.tags << partnership2
     partner.tags << category2
     partner
@@ -37,7 +36,7 @@ RSpec.describe "Admin Partners Datatable", :slow, type: :system do
 
   let!(:partner_gamma) do
     address = create(:address, neighbourhood: ward1)
-    create(:partner, name: "Gamma Sports Hall", address: address)
+    create(:partner, name: "Gamma Sports Hall", address:)
   end
 
   before do
@@ -150,6 +149,25 @@ RSpec.describe "Admin Partners Datatable", :slow, type: :system do
       expect(rows.first.text).to include("Gamma")
     end
 
+    it "sorts from the keyboard and reports the direction (WCAG 2.1.1, 4.1.2)" do
+      header = find("th[data-column='name']")
+      expect(header["aria-sort"]).to eq("none")
+
+      header.find("button").send_keys(:enter)
+      wait_for_datatable
+      expect(header["aria-sort"]).to eq("ascending")
+      expect(all("[data-admin-table-target='tbody'] tr").first.text).to include("Alpha")
+
+      header.find("button").send_keys(:space)
+      wait_for_datatable
+      expect(header["aria-sort"]).to eq("descending")
+      expect(find("th[data-column='updated_at']")["aria-sort"]).to eq("none")
+    end
+
+    it "announces the record count in a status region" do
+      expect(page).to have_css("[data-admin-table-target='summary'][role='status']", text: "3 total records")
+    end
+
     it "shows reset sort button after changing sort" do
       expect(page).not_to have_button("Reset sort")
 
@@ -168,6 +186,24 @@ RSpec.describe "Admin Partners Datatable", :slow, type: :system do
       wait_for_datatable
 
       expect(page).not_to have_button("Reset sort")
+    end
+
+    # Regression: Phlex dasherizes Symbol data-attribute values, so multi-word
+    # columns rendered data-column="updated-at" and the JS fell back to sorting
+    # by the first column (#3336)
+    it "sorts by a multi-word column (updated_at) when clicking its header" do
+      partner_gamma.update_columns(updated_at: 3.days.ago) # rubocop:disable Rails/SkipsModelValidations
+      partner_beta.update_columns(updated_at: 2.days.ago) # rubocop:disable Rails/SkipsModelValidations
+      partner_alpha.update_columns(updated_at: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations
+
+      # Default sort is already updated_at desc, so one click toggles to asc
+      find("th[data-column='updated_at']").click
+      wait_for_datatable
+      expect(page).to have_css("[data-admin-table-target='tbody'] tr:first-child", text: "Gamma")
+
+      find("th[data-column='updated_at']").click
+      wait_for_datatable
+      expect(page).to have_css("[data-admin-table-target='tbody'] tr:first-child", text: "Alpha")
     end
   end
 
@@ -361,7 +397,7 @@ RSpec.describe "Admin Partners Datatable", :slow, type: :system do
 
   describe "updated at column" do
     it "shows relative time for recent updates" do
-      partner_alpha.touch
+      partner_alpha.touch # rubocop:disable Rails/SkipsModelValidations
 
       # Reload the page (use admin link to maintain session)
       click_link "Partners"
@@ -377,14 +413,14 @@ RSpec.describe "Admin Partners Datatable", :slow, type: :system do
     it "shows check icon for partner with calendar" do
       within("[data-admin-table-target='tbody'] tr", text: "Alpha Community Centre") do
         # Calendar column should have green check
-        expect(page).to have_css(".text-emerald-600 svg")
+        expect(page).to have_css("[data-status='ok']")
       end
     end
 
     it "shows cross icon for partner without calendar" do
       within("[data-admin-table-target='tbody'] tr", text: "Beta Youth Club") do
         # Calendar column should have gray cross
-        expect(page).to have_css(".text-gray-500 svg")
+        expect(page).to have_css("[data-status='none']")
       end
     end
   end
@@ -444,4 +480,3 @@ RSpec.describe "Admin Partners Datatable", :slow, type: :system do
     end
   end
 end
-# rubocop:enable Rails/SkipsModelValidations

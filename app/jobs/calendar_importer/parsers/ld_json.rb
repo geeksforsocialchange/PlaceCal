@@ -2,14 +2,14 @@
 
 module CalendarImporter::Parsers
   class LdJson < Base
-    NAME = 'LD+JSON'
+    NAME = 'JSON-LD'
+    HANDBOOK_PAGE = 'json-ld-generic'
+    TIER = :gold
     KEY = 'ld-json'
 
-    def initialize(calendar, options = {})
-      super
-    end
+    DOMAINS = [].freeze
 
-    DOMAINS = ['various'].freeze
+    def self.event_class = CalendarImporter::Events::LinkedDataEvent
 
     class EventConsumer
       TYPE_DISPATCH = {
@@ -40,7 +40,10 @@ module CalendarImporter::Parsers
         'WebSite' => :consume_website
       }.freeze
 
-      event_types = %w[business childrens course_instance comedy dance delivery education event_series exhibition festival food hackathon literary music publication sale screening social sports theater visual_arts].freeze
+      event_types = %w[
+        business childrens course_instance comedy dance delivery education event_series exhibition festival food
+        hackathon literary music publication sale screening social sports theater visual_arts
+      ].freeze
 
       event_types.each do |type|
         define_method(:"consume_#{type}_event") do |data|
@@ -56,8 +59,12 @@ module CalendarImporter::Parsers
       def consume_brand(data); end
       def consume_website(data); end
 
+      def initialize(event_class: CalendarImporter::Events::LinkedDataEvent)
+        @event_class = event_class
+      end
+
       def consume_event(data)
-        events << ::CalendarImporter::Events::LinkedDataEvent.new(data)
+        events << @event_class.new(data)
       end
 
       def consume(data)
@@ -94,7 +101,7 @@ module CalendarImporter::Parsers
       end
 
       def validate_events
-        events.select! { |ev| ev.valid? && ev.in_future? && ev.not_cancelled? }
+        events.select! { |ev| ev.valid? && ev.in_future? }
       end
 
       def events
@@ -117,7 +124,7 @@ module CalendarImporter::Parsers
     end
 
     def import_events_from(data)
-      consumer = EventConsumer.new
+      consumer = EventConsumer.new(event_class: self.class.event_class)
       consumer.consume data
       consumer.validate_events
       consumer.events

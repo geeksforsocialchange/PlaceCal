@@ -1,5 +1,58 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: partners
+#
+#  id                      :bigint           not null, primary key
+#  accessibility_info      :text
+#  accessibility_info_html :string
+#  admin_email             :string
+#  admin_name              :string
+#  booking_info            :text
+#  calendar_email          :string
+#  calendar_name           :string
+#  calendar_phone          :string
+#  can_be_assigned_events  :boolean          default(TRUE), not null
+#  description             :text
+#  description_html        :string
+#  hidden                  :boolean          default(FALSE), not null
+#  hidden_reason           :text
+#  hidden_reason_html      :string
+#  image                   :string
+#  is_a_place              :boolean          default(FALSE), not null
+#  name                    :string           not null
+#  opening_times           :jsonb
+#  partner_email           :string
+#  partner_name            :string
+#  partner_phone           :string
+#  public_email            :string
+#  public_name             :string
+#  public_phone            :string
+#  slug                    :string
+#  social_links            :jsonb            not null
+#  summary                 :string
+#  summary_html            :string
+#  url                     :string
+#  created_at              :datetime         not null
+#  updated_at              :datetime         not null
+#  address_id              :bigint
+#  hidden_blame_id         :integer
+#  parent_id               :bigint
+#
+# Indexes
+#
+#  index_partners_hidden         (hidden)
+#  index_partners_lower_name_    (lower((name)::text)) UNIQUE
+#  index_partners_on_address_id  (address_id)
+#  index_partners_on_parent_id   (parent_id)
+#  index_partners_on_slug        (slug) UNIQUE
+#
+# Foreign Keys
+#
+#  fk_rails_...  (address_id => addresses.id)
+#  fk_rails_...  (parent_id => partners.id)
+#
 class Partner < ApplicationRecord
   # ==== Includes / Extends ====
   include Validation
@@ -9,14 +62,20 @@ class Partner < ApplicationRecord
   include HtmlRenderCache
   include SlugRetainable
 
+  # Dropped in a later release, so a rollback keeps the data the social_links backfill came from
+  self.ignored_columns += %w[facebook_link instagram_handle twitter_handle]
+
   # ==== Constants ====
 
   MAX_CATEGORIES = 3
+  OPENING_TIMES_DAY = %r{\Ahttps?://schema\.org/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\z}
   NEIGHBOURHOOD_UNIT_RANK = %w[ward district county region].freeze
+  MAX_SOCIAL_LINKS = 10
 
   # hidden_reason used when a partner is created unlisted pending email
   # verification — the only hide that #verify! is allowed to lift
   VERIFICATION_HOLD_REASON = 'Awaiting verification'
+
   # ==== Attributes ====
   # Columns marked (nullable) have no NOT NULL constraint in the DB.
   attribute :accessibility_info,      :text                        # nullable
@@ -27,10 +86,9 @@ class Partner < ApplicationRecord
   attribute :calendar_email,          :string                      # nullable
   attribute :calendar_name,           :string                      # nullable
   attribute :calendar_phone,          :string                      # nullable
-  attribute :can_be_assigned_events,  :boolean, default: false     # NOT NULL
+  attribute :can_be_assigned_events,  :boolean, default: true      # NOT NULL
   attribute :description,             :text                        # nullable
   attribute :description_html,        :string                      # nullable, populated by HtmlRenderCache
-  attribute :facebook_link,           :string                      # nullable
   attribute :hidden,                  :boolean, default: false     # NOT NULL
   attribute :hidden_blame_id,         :integer                     # nullable
   attribute :hidden_reason,           :text                        # nullable
@@ -38,10 +96,10 @@ class Partner < ApplicationRecord
   # image -- managed by CarrierWave, attribute declaration skipped
   attribute :info_confirmed_at,       :datetime                    # nullable, written by the digest confirm link
   attribute :info_confirmed_source,   :string                      # nullable
-  attribute :instagram_handle,        :string                      # nullable
   attribute :is_a_place,              :boolean, default: false     # NOT NULL
   attribute :name,                    :string                      # NOT NULL
   attribute :opening_times,           :json                        # nullable — Array<Hash{dayOfWeek, opens, closes}>, schema.org OpeningHoursSpecification
+  attribute :parent_id,               :integer, limit: 8           # nullable
   attribute :partner_email,           :string                      # nullable
   attribute :partner_name,            :string                      # nullable
   attribute :partner_phone,           :string                      # nullable
@@ -49,9 +107,9 @@ class Partner < ApplicationRecord
   attribute :public_name,             :string                      # nullable
   attribute :public_phone,            :string                      # nullable
   attribute :slug,                    :string                      # nullable
+  attribute :social_links,            :jsonb, default: -> { [] }   # NOT NULL, Array<String> of profile URLs in the partner's order
   attribute :summary,                 :string                      # nullable
   attribute :summary_html,            :string                      # nullable, populated by HtmlRenderCache
-  attribute :twitter_handle,          :string                      # nullable
   attribute :url,                     :string                      # nullable
   attribute :verification_invite_email,   :string                  # nullable
   attribute :verification_invite_sent_at, :datetime                # nullable
@@ -70,14 +128,20 @@ class Partner < ApplicationRecord
   html_render_cache :accessibility_info
   html_render_cache :hidden_reason
 
-  auto_strip_attributes :name, :summary, :url, :twitter_handle, :instagram_handle, :facebook_link, :public_phone, :public_email
+  auto_strip_attributes :name, :summary, :url, :public_phone, :public_email
+  # People paste addresses without https://, so add it rather than reject them
+  normalizes :social_links, with: lambda { |links|
+    Array.wrap(links).map { it.to_s.strip }.compact_blank.map { it.match?(%r{\A[a-z][a-z\d+.-]*://}i) ? it : "https://#{it}" }.uniq
+  }
   permalink_resource 'partners'
 
   # ==== Associations ====
   has_and_belongs_to_many :users
   has_many :calendars, foreign_key: :organiser_id, dependent: :destroy, inverse_of: :organiser
   has_many :events, foreign_key: :organiser_id, dependent: :destroy, inverse_of: :organiser
-  belongs_to :address, optional: true, dependent: :destroy
+  has_many :hosted_calendars, class_name: 'Calendar', foreign_key: :place_id, dependent: :nullify, inverse_of: :place
+  has_many :hosted_events, class_name: 'Event', foreign_key: :place_id, dependent: :nullify, inverse_of: :place
+  belongs_to :address, optional: true
   belongs_to :info_confirmed_by, class_name: 'User', optional: true
 
   # Append-only; delete_all bypasses PartnerConsent's read-only guard when
@@ -99,17 +163,8 @@ class Partner < ApplicationRecord
   has_many :article_partners, dependent: :destroy
   has_many :articles, through: :article_partners
 
-  has_and_belongs_to_many :objects,
-                          class_name: 'Partner',
-                          join_table: :organisation_relationships,
-                          foreign_key: 'partner_subject_id',
-                          association_foreign_key: 'partner_object_id'
-
-  has_and_belongs_to_many :subjects,
-                          class_name: 'Partner',
-                          join_table: :organisation_relationships,
-                          foreign_key: 'partner_object_id',
-                          association_foreign_key: 'partner_subject_id'
+  belongs_to :parent, class_name: 'Partner', optional: true, inverse_of: :children
+  has_many :children, class_name: 'Partner', foreign_key: :parent_id, inverse_of: :parent, dependent: :nullify
 
   accepts_nested_attributes_for :calendars, allow_destroy: true
 
@@ -123,7 +178,14 @@ class Partner < ApplicationRecord
      c[:street_address3]].all?(&:blank?)
   }
 
-  accepts_nested_attributes_for :service_areas, allow_destroy: true
+  # An untouched "New Service Area" picker row submits a blank neighbourhood_id;
+  # without reject_if it becomes an invalid ServiceArea that also fails
+  # check_neighbourhood_access for non-root admins (issue #3356).
+  # NB: the form always submits _destroy ("false" for kept rows), so the flag
+  # must be cast, not blank?-checked
+  accepts_nested_attributes_for :service_areas, allow_destroy: true, reject_if: lambda { |sa|
+    sa[:neighbourhood_id].blank? && !ActiveRecord::Type::Boolean.new.cast(sa[:_destroy])
+  }
 
   # ==== Uploaders ====
   mount_uploader :image, ImageUploader
@@ -149,15 +211,7 @@ class Partner < ApplicationRecord
   validates :url,
             format: { with: URL_REGEX, message: 'is invalid' },
             allow_blank: true
-  validates :twitter_handle,
-            format: { with: TWITTER_REGEX, message: 'invalid account name' },
-            allow_blank: true
-  validates :instagram_handle,
-            format: { with: INSTAGRAM_REGEX, message: 'invalid account name' },
-            allow_blank: true
-  validates :facebook_link,
-            format: { with: FACEBOOK_REGEX, message: 'invalid page name' },
-            allow_blank: true
+  validates :social_links, length: { maximum: MAX_SOCIAL_LINKS }
   validates :public_phone, :partner_phone,
             format: { with: UK_NUMBER_REGEX, message: 'invalid phone number' },
             allow_blank: true
@@ -172,6 +226,7 @@ class Partner < ApplicationRecord
   validate :check_neighbourhood_access
   validate :neighbourhood_admin_address_access, on: %i[create update]
   validate :must_have_address_or_service_area
+  validate :social_links_are_web_addresses
   validate :opening_times_is_json_or_nil
   validate :opening_times_are_valid
   validate :three_or_less_category_tags
@@ -188,16 +243,12 @@ class Partner < ApplicationRecord
     where.not(address_id: nil)
   }
 
-  # Get all Partners that manage at least one other Partner.
-  scope :managers, lambda {
-    joins('JOIN organisation_relationships o_r on o_r.partner_subject_id = partners.id')
-      .where(o_r: { verb: :manages }).distinct
-  }
-
   # ==== Delegates ====
   delegate :neighbourhood_id, to: :address, allow_nil: true
 
   # ==== Callbacks ====
+  before_destroy :check_not_default_venue, prepend: true
+  after_destroy :destroy_unshared_address
   after_commit :refresh_neighbourhood_partners_count
 
   # ==== Class methods ====
@@ -208,7 +259,7 @@ class Partner < ApplicationRecord
   def self.matching_venue_for(address)
     return unless address&.street_lines&.any? && address&.postcode
 
-    Partner.left_joins(:address)
+    Partner.visible.left_joins(:address)
            .find_by(
              'can_be_assigned_events AND '\
              'lower(name) IN (:components) AND '\
@@ -227,9 +278,10 @@ class Partner < ApplicationRecord
   # @param by [User]
   # @param source [String] e.g. 'digest_link'
   def confirm_information!(by:, source:)
-    update!(info_confirmed_at: Time.current,
-            info_confirmed_by: by,
-            info_confirmed_source: source)
+    # No validations: an old listing that no longer validates can still be confirmed
+    update_columns(info_confirmed_at: Time.current, # rubocop:disable Rails/SkipsModelValidations
+                   info_confirmed_by_id: by.id,
+                   info_confirmed_source: source)
   end
 
   # The verify-before-visible flow (#3256 phase 5): clicking the signed
@@ -243,10 +295,11 @@ class Partner < ApplicationRecord
 
       if !hidden || hidden_reason == VERIFICATION_HOLD_REASON
         # Empty string, not nil: HtmlRenderCache can't render nil markdown
-        update!(verified_at: Time.current, hidden: false, hidden_reason: '', hidden_blame_id: nil)
+        assign_attributes(verified_at: Time.current, hidden: false, hidden_reason: '', hidden_blame_id: nil)
       else
-        update!(verified_at: Time.current)
+        assign_attributes(verified_at: Time.current)
       end
+      save!(validate: false)
       partner_consents.create!(basis: 'verified_by_email')
     end
   end
@@ -256,21 +309,9 @@ class Partner < ApplicationRecord
     partner_email.presence || public_email.presence || admin_email.presence
   end
 
-  # Strips leading @ from Twitter handles before saving.
-  # @param handle [String, nil]
-  # @return [String, nil]
-  def twitter_handle=(handle)
-    super(handle&.gsub('@', ''))
-  end
-
-  # @return [ActiveRecord::Relation<Partner>] partners that manage this one
-  def managers
-    subjects.where(organisation_relationships: { verb: :manages })
-  end
-
-  # @return [ActiveRecord::Relation<Partner>] partners this one manages
-  def managees
-    objects.where(organisation_relationships: { verb: :manages })
+  # @return [Array<Integer>] this partner's id and its visible children's ids
+  def self_and_child_ids
+    [id, *children.visible.ids]
   end
 
   # @return [Array<Neighbourhood>] unique neighbourhoods from address + service areas
@@ -301,7 +342,7 @@ class Partner < ApplicationRecord
   end
 
   # @return [Boolean]
-  def has_service_areas?
+  def service_areas?
     service_areas.any?
   end
 
@@ -351,14 +392,15 @@ class Partner < ApplicationRecord
     end
   end
 
-  # @return [String, nil] full Twitter profile URL
-  def twitter_url
-    "https://twitter.com/#{twitter_handle}" if twitter_handle.present?
+  # @return [Array<SocialLink>] in the partner's order
+  def social_profiles
+    social_links.map { SocialLink.new(it) }
   end
 
-  # @return [String, nil] full Instagram profile URL
-  def instagram_url
-    "https://instagram.com/#{instagram_handle}" if instagram_handle.present?
+  # @param platform [Symbol] a SocialLink platform
+  # @return [String, nil] the first link on that platform
+  def social_link_for(platform)
+    social_profiles.find { it.platform == platform }&.url
   end
 
   # @return [String, nil] CarrierWave image URL
@@ -368,7 +410,7 @@ class Partner < ApplicationRecord
 
   # @return [Integer] number of events starting this week
   def events_this_week
-    events.find_by_week(Time.now).count
+    events.find_by_week(Time.zone.today).count
   end
 
   # @return [String] JSON string of opening times, or "[]" if blank/invalid
@@ -383,17 +425,16 @@ class Partner < ApplicationRecord
     opening_times
   end
 
-  # @return [Array<String>] HTML-safe strings like "Monday 9:00am – 5:00pm"
+  # @return [Array<Hash>] plain-text slots like { day: "Monday", opens: "9:00am", closes: "5:00pm" }
   def human_readable_opening_times
     return [] if !opening_times || opening_times.length.zero?
 
     JSON.parse(opening_times).map do |s|
-      d = s['dayOfWeek'].split('/').last
-      o = Time.parse(s['opens']).strftime('%-l:%M%P')
-      c = Time.parse(s['closes']).strftime('%-l:%M%P')
-      %( <span class='opening_times--day'>#{d}</span>
-         <span class='opening_times--time'>#{o} &ndash; #{c}</span>
-      ).html_safe
+      {
+        day: opening_times_day(s),
+        opens: Time.zone.parse(s['opens']).strftime('%-l:%M%P'),
+        closes: Time.zone.parse(s['closes']).strftime('%-l:%M%P')
+      }
     end
   rescue JSON::ParserError
     []
@@ -406,6 +447,11 @@ class Partner < ApplicationRecord
     end
 
     errors.blank?
+  end
+
+  # @return [Boolean] whether any public contact method is present
+  def contactable?
+    public_email.present? || public_phone.present? || url.present? || social_links.any?
   end
 
   # @return [Boolean] whether name passes format/length validation
@@ -443,18 +489,35 @@ class Partner < ApplicationRecord
 
   # ==== Private methods ====
 
+  # Another organiser's calendar that needs a default place would be left invalid without it
+  def check_not_default_venue
+    names = hosted_calendars.where.not(organiser_id: id).includes(:organiser).select(&:requires_default_location?).map do |calendar|
+      I18n.t('activerecord.errors.models.partner.attributes.base.default_venue_calendar',
+             calendar: calendar.name, organiser: calendar.organiser&.name)
+    end
+    return if names.empty?
+
+    errors.add(:base, :default_venue, calendars: names.sort.to_sentence)
+    throw :abort
+  end
+
+  # Imported events can share the venue's address
+  def destroy_unshared_address
+    address.destroy if address && !Event.exists?(address_id:)
+  end
+
   def refresh_neighbourhood_partners_count
     # Refresh count for current neighbourhood (via address)
     address&.neighbourhood&.refresh_partners_count!
 
     # If address_id changed, also refresh the old neighbourhood
-    if previous_changes.key?('address_id')
-      old_address_id = previous_changes['address_id'].first
-      if old_address_id
-        old_address = Address.find_by(id: old_address_id)
-        old_address&.neighbourhood&.refresh_partners_count!
-      end
-    end
+    return unless previous_changes.key?('address_id')
+
+    old_address_id = previous_changes['address_id'].first
+    return unless old_address_id
+
+    old_address = Address.find_by(id: old_address_id)
+    old_address&.neighbourhood&.refresh_partners_count!
   end
 
   def neighbourhood_admin_address_access
@@ -468,14 +531,10 @@ class Partner < ApplicationRecord
     return if accessed_by_user.admin_for_partner?(id)
 
     if persisted? # It's an update
-      unless accessed_by_user.assigned_to_postcode?(address&.postcode)
-        errors.add :base, 'Partners cannot have an address outside of your ward.'
-      end
+      errors.add :base, 'Partners cannot have an address outside of your ward.' unless accessed_by_user.assigned_to_postcode?(address&.postcode)
 
     else # It's an create
-      unless address.blank? || accessed_by_user.assigned_to_postcode?(address&.postcode)
-        errors.add :base, 'Partners cannot have an address outside of your ward.'
-      end
+      errors.add :base, 'Partners cannot have an address outside of your ward.' unless address.blank? || accessed_by_user.assigned_to_postcode?(address&.postcode)
     end
   end
 
@@ -490,14 +549,7 @@ class Partner < ApplicationRecord
     return if accessed_by_user.admin_for_partner?(id)
 
     partner_service_areas = service_areas&.map(&:neighbourhood_id) || []
-    user_neighbourhoods = accessed_by_user.owned_neighbourhood_ids
-
-    in_user_neighbourhood = accessed_by_user.assigned_to_postcode?(address&.postcode)
-    services_user_neighbourhood =
-      Set.new(user_neighbourhoods).superset?(Set.new(partner_service_areas)) &&
-      partner_service_areas.any?
-
-    return if in_user_neighbourhood || services_user_neighbourhood
+    return if address_or_service_areas_in_user_neighbourhoods?(partner_service_areas)
 
     errors.add :base, 'Partners must have an address or a service area inside your neighbourhood'
   end
@@ -506,17 +558,21 @@ class Partner < ApplicationRecord
     return if accessed_by_user.nil? || accessed_by_user.root?
     return if accessed_by_user.admin_for_partner?(id)
 
-    partner_service_areas = service_areas&.map(&:neighbourhood_id) || []
-    new_service_areas = partner_service_areas.reject { |e| e == service_area_to_remove.neighbourhood_id }
-    user_neighbourhoods = accessed_by_user.owned_neighbourhood_ids
-
-    in_user_neighbourhood = accessed_by_user.assigned_to_postcode?(address&.postcode)
-    services_user_neighbourhood = new_service_areas.present?
-
-    return if in_user_neighbourhood || services_user_neighbourhood
+    # Areas marked for destruction in the same form submission are going too
+    remaining_service_areas = service_areas
+                              .reject { |sa| sa.marked_for_destruction? || sa.neighbourhood_id == service_area_to_remove.neighbourhood_id }
+                              .map(&:neighbourhood_id)
+    return if address_or_service_areas_in_user_neighbourhoods?(remaining_service_areas)
 
     errors.add :service_areas, 'Partners must have an address or a service area inside your neighbourhood'
     throw :abort
+  end
+
+  def address_or_service_areas_in_user_neighbourhoods?(service_area_neighbourhood_ids)
+    return true if accessed_by_user.assigned_to_postcode?(address&.postcode)
+
+    service_area_neighbourhood_ids.any? &&
+      Set.new(accessed_by_user.owned_neighbourhood_ids).superset?(Set.new(service_area_neighbourhood_ids))
   end
 
   def must_have_address_or_service_area
@@ -536,6 +592,12 @@ class Partner < ApplicationRecord
     false
   end
 
+  def social_links_are_web_addresses
+    social_links.reject { SocialLink.valid_url?(it) }.each do |link|
+      errors.add(:social_links, :not_a_web_address, link:)
+    end
+  end
+
   def opening_times_is_json_or_nil
     return if valid_json? opening_times
     return if opening_times.nil?
@@ -543,9 +605,8 @@ class Partner < ApplicationRecord
     errors.add :base, 'Partner.opening_times must be valid json'
   end
 
-  # Validates each opening hours specification has a sensible time range and
-  # that ranges on the same day do not overlap. Skips when the value is blank
-  # or not parseable (handled by #opening_times_is_json_or_nil).
+  # Checks each slot has a schema.org day, a valid time range and no same-day overlap.
+  # Skips blank or unparseable values (handled by #opening_times_is_json_or_nil).
   def opening_times_are_valid
     return if opening_times.blank?
     return unless valid_json? opening_times
@@ -555,10 +616,13 @@ class Partner < ApplicationRecord
 
     by_day = {}
     has_invalid_range = false
+    has_invalid_day = false
+    stored_days = stored_opening_times_days
 
     specs.each do |spec|
       next unless spec.is_a?(Hash)
 
+      has_invalid_day ||= invalid_opening_times_day?(spec['dayOfWeek'], stored_days)
       opens = parse_opening_time(spec['opens'])
       closes = parse_opening_time(spec['closes'])
       next if opens.nil? || closes.nil?
@@ -571,6 +635,7 @@ class Partner < ApplicationRecord
       (by_day[opening_times_day(spec)] ||= []) << [opens, closes]
     end
 
+    errors.add(:opening_times, :invalid_day) if has_invalid_day
     errors.add(:opening_times, :end_before_start) if has_invalid_range
     flag_overlapping_opening_times(by_day)
   end
@@ -587,6 +652,20 @@ class Partner < ApplicationRecord
     return nil if hours > 23 || minutes > 59
 
     (hours * 60) + minutes
+  end
+
+  # Days already stored are grandfathered so legacy values don't block resaves.
+  def invalid_opening_times_day?(day, stored_days)
+    !OPENING_TIMES_DAY.match?(day.to_s) && stored_days.exclude?(day)
+  end
+
+  # @return [Array] dayOfWeek values currently in the database
+  def stored_opening_times_days
+    stored = opening_times_in_database
+    return [] unless stored.is_a?(String) && valid_json?(stored)
+
+    parsed = JSON.parse(stored)
+    parsed.is_a?(Array) ? parsed.grep(Hash).pluck('dayOfWeek') : []
   end
 
   # @return [String] day key for grouping (last URL segment, or "" if absent)

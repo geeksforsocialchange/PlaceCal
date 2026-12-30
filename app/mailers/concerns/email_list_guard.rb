@@ -43,7 +43,7 @@ module EmailListGuard
 
     token = EmailPreferencesController.token_for(user)
     message.headers(
-      'List-Unsubscribe' => "<#{email_preferences_unsubscribe_url(token: token, list: email_list_key)}>",
+      'List-Unsubscribe' => "<#{email_preferences_unsubscribe_url(token:, list: email_list_key)}>",
       'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click'
     )
   end

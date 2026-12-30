@@ -12,7 +12,7 @@ RSpec.describe "Admin partner verification invites", type: :request do
       partner = create(:partner, partner_email: "contact@example.com")
 
       expect { post send_verification_invite_admin_partner_url(partner, host: admin_host) }
-        .to have_enqueued_job(ActionMailer::MailDeliveryJob)
+        .to have_enqueued_job(MailDeliveryJob)
         .with("PartnerVerificationMailer", "invite", "deliver_now", anything)
 
       partner.reload

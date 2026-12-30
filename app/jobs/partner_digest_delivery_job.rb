@@ -1,24 +1,22 @@
 # frozen_string_literal: true
 
-# Sends one user's partner digest and stamps partner_digest_last_sent_at.
-# Idempotent: re-checks due-ness so a double enqueue (e.g. scheduler retry)
-# can't double-send, and the timestamp is only written when the mail was
-# actually delivered — a user suppressed by the subscription guard keeps
-# their first-contact state for if they ever resubscribe.
+# Sends one user's partner digest and records when. Re-checks that it's due, so a double enqueue can't double-send.
 class PartnerDigestDeliveryJob < ApplicationJob
-  # The user erased their account between enqueue and send — nothing to do
+  # The user erased their account between enqueue and send
   discard_on ActiveJob::DeserializationError
 
   def perform(user)
-    return unless due?(user)
+    # Checked again here so turning the switch off also stops digests already queued
+    return unless RecurringPartnerDigestJob.enabled? && due?(user)
 
     digest = PartnerDigest.new(user)
     return if digest.sections.empty?
 
-    mail = PartnerDigestMailer.digest(user, digest: digest)
+    mail = PartnerDigestMailer.digest(user, digest:)
     mail.deliver_now
 
-    user.update!(partner_digest_last_sent_at: Time.current) if mail.perform_deliveries
+    # No validations: an old account that no longer validates would raise after sending, and the retry would send again
+    user.update_columns(partner_digest_last_sent_at: Time.current) if mail.perform_deliveries # rubocop:disable Rails/SkipsModelValidations
   end
 
   private

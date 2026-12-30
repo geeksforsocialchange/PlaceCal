@@ -84,11 +84,14 @@ When("I fill in {string} with {string}") do |field, value|
   # Try standard fill_in first (works with label, name, or id)
 
   fill_in field, with: value
+rescue Capybara::Ambiguous
+  # "Street Address" also matches "Street Address 2"
+  fill_in field, with: value, exact: true
 rescue Capybara::ElementNotFound
   # Fall back to finding by fieldset legend (daisyUI pattern)
   # First try matching the legend text directly for better accuracy
   fieldsets = page.all("fieldset").select do |fs|
-    legend = fs.first("legend")
+    legend = fs.first("legend", minimum: 0)
     next false unless legend
 
     # Match against legend text - exact or starts with (to handle "Partner Name *" for "Name")
@@ -99,7 +102,7 @@ rescue Capybara::ElementNotFound
   end
 
   # If multiple fieldsets match, prefer exact match
-  fieldset = fieldsets.find { |fs| fs.first("legend")&.text&.strip == field }
+  fieldset = fieldsets.find { |fs| fs.first("legend", minimum: 0)&.text&.strip == field }
   fieldset ||= fieldsets.first
 
   raise Capybara::ElementNotFound, "Could not find fieldset for '#{field}'" unless fieldset
@@ -161,6 +164,10 @@ When("I go to the {string} step") do |step_name|
   tab_hash = tab_hashes[step_name.downcase]
   raise "Unknown step: #{step_name}" unless tab_hash
 
+  # Wait for the form-tabs controller to connect; a tab click before connect can
+  # be reverted on load, leaving the panel hidden.
+  wait_for_form_tabs
+
   # Find and click the tab by data-hash attribute (more reliable than emoji aria-labels)
   tab = page.find("input.tab[data-hash='#{tab_hash}']")
 
@@ -199,6 +206,9 @@ When("I click the {string} tab") do |tab_name|
     "Preview" => "preview"
   }
 
+  # Wait for the form-tabs controller to connect before clicking.
+  wait_for_form_tabs
+
   # Try data-hash first, fall back to aria-label match
   tab_hash = tab_hashes[tab_name]
   tab = if tab_hash
@@ -225,6 +235,9 @@ When("I go to form step {int}") do |step_number|
   tab_hashes = %w[basic location contact tags admins]
   tab_hash = tab_hashes[step_number - 1]
   raise "Invalid step number: #{step_number}" unless tab_hash
+
+  # Wait for the form-tabs controller to connect before clicking.
+  wait_for_form_tabs
 
   tab = page.find("input.tab[data-hash='#{tab_hash}']")
   # Handle unsaved changes confirmation if it appears

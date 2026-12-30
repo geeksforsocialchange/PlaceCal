@@ -36,7 +36,7 @@ Then("I should see the event {string}") do |name|
 end
 
 Then("I should see {int} events") do |count|
-  expect(page).to have_selector(".event", count: count)
+  expect(page).to have_selector('[data-scope="event"][data-part="root"]', count:)
 end
 
 # Paginator steps
@@ -56,7 +56,7 @@ Then("I should see {string} in the paginator") do |text|
 end
 
 When("I click the forward arrow") do
-  find(".paginator__arrow--forwards a").click
+  find(".paginator a[aria-label='Later']").click
 end
 
 Then("I should see a {string} button") do |text|

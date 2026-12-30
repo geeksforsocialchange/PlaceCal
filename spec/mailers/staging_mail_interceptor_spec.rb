@@ -25,6 +25,16 @@ RSpec.describe StagingMailInterceptor do
     expect(message.header["X-Original-To"].value).to eq "partner@realcharity.org"
   end
 
+  it "drops real people from cc and bcc when the main recipient is safe" do
+    message = message_to("kim@gfsc.studio")
+    message.cc = "partner@realcharity.org"
+    message.bcc = "partner@realcharity.org"
+
+    described_class.delivering_email(message)
+
+    expect(message.destinations).to eq ["kim@gfsc.studio"]
+  end
+
   it "drops unsafe recipients from mixed lists" do
     message = message_to("kim@gfsc.studio", "partner@realcharity.org")
 

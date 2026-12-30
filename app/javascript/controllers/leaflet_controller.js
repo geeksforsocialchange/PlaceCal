@@ -3,19 +3,14 @@ import { Controller } from "@hotwired/stimulus";
 export default class extends Controller {
 	static values = { args: Object };
 
-	connect() {
-		if ("requestIdleCallback" in window) {
-			this._idleId = requestIdleCallback(() => this._loadMap(), {
-				timeout: 4000,
-			});
-		} else {
-			this._timerId = setTimeout(() => this._loadMap(), 200);
-		}
+	async connect() {
+		const { whenVisible } = await import("controllers/mixins/when_visible");
+		if (!this.element.isConnected) return;
+		this._stopWatching = whenVisible(this.element, () => this._loadMap());
 	}
 
 	disconnect() {
-		if (this._idleId) cancelIdleCallback(this._idleId);
-		if (this._timerId) clearTimeout(this._timerId);
+		this._stopWatching?.();
 		this.element.classList.remove("map");
 		if (this.argsValue.styleClass?.length)
 			this.element.classList.remove(...this.argsValue.styleClass);
@@ -38,14 +33,27 @@ export default class extends Controller {
 	}
 
 	createMap() {
-		this.map = L.map(this.element);
+		this.map = L.map(this.element, { zoomControl: false });
+		// The data and tile credits stay; the library's own credit is optional and crowds small maps
+		this.map.attributionControl.setPrefix(false);
 		this.map.scrollWheelZoom.disable();
+		L.control
+			.zoom({
+				zoomInTitle: this.argsValue.zoomIn,
+				zoomOutTitle: this.argsValue.zoomOut,
+			})
+			.addTo(this.map);
 
 		L.maplibreGL({
 			style: this.argsValue.styleUrl,
 			attribution:
 				'&copy; <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-		}).addTo(this.map);
+		})
+			// MapLibre names its canvas "Map" too; the map's own container is the one landmark.
+			.on("add", (e) =>
+				e.target.getContainer().setAttribute("aria-hidden", "true"),
+			)
+			.addTo(this.map);
 
 		this.map.invalidateSize(true);
 
@@ -66,10 +74,17 @@ export default class extends Controller {
 
 		this.map.setView(this.argsValue.center, this.argsValue.zoom);
 
+		// A map of several places repeats links listed on the page, so its markers stay out of the tab order.
+		const single = this.argsValue.markers.length === 1;
 		const markers = this.argsValue.markers.map((m) => {
-			const mapMarker = L.marker(m.position, { icon: mapIcon });
+			const mapMarker = L.marker(m.position, {
+				icon: mapIcon,
+				alt: m.anchor ? (m.label ?? "") : "",
+				keyboard: single && !!m.anchor,
+			});
 			mapMarker.addTo(this.map);
-			mapMarker.bindPopup(m.anchor, { permanent: true, closeButton: false });
+			if (m.anchor)
+				mapMarker.bindPopup(m.anchor, { permanent: true, closeButton: false });
 			return mapMarker;
 		});
 

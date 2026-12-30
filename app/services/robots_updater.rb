@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
-# Fetches the latest AI bot list from the ai.robots.txt project and
-# regenerates the production robots.txt templates.
+# Fetches the pinned AI bot list from the ai.robots.txt project and
+# generates the production robots.txt templates.
 #
 # Usage:
 #   RobotsUpdater.call          # fetch + regenerate
 #   rails robots:update         # same, via rake task
 class RobotsUpdater
-  ROBOTS_JSON_URL = 'https://raw.githubusercontent.com/ai-robots-txt/ai.robots.txt/main/robots.json'
+  # Renovate updates this.
+  VERSION = 'v2.3'
+  ROBOTS_JSON_URL = "https://raw.githubusercontent.com/ai-robots-txt/ai.robots.txt/#{VERSION}/robots.json".freeze
 
   # Bots allowed to crawl PlaceCal so events appear in search results.
   #
@@ -20,31 +22,39 @@ class RobotsUpdater
   #   1. Training: collects data for model training or dataset building
   #   2. Enterprise AI platform: feeds an AI-as-a-service product
   #   3. Unknown/undocumented: default to block
-  SEARCH_ALLOW_LIST = %w[
-    AddSearchBot
-    Amzn-SearchBot
-    Amzn-User
-    Andibot
-    Applebot
-    AzureAI-SearchBot
-    Bravebot
-    Channel3Bot
-    ChatGPT-User
-    Claude-SearchBot
-    Claude-User
-    cohere-ai
-    DuckAssistBot
-    ExaBot
-    facebookexternalhit
-    IbouBot
-    kagi-fetcher
-    LinkupBot
-    MistralAI-User/1.0
-    OAI-SearchBot
-    Perplexity-User
-    PerplexityBot
-    PetalBot
-    PhindBot
+  SEARCH_ALLOW_LIST = [
+    'AddSearchBot',
+    'Amzn-SearchBot',
+    'Amzn-User',
+    'Andibot',
+    'Applebot',
+    'AzureAI-SearchBot',
+    'Bravebot',
+    'Channel3Bot',
+    'ChatGPT Agent',
+    'ChatGPT-User',
+    'Claude-SearchBot',
+    'Claude-User',
+    'cohere-ai',
+    'DuckAssistBot',
+    'ExaBot',
+    'ExaSearchBot',
+    'facebookexternalhit',
+    'GrokAppAndroid',
+    'GrokBot',
+    'kagi-fetcher',
+    'Kimi-SearchBot',
+    'LinkupBot',
+    'Meta-ExternalFetcher',
+    'meta-externalfetcher',
+    'MistralAI-Index',
+    'MistralAI-User',
+    'MistralAI-User/1.0',
+    'OAI-SearchBot',
+    'Perplexity-User',
+    'PerplexityBot',
+    'PetalBot',
+    'PhindBot'
   ].freeze
 
   # Upstream function values that indicate a bot should be allowed.
@@ -55,6 +65,13 @@ class RobotsUpdater
     /\banswer.*quer/i,
     /\bsearch result/i,
     /\bsharing\b/i
+  ].freeze
+
+  TRAINING_OPT_OUT = [
+    '# Opts out of AI training without blocking search or grounding.',
+    '# https://datatracker.ietf.org/doc/draft-kelley-aipref-training-preference-signal/',
+    'User-agent: __usage_ai-training',
+    'Disallow: /'
   ].freeze
 
   ROBOTS_DIR = Rails.root.join('config/robots')
@@ -120,6 +137,8 @@ class RobotsUpdater
     blocked.each { |name| lines << "User-agent: #{name}" }
 
     lines << 'Disallow: /'
+    lines << ''
+    lines.concat(TRAINING_OPT_OUT)
     lines << ''
 
     lines.join("\n")

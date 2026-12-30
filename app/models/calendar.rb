@@ -1,9 +1,52 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: calendars
+#
+#  id                   :bigint           not null, primary key
+#  api_token            :string
+#  calendar_state       :string           default("idle")
+#  checksum_updated_at  :datetime
+#  critical_error       :text
+#  default_description  :text
+#  feed_empty_since     :datetime
+#  import_started_at    :datetime
+#  importer_mode        :string           default("auto")
+#  importer_used        :string
+#  last_checksum        :string
+#  last_import_at       :datetime
+#  name                 :string           not null
+#  notice_count         :integer
+#  notices              :jsonb
+#  public_contact_email :string
+#  public_contact_name  :string
+#  public_contact_phone :string
+#  source               :string           not null
+#  strategy             :string
+#  created_at           :datetime         not null
+#  updated_at           :datetime         not null
+#  import_job_id        :bigint
+#  organiser_id         :bigint           not null
+#  place_id             :bigint
+#
+# Indexes
+#
+#  index_calendars_on_calendar_state  (calendar_state)
+#  index_calendars_on_organiser_id    (organiser_id)
+#  index_calendars_on_place_id        (place_id)
+#  index_calendars_source             (source) UNIQUE
+#
+# Foreign Keys
+#
+#  fk_rails_...  (organiser_id => partners.id)
+#  fk_rails_...  (place_id => partners.id)
+#
 class Calendar < ApplicationRecord
   # ==== Includes / Extends ====
   include ActionView::Helpers::DateHelper
   include Validation
+  include Calendar::ImportState
   extend Enumerize
 
   # ==== Constants ====
@@ -12,14 +55,14 @@ class Calendar < ApplicationRecord
 
   ALLOWED_STATES = %i[idle in_queue in_worker error bad_source].freeze
 
-  # An import attempt should occupy `in_queue`/`in_worker` for at most the time
-  # it takes the worker to drain the queue and run the import (a single import
-  # is capped at Delayed::Worker.max_run_time). Anything still busy for longer
-  # than this has been orphaned by a worker that died mid-import (e.g.
-  # OOM-killed) before it could record a terminal state. Kept comfortably above
-  # the worst-case queue-drain time to avoid resetting calendars that are
-  # legitimately still waiting their turn.
+  # Busy time after which a calendar with no recorded job (legacy rows, CLI imports) counts as stuck.
   STUCK_IMPORT_THRESHOLD = 2.hours
+
+  # Skips just-queued attempts so a concurrent re-enqueue can't be reset by a stale snapshot.
+  STUCK_IMPORT_GRACE = 5.minutes
+
+  # Attributes that change what an import fetches
+  FEED_ATTRIBUTES = %w[source importer_mode api_token].freeze
 
   # ==== Enums / Enumerize ====
   # Defines the strategy this Calendar uses to assign events to locations.
@@ -45,11 +88,12 @@ class Calendar < ApplicationRecord
   attribute :api_token,            :string                       # nullable
   attribute :checksum_updated_at,  :datetime                     # nullable
   attribute :critical_error,       :text                         # nullable
+  attribute :import_job_id,        :integer, limit: 8            # nullable, Solid Queue job driving the current attempt
   attribute :import_started_at,    :datetime                     # nullable — when the current import attempt was queued/started
   attribute :importer_mode,        :string, default: 'auto'      # nullable
   attribute :importer_used,        :string                       # nullable
-  attribute :is_working,           :boolean, default: true       # NOT NULL
   attribute :last_checksum,        :string                       # nullable
+  attribute :default_description,  :text                         # nullable
   attribute :last_import_at,       :datetime                     # nullable
   attribute :name,                 :string                       # NOT NULL
   attribute :notice_count,         :integer                      # nullable
@@ -61,12 +105,15 @@ class Calendar < ApplicationRecord
 
   alias_attribute :to_s, :name
 
-  auto_strip_attributes :name, :source, :public_contact_name, :public_contact_email, :public_contact_phone
+  auto_strip_attributes :name, :source, :public_contact_name, :public_contact_email, :public_contact_phone, :default_description
+  # Normalised on assignment, so the form's blank field doesn't count as a feed change
+  normalizes :api_token, with: ->(token) { token.strip.presence }
 
   # ==== Associations ====
   belongs_to :organiser, class_name: 'Partner', optional: true
   belongs_to :place, class_name: 'Partner', optional: true
   has_many :events, dependent: :destroy
+  has_many :import_runs, dependent: :delete_all
 
   # ==== Validations ====
   validates :name, :organiser, :source, presence: true
@@ -76,36 +123,25 @@ class Calendar < ApplicationRecord
                      format: { with: CALENDAR_URL_REGEX, message: 'not a valid URL' }
 
   validate :check_source_reachable
-  validate :source_not_private_ip
 
   # ==== Scopes ====
-  scope :that_appear_on_site, lambda { |site|
-    site_partnership_tag_ids = site.tags.map(&:id)
+  scope :busy, -> { where(calendar_state: %w[in_queue in_worker]) }
 
-    if site_partnership_tag_ids.length.positive?
-      return Calendar.left_joins(organiser: %i[address service_areas partnerships])
-                     .where(
-                       '(partner_tags.tag_id IN (:tags) AND '\
-                       '(addresses.neighbourhood_id in (:neighbourhood_ids) OR '\
-                       'service_areas.neighbourhood_id in (:neighbourhood_ids)))',
-                       neighbourhood_ids: site.owned_neighbourhood_ids,
-                       tags: site_partnership_tag_ids
-                     )
-                     .distinct
-    else
-      return Calendar.left_joins(organiser: %i[address service_areas])
-                     .left_joins(events: %i[address])
-                     .where(
-                       '(addresses.neighbourhood_id in (:neighbourhood_ids) OR '\
-                       'service_areas.neighbourhood_id in (:neighbourhood_ids))',
-                       neighbourhood_ids: site.owned_neighbourhood_ids
-                     )
-                     .distinct
-    end
+  # Busy, and either their job is no longer running or, with no job recorded, they've been busy longer than the threshold
+  scope :stuck_imports, lambda { |threshold = STUCK_IMPORT_THRESHOLD|
+    running_jobs = SolidQueue::Job.where(finished_at: nil).where.not(id: SolidQueue::FailedExecution.select(:job_id))
+    started = arel_table[:import_started_at]
+
+    job_gone = busy.where(import_started_at: ...STUCK_IMPORT_GRACE.ago).where.not(import_job_id: nil)
+                   .where.not(import_job_id: running_jobs.select(:id))
+    untracked = busy.where(import_job_id: nil).where(started.eq(nil).or(started.lt(threshold.ago)))
+    job_gone.or(untracked)
   }
+  scope :that_appear_on_site, ->(site) { where(organiser: PartnersQuery.new(site:).call.reorder(nil).except(:includes).select(:id)) }
 
   # ==== Callbacks ====
-  before_save :clear_status_on_source_change
+  before_save :clear_status_on_feed_change
+  before_save :reimport_on_default_description_change
   before_save :update_notice_count
 
   after_create :automatically_queue_calendar
@@ -127,24 +163,18 @@ class Calendar < ApplicationRecord
     end
   end
 
-  # Recover calendars orphaned in a busy state (`in_queue` or `in_worker`) by a
-  # job worker that died before it could record a terminal state. Such
-  # calendars are never re-imported on their own: {#queue_for_import!} skips
-  # them ({#is_busy?}) and the admin UI can't requeue them
-  # ({#can_be_requeued?} is false). Resetting them to idle lets the next scan
-  # pick them up again. (`import_started_at IS NULL` covers legacy rows stuck
-  # before this column existed.)
-  # @param threshold [ActiveSupport::Duration] minimum time in a busy state
-  #   before a calendar is considered stuck
+  # Reset busy calendars whose import job is gone, so the next scan can requeue them.
+  # @param threshold [ActiveSupport::Duration] busy time before a calendar with no recorded job is reset
   # @return [Array<Integer>] ids of the calendars that were reset
   def self.reset_stuck_imports!(threshold: STUCK_IMPORT_THRESHOLD)
-    stuck = where(calendar_state: %i[in_queue in_worker])
-            .where('import_started_at < :cutoff OR import_started_at IS NULL', cutoff: threshold.ago)
-    ids = stuck.pluck(:id)
-    return ids if ids.empty?
-
-    stuck.update_all(calendar_state: 'idle') # rubocop:disable Rails/SkipsModelValidations
-    Rails.logger.warn("[Calendar] Reset #{ids.size} stuck calendar(s) to idle: #{ids.join(', ')}")
+    ids = transaction do
+      # SKIP LOCKED passes over a calendar that queue_for_import! is re-queueing right now
+      stuck_imports(threshold).lock('FOR UPDATE SKIP LOCKED').pluck(:id).tap do |found|
+        where(id: found).update_all(calendar_state: 'idle', import_job_id: nil) # rubocop:disable Rails/SkipsModelValidations
+        ImportRun.interrupt!(found)
+      end
+    end
+    Rails.logger.warn("[Calendar] Reset #{ids.size} stuck calendar(s) to idle: #{ids.join(', ')}") if ids.any?
     ids
   end
 
@@ -163,12 +193,12 @@ class Calendar < ApplicationRecord
                                               .where("item_type = 'Event' AND object @> ? AND created_at >= ?",
                                                      { calendar_id: id }.to_json, 2.weeks.ago))
 
-    versions = versions.order(created_at: :desc).group_by { |version| version.created_at.to_date }
+    versions.order(created_at: :desc).group_by { |version| version.created_at.to_date }
   end
 
   # @return [Integer] number of events starting this week
   def events_this_week
-    events.find_by_week(Time.now).count
+    events.find_by_week(Time.zone.today).count
   end
 
   # @return [Array(String, String), false] [email, name] pair, or false if none available
@@ -192,120 +222,23 @@ class Calendar < ApplicationRecord
 
   # @return [void]
   def automatically_queue_calendar
-    queue_for_import! false, DateTime.now
+    queue_for_import! false, Time.current
   end
 
-  #
-  # calendar state mutators
-  #
-
-  # Push calendar into the import queue.
-  # @param force_import [Boolean] bypass redundant-import checks
-  # @param from_date [Time] start point for the import window
-  # @return [void]
-  def queue_for_import!(force_import, from_date = Time.now)
-    without_timestamps do
-      return if is_busy?
-
-      # Stamp when the attempt enters the pipeline so reset_stuck_imports! can
-      # detect attempts orphaned while still `in_queue` (not just `in_worker`).
-      update! calendar_state: :in_queue, notices: nil, import_started_at: DateTime.current
-      CalendarImporterJob.perform_later id, from_date, force_import
-    end
+  # @return [Boolean] whether the stored source, type or API key differ from this copy's
+  def feed_edited_since_loaded?
+    self.class.where(id:).pick(*FEED_ATTRIBUTES) != FEED_ATTRIBUTES.map { |a| self[a] }
   end
 
-  # Flag that importing has started.
-  # @return [void]
-  def flag_start_import_job!
-    without_timestamps do
-      return unless calendar_state.in_queue?
-
-      update! calendar_state: :in_worker, notices: nil, import_started_at: DateTime.current
-    end
-  end
-
-  # Flag that importing completed successfully; stores notices and timestamp.
-  # @param notices [Array<String>] messages generated during import
-  # @param importer_used [String] name of the importer that ran
-  # @return [void]
-  def flag_complete_import_job!(notices, importer_used)
-    without_timestamps do
-      return unless calendar_state.in_worker?
-
-      update!(
-        calendar_state: :idle,
-        notices: notices,
-        last_import_at: DateTime.current,
-        critical_error: nil,
-        importer_used: importer_used
-      )
-    end
-  end
-
-  # Record that the source payload checksum has changed.
-  # @param checksum [Integer] checksum of the retrieved source payload
-  # @return [void]
-  def flag_checksum_change!(checksum)
-    without_timestamps do
-      update!(
-        last_checksum: checksum,
-        checksum_updated_at: DateTime.current
-      )
-    end
-  end
-
-  # Mark calendar as having an unreachable/invalid source.
-  # @param problem [String] description of the source issue
-  # @return [void]
-  def flag_bad_source!(problem)
-    without_timestamps do
-      return unless calendar_state.in_worker?
-
-      # we need the state to be valid so we discard everything
-      # before saving error
-      reload
-
-      self.calendar_state = :bad_source
-      self.critical_error = problem
-      save!
-    end
-  end
-
-  # Flag that an import error occurred; all future processing ceases
-  # until the user resets this calendar.
-  # NOTE: reloads the model, clobbering any in-memory state.
-  # @param problem [String] description of the import failure
-  # @return [void]
-  def flag_error_import_job!(problem)
-    without_timestamps do
-      return unless calendar_state.in_worker?
-
-      # we need the state to be valid so we discard everything
-      # before saving error
-      reload
-
-      self.calendar_state = :error
-      self.critical_error = problem
-      save validate: false
-    end
-  end
-
-  # @return [String] Bootstrap colour name for the current state badge
-  def state_colour
-    case calendar_state
-    when 'in_queue'
-      'primary'
-    when 'in_worker'
-      'success'
-    when 'error'
-      'danger'
-    else
-      'info'
+  # @return [Boolean] whether unsaved changes alter what an import fetches
+  def feed_changed?
+    FEED_ATTRIBUTES.any? do |attr|
+      attribute_changed?(attr) && attribute_was(attr).to_s.strip.presence != self[attr].to_s.strip.presence
     end
   end
 
   # is calendar being worked on by our backend?
-  def is_busy?
+  def busy?
     calendar_state.in_queue? || calendar_state.in_worker?
   end
 
@@ -318,43 +251,30 @@ class Calendar < ApplicationRecord
 
   # ==== Private methods ====
 
-  # Wraps a block in a transaction with timestamps disabled, so that
-  # state-machine transitions don't clobber updated_at.
-  def without_timestamps
-    transaction do
-      Calendar.record_timestamps = false
-      yield
-    ensure
-      Calendar.record_timestamps = true
-    end
-  end
-
-  def source_not_private_ip
-    return unless source.present? && source_changed?
-    return if errors[:source].any?
-
-    errors.add :source, 'must not point to a private network address' if Validation.private_ip?(source)
-  end
-
   # called for validation
   def check_source_reachable
     return unless source_changed?
     return if errors[:source].any?
 
-    # The calendar importer will raise an exception if the source
-    #   URL has a problem
-    CalendarImporter::CalendarImporter.new(self)
+    CalendarImporter::CalendarImporter.new(self).check_source!
   rescue CalendarImporter::Exceptions::InaccessibleFeed => e
     errors.add :source, "The source URL returned an invalid code (#{e})"
-  rescue CalendarImporter::Exceptions::UnsupportedFeed => e
+  rescue CalendarImporter::Exceptions::UnsupportedFeed
     errors.add :source, 'Unable to autodetect calendar format, please pick an option from the list below'
   end
 
-  def clear_status_on_source_change
-    return unless source_changed?
+  # The feed is unchanged, so without this the next import would skip its events and keep the old default
+  def reimport_on_default_description_change
+    self.last_checksum = nil if persisted? && default_description_changed?
+  end
+
+  def clear_status_on_feed_change
+    return unless persisted? && feed_changed?
 
     self.critical_error = nil
     self.notices = nil
     self.last_import_at = nil
+    self.last_checksum = nil
+    self.feed_empty_since = nil
   end
 end

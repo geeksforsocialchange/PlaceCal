@@ -1,12 +1,18 @@
 # frozen_string_literal: true
 
-# rubocop:disable Metrics/ClassLength, Metrics/AbcSize, Rails/OutputSafety
 class CalendarDatatable < Datatable
+  STATE_GROUPS = { 'problem' => %w[error bad_source] }.freeze
+  STATE_BADGES = { 'idle' => 'badge-success', 'in_queue' => 'badge-info', 'in_worker' => 'badge-info', 'error' => 'badge-error',
+                   'bad_source' => 'badge-error' }.freeze
+
   def view_columns
     @view_columns ||= {
       name: { source: 'Calendar.name', cond: :like, searchable: true },
       partner: { source: 'partners.name', searchable: false, orderable: false },
       state: { source: 'Calendar.calendar_state', searchable: false, orderable: false },
+      state_badge: { source: 'Calendar.calendar_state', searchable: false, orderable: false },
+      details: { source: 'Calendar.critical_error', searchable: false, orderable: false },
+      import_started_at: { source: 'Calendar.import_started_at', searchable: false, orderable: true },
       importer: { source: 'Calendar.importer_used', searchable: false, orderable: true },
       events: { source: 'Calendar.id', searchable: false, orderable: false },
       notices: { source: 'Calendar.notice_count', searchable: false, orderable: true },
@@ -23,17 +29,20 @@ class CalendarDatatable < Datatable
         name: render_name_cell(record),
         partner: render_partner_cell(record),
         state: render_state_cell(record),
+        state_badge: render_state_badge(record),
+        details: render_details_cell(record),
+        import_started_at: render_time_ago(record.import_started_at),
         importer: render_importer_cell(record),
         events: render_count_cell(events_count, 'event'),
         notices: render_notices_cell(record),
-        last_import_at: render_relative_time(record.last_import_at),
+        last_import_at: render_time_ago(record.last_import_at),
         checksum_updated_at: render_relative_time(record.checksum_updated_at),
         actions: render_actions(record)
       }
     end
   end
 
-  def get_raw_records
+  def get_raw_records # rubocop:disable Metrics/AbcSize
     records = options[:calendars]
               .includes(:organiser, :events)
               .left_joins(:organiser)
@@ -42,7 +51,7 @@ class CalendarDatatable < Datatable
     # Apply filters from request params
     if params[:filter].present?
       # State filter
-      records = records.where(calendar_state: params[:filter][:state]) if params[:filter][:state].present?
+      records = records.where(calendar_state: STATE_GROUPS.fetch(params[:filter][:state], params[:filter][:state])) if params[:filter][:state].present?
 
       # Partner filter
       records = records.where(organiser_id: params[:filter][:partner]) if params[:filter][:partner].present?
@@ -89,7 +98,7 @@ class CalendarDatatable < Datatable
   end
 
   def render_name_cell(record)
-    <<~HTML.html_safe
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <div class="flex flex-col">
         <a href="#{edit_admin_calendar_path(record)}" class="font-medium text-gray-900 hover:text-orange-600">
           #{ERB::Util.html_escape(record.name)}
@@ -103,7 +112,7 @@ class CalendarDatatable < Datatable
     partner = record.organiser
     return '<span class="text-gray-500">—</span>'.html_safe unless partner
 
-    <<~HTML.html_safe
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <button type="button"
               class="text-gray-600 hover:text-orange-600 hover:underline cursor-pointer text-left"
               data-action="click->admin-table#filterByValue"
@@ -118,60 +127,32 @@ class CalendarDatatable < Datatable
   def render_state_cell(record)
     state = record.calendar_state.to_s
     case state
-    when 'idle'
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-emerald-600" title="Idle - ready for import">
-          #{icon(:check)}
-        </span>
-      HTML
-    when 'in_queue'
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-orange-500" title="Queued for import">
-          <span class="dots-loading"><span></span><span></span><span></span></span>
-        </span>
-      HTML
-    when 'in_worker'
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-orange-500" title="Importing...">
-          #{icon(:loader, css_class: 'animate-spin')}
-        </span>
-      HTML
-    when 'error'
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-red-600" title="Import error">
-          #{icon(:warning)}
-        </span>
-      HTML
-    when 'bad_source'
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-red-600" title="Bad source URL">
-          #{icon(:link_off)}
-        </span>
-      HTML
-    else
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-gray-500" title="Unknown state">
-          #{icon(:x)}
-        </span>
-      HTML
+    when 'idle' then render_indicator(:ok, 'Idle - ready for import', icon(:check))
+    when 'in_queue' then render_indicator(:queued, 'Queued for import', '<span class="dots-loading"><span></span><span></span><span></span></span>')
+    when 'in_worker' then render_indicator(:working, 'Importing...', icon(:loader, css_class: 'animate-spin'))
+    when 'error' then render_indicator(:error, 'Import error', icon(:warning))
+    when 'bad_source' then render_indicator(:error, 'Bad source URL', icon(:link_off))
+    else render_indicator(:none, 'Unknown state', icon(:x))
     end
+  end
+
+  def render_state_badge(record)
+    state = record.calendar_state.to_s
+    %(<span class="badge badge-sm whitespace-nowrap #{STATE_BADGES[state]}">#{ERB::Util.html_escape(I18n.t("admin.jobs.states.#{state}"))}</span>).html_safe # rubocop:disable Rails/OutputSafety
+  end
+
+  def render_details_cell(record)
+    return '' unless record.calendar_state.to_s.in?(STATE_GROUPS['problem'])
+
+    %(<span class="block max-w-xl whitespace-normal break-words text-sm text-red-700">#{ERB::Util.html_escape(record.critical_error)}</span>).html_safe # rubocop:disable Rails/OutputSafety
   end
 
   def render_notices_cell(record)
     count = record.notice_count || 0
     if count.positive?
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-amber-700" title="#{count} notice#{'s' if count != 1}">
-          #{icon(:warning)}
-          <span class="ml-1 text-xs">#{count}</span>
-        </span>
-      HTML
+      render_indicator(:warning, "#{count} notice#{'s' if count != 1}", icon(:warning), count:)
     else
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-emerald-600" title="No notices">
-          #{icon(:check)}
-        </span>
-      HTML
+      render_indicator(:ok, 'No notices', icon(:check))
     end
   end
 
@@ -180,19 +161,18 @@ class CalendarDatatable < Datatable
     return "<span class=\"text-gray-500 text-xs italic\">#{I18n.t('admin.calendars.importer.pending')}</span>".html_safe if importer.nil?
 
     # Get human-readable name from parser
-    parser = CalendarImporter::CalendarImporter::PARSERS.find { |p| p::KEY == importer }
+    parser = CalendarImporter::CalendarImporter.parser_for_key(importer)
     label = parser ? parser::NAME : importer.titleize
 
-    <<~HTML.html_safe
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <button type="button"
               class="text-gray-600 hover:text-orange-600 hover:underline cursor-pointer text-left text-xs"
               data-action="click->admin-table#filterByValue"
               data-filter-column="importer"
-              data-filter-value="#{importer}"
+              data-filter-value="#{ERB::Util.html_escape(importer)}"
               title="Filter by #{ERB::Util.html_escape(label)}">
         #{ERB::Util.html_escape(label)}
       </button>
     HTML
   end
 end
-# rubocop:enable Metrics/ClassLength, Metrics/AbcSize, Rails/OutputSafety

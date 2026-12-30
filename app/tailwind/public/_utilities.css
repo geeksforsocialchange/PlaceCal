@@ -1,6 +1,6 @@
-/* Container utilities replacing legacy SCSS .c class
-   Responsive padding matches app/assets/stylesheets/base/layout.scss breakpoints
-*/
+/* --- Containers and sizing --- */
+
+/* Page containers: a centred measure with gutters that widen at each breakpoint */
 @utility container-public {
 	max-width: 1240px;
 	margin-inline: auto;
@@ -18,23 +18,17 @@
 	margin-inline: auto;
 	padding-inline: 1rem;
 	@media (width >= theme(--breakpoint-md)) {
-		padding-inline: 1.66667rem;
+		padding-inline: 1.6667rem;
 	}
 	@media (width >= theme(--breakpoint-lg)) {
-		padding-inline: 3.33rem;
+		padding-inline: 3.3333rem;
 	}
 }
 
+/* container-narrow's gutters at a wider measure */
 @utility container-narrowish {
+	@apply container-narrow;
 	max-width: 1000px;
-	margin-inline: auto;
-	padding-inline: 1rem;
-	@media (width >= theme(--breakpoint-md)) {
-		padding-inline: 1.66667rem;
-	}
-	@media (width >= theme(--breakpoint-lg)) {
-		padding-inline: 3.33rem;
-	}
 }
 
 /* Narrow editorial measure (960px, flat gutters) for long-form pages like Our Story */
@@ -44,29 +38,214 @@
 	padding-inline: 1.5rem;
 }
 
-/* Hero page title — shared across all brown hero sections */
+/* Keeps a popover inside the viewport with a gutter either side */
+@utility max-w-screen-inset {
+	max-width: calc(100vw - --spacing(8));
+}
+
+/* An icon the size of the text around it */
+@utility size-em {
+	width: 1em;
+	height: 1em;
+}
+
+/* Two lines of the element's own text, so labels that wrap differently still line up what follows */
+@utility min-h-two-lines {
+	min-height: 2lh;
+}
+
+/* --- Type --- */
+
+/* Hero page title, shared by every brown hero section */
 @utility hero-title {
 	font-family: var(--font-serif);
 	font-weight: var(--font-weight-regular);
 	font-size: var(--text-hero);
 	line-height: var(--leading-hero);
 	margin-top: 0;
-	margin-bottom: calc(var(--spacing) * 3);
+	margin-bottom: --spacing(3);
+}
+
+/* Join site page headline: hero-title's size, balanced */
+@utility join-headline {
+	font-family: var(--font-serif);
+	font-weight: var(--font-weight-regular);
+	font-size: var(--text-hero);
+	line-height: var(--leading-hero);
+	text-wrap: balance;
+	color: var(--color-foreground);
+}
+
+/* Uppercase, extra-bold and tracked, at whatever size the element already has; themes target it by name */
+@utility allcaps {
+	text-transform: uppercase;
+	font-weight: var(--font-weight-extra-bold);
+	letter-spacing: var(--tracking-wide);
 }
 
 /* Allcaps label used for kickers, section labels, form labels, sidebar headings */
 @utility allcaps-label {
+	@apply allcaps;
 	font-size: var(--text-2xs);
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: var(--tracking-wide);
 }
 
-/* Custom select arrow for appearance-none dropdowns */
-@utility select-arrow {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235b4e46' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+/* Underlines that break around descenders, unlike the base link rule's */
+@utility skip-ink-auto {
+	text-decoration-skip-ink: auto;
+}
+
+/* --- Grids: general --- */
+
+/* Date or meta column beside an article */
+@utility grid-cols-aside-main {
+	grid-template-columns: 1fr 4fr;
+}
+
+/* A label beside its value, e.g. a day and its opening hours */
+@utility grid-cols-label-value {
+	grid-template-columns: 2fr 3fr;
+}
+
+/* A column that fills beside one sized to its content, and the reverse */
+@utility grid-cols-main-auto {
+	grid-template-columns: 1fr auto;
+}
+
+@utility grid-cols-auto-main {
+	grid-template-columns: auto 1fr;
+}
+
+/* Main content beside a fixed-width sidebar */
+@utility grid-cols-sidebar {
+	grid-template-columns: 1fr var(--width-sidebar);
+}
+
+@utility grid-cols-sidebar-lg {
+	grid-template-columns: 1fr var(--width-sidebar-lg);
+}
+
+/* Two columns, the start one wider, and the mirror */
+@utility grid-cols-split-start {
+	grid-template-columns: 4fr 3fr;
+}
+
+@utility grid-cols-split-end {
+	grid-template-columns: 3fr 4fr;
+}
+
+/* --- Grids: page-specific --- */
+
+/* An avatar column beside the details it belongs to */
+@utility grid-cols-avatar {
+	grid-template-columns: --spacing(33) auto;
+}
+
+/* Directory event row: the date tile's column, then the details */
+@utility grid-cols-date-row {
+	grid-template-columns: --spacing(14) 1fr;
+}
+
+/* Brand column, then three link columns */
+@utility grid-cols-footer {
+	grid-template-columns: 1.4fr 1fr 1fr 1fr;
+}
+
+/* Directory partner row: the avatar's column, then the name, then the events count */
+@utility grid-cols-partner-row {
+	grid-template-columns: --spacing(11) 1fr auto;
+}
+
+/* Join pricing rollout: circle column, then circle, art and text columns from md */
+@utility grid-cols-rollout {
+	grid-template-columns: --spacing(11) 1fr;
+}
+
+@utility grid-cols-rollout-wide {
+	grid-template-columns: --spacing(14) --spacing(44) 1fr;
+}
+
+/* Partner page: description, a gutter, then image, map and opening times. Themes re-lay it out by these area names. */
+@utility grid-areas-partner-details {
+	grid-template-areas: "main" "right";
+	@media (width >= theme(--breakpoint-lg)) {
+		grid-template-columns: 6fr 1fr 5fr;
+		grid-template-areas: "main gutter right";
+	}
+}
+
+@utility grid-area-main {
+	grid-area: main;
+}
+
+@utility grid-area-right {
+	grid-area: right;
+}
+
+/* --- Decorations --- */
+
+/* The local-site hero's corner patterns; themes replace or drop them */
+@utility hero-pattern {
+	background-image:
+		url("/images/patterns/mobile-l.svg"), url("/images/patterns/mobile-r.svg");
+	background-position:
+		-2.5rem 1.5rem,
+		right -2.5rem top 1.5rem;
+	background-repeat: no-repeat, no-repeat;
+	@media (width >= theme(--breakpoint-md)) {
+		background-image:
+			url("/images/patterns/tablet-l.svg"), url("/images/patterns/tablet-r.svg");
+		background-position:
+			-6.5rem -1rem,
+			right -6.5rem top -1rem;
+	}
+	@media (width >= theme(--breakpoint-lg)) {
+		background-position:
+			5% -1rem,
+			right 5% top -1rem;
+	}
+}
+
+/* A native select's own caret in the foreground colour: a wedge from the bottom centre to the top corners of a 14:9 box */
+@utility select-caret {
+	background-image: conic-gradient(
+		from -37.875deg at 50% 100%,
+		var(--color-foreground) 75.75deg,
+		transparent 0
+	);
 	background-repeat: no-repeat;
-	background-position: right 0.75rem center;
-	background-size: 1rem;
-	padding-right: 2.5rem;
+	background-position: right 0.7rem center;
+	background-size: 0.7rem 0.45rem;
+}
+
+/* A middle dot before an inline item, hidden from screen readers */
+@utility separator-dot {
+	&::before {
+		content: "\00b7";
+		content: "\00b7" / "";
+		display: inline-block;
+		padding-inline: --spacing(1) --spacing(2);
+		text-decoration: none;
+	}
+}
+
+/* A list with no bullets or indent */
+@utility reset {
+	margin: 0;
+	padding: 0;
+	list-style-type: none;
+}
+
+/* Details close under their heading: the first line keeps no top margin, and a venue line joins the address under it */
+@utility details-body {
+	& > :first-child {
+		margin-top: 0;
+	}
+
+	& > [data-part="venue"] {
+		margin-bottom: 0;
+	}
+
+	& > [data-part="venue"] + * {
+		margin-top: 0;
+	}
 }

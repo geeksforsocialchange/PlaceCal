@@ -23,7 +23,7 @@ module Admin
         end
         format.json do
           render json: PartnerDatatable.new(params,
-                                            view_context: view_context,
+                                            view_context:,
                                             partners: @partners)
         end
       end
@@ -51,9 +51,9 @@ module Admin
       if email.blank?
         flash[:danger] = t('.no_contact_email')
       else
-        PartnerVerificationMailer.invite(@partner, email: email, invited_by: current_user).deliver_later
-        @partner.update!(verification_invite_sent_at: Time.current, verification_invite_email: email)
-        flash[:success] = t('.sent', email: email)
+        @partner.update_columns(verification_invite_sent_at: Time.current, verification_invite_email: email) # rubocop:disable Rails/SkipsModelValidations
+        PartnerVerificationMailer.invite(@partner, email:, invited_by: current_user).deliver_later
+        flash[:success] = t('.sent', email:)
       end
 
       redirect_back_or_to(edit_admin_partner_path(@partner))
@@ -146,13 +146,22 @@ module Admin
 
     def destroy
       authorize @partner
-      @partner.destroy
-      respond_to do |format|
-        format.html do
-          flash[:success] = 'Partner was successfully destroyed.'
-          redirect_to admin_partners_url
+      if @partner.destroy
+        respond_to do |format|
+          format.html do
+            flash[:success] = t('.success')
+            redirect_to admin_partners_url
+          end
+          format.json { head :no_content }
         end
-        format.json { head :no_content }
+      else
+        respond_to do |format|
+          format.html do
+            flash[:danger] = t('.failure', errors: @partner.errors.full_messages.to_sentence)
+            redirect_to edit_admin_partner_path(@partner)
+          end
+          format.json { render json: { errors: @partner.errors.full_messages }, status: :unprocessable_content }
+        end
       end
     end
 
@@ -177,17 +186,17 @@ module Admin
       exact_match = Partner.where('lower(name) = ?', name).first
 
       # Find similar partners (fuzzy match) - limit to 5 for performance
-      similar = Partner.where('lower(name) LIKE ?', "%#{name}%")
-                       .or(Partner.where('lower(name) LIKE ?', "%#{name.split.first}%"))
+      similar = Partner.where('lower(name) LIKE ?', "%#{Partner.sanitize_sql_like(name)}%")
+                       .or(Partner.where('lower(name) LIKE ?', "%#{Partner.sanitize_sql_like(name.split.first)}%"))
                        .where.not(id: exact_match&.id)
                        .limit(5)
                        .pluck(:id, :name)
-                       .map { |id, n| { id: id, name: n } }
+                       .map { |id, n| { id:, name: n } }
 
       render json: {
         name_available: exact_match.nil?,
         exact_match: exact_match&.slice(:id, :name),
-        similar: similar
+        similar:
       }
     end
 
@@ -211,16 +220,16 @@ module Admin
       email = admin_params[:email]&.strip&.downcase
       return { status: :skipped } if email.blank?
 
-      user = User.find_by(email: email)
+      user = User.find_by(email:)
 
       if user
         # Existing user - just add as partner admin
         user.partners << partner unless user.partners.include?(partner)
-        { status: :existing_user, email: email }
+        { status: :existing_user, email: }
       else
         # New user - create and invite
         user = User.new(
-          email: email,
+          email:,
           first_name: admin_params[:first_name],
           last_name: admin_params[:last_name],
           phone: admin_params[:phone],
@@ -235,10 +244,10 @@ module Admin
           user.skip_invitation = Rails.env.development?
           user.invite!
           invitation_url = accept_user_invitation_url(invitation_token: user.raw_invitation_token)
-          { status: :invited, email: email, invitation_url: invitation_url }
+          { status: :invited, email:, invitation_url: }
         else
           Rails.logger.warn "Failed to invite partner admin: #{user.errors.full_messages.join(', ')}"
-          { status: :failed, email: email, errors: user.errors.full_messages }
+          { status: :failed, email:, errors: user.errors.full_messages }
         end
       end
     end
@@ -296,18 +305,18 @@ module Admin
       end
     end
 
-    # Override ApplicationController#set_partner with eager loading for admin forms
     def record_consent_basis(partner)
       return if partner.consent_basis.blank?
 
-      PartnerConsent.create!(partner: partner, basis: partner.consent_basis, recorded_by: current_user)
+      PartnerConsent.create!(partner:, basis: partner.consent_basis, recorded_by: current_user)
     end
 
+    # Override ApplicationController#set_partner with eager loading for admin forms
     def set_partner
-      @partner = Partner.friendly
-                        .includes(:calendars, :users, :facilities, :categories,
-                                  :service_areas, address: :neighbourhood)
-                        .find(params[:id])
+      partners = Partner.friendly.includes(:service_areas, address: :neighbourhood)
+      # Only the edit form's tabs list these; saving never reads them
+      partners = partners.includes(:calendars, :users, :facilities, :categories) if action_name == 'edit'
+      @partner = partners.find(params[:id])
     end
 
     def user_not_authorized

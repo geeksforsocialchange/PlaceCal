@@ -17,29 +17,34 @@ module TabHelpers
   end
 
   # Click a tab by its data-hash attribute and wait for it to be selected.
-  # Uses a retryable CSS selector for the assertion instead of checking the
-  # already-resolved element — avoids CI flakiness where the checked state
-  # lags behind the click in headless Chrome.
   def click_tab(hash)
-    wait_for_form_tabs
-    find("input.tab[data-hash='#{hash}']").click
-    expect(page).to have_css("input.tab[data-hash='#{hash}']:checked", wait: 5)
+    click_tab_matching("input.tab[data-hash='#{hash}']")
   end
 
-  # Navigate to a partner form tab by its aria-label (includes emoji prefix)
+  # Navigate to a partner form tab by its aria-label
   def go_to_partner_tab(tab_label)
-    wait_for_form_tabs
-    find("input.tab[aria-label='#{tab_label}']").click
-    expect(page).to have_css("input.tab[aria-label='#{tab_label}']:checked", wait: 5)
+    click_tab_matching("input.tab[aria-label='#{tab_label}']")
   end
 
-  def go_to_basic_info_tab = go_to_partner_tab("📋 Basic Info")
-  def go_to_place_tab = go_to_partner_tab("📍 Location")
-  def go_to_contact_tab = go_to_partner_tab("📞 Contact")
-  def go_to_tags_tab = go_to_partner_tab("🏷️ Tags")
-  def go_to_calendars_tab = go_to_partner_tab("📅 Calendars")
-  def go_to_admins_tab = go_to_partner_tab("👥 Admins")
-  def go_to_settings_tab = go_to_partner_tab("⚙ Settings")
+  # Click a tab radio and wait for :checked, re-clicking if the click was
+  # dropped on a loaded CI runner (#3341). Not for clicks that trigger a
+  # confirm() — those need a raw click inside accept_confirm/dismiss_confirm.
+  def click_tab_matching(selector)
+    wait_for_form_tabs
+    3.times do
+      find(selector).click
+      return if page.has_css?("#{selector}:checked", wait: 2)
+    end
+    expect(page).to have_css("#{selector}:checked")
+  end
+
+  def go_to_basic_info_tab = go_to_partner_tab("Basic Info")
+  def go_to_place_tab = go_to_partner_tab("Location")
+  def go_to_contact_tab = go_to_partner_tab("Contact")
+  def go_to_tags_tab = go_to_partner_tab("Tags")
+  def go_to_calendars_tab = go_to_partner_tab("Calendars")
+  def go_to_admins_tab = go_to_partner_tab("Admins")
+  def go_to_settings_tab = go_to_partner_tab("Settings")
 end
 
 RSpec.configure do |config|

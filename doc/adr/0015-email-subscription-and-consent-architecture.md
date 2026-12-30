@@ -98,7 +98,7 @@ One PR per phase; Phase 1 is the foundation everything else depends on. Supersed
 
 ### Phase 2 — Recurring partner digest _(absorbs #817)_
 
-Periodic email (default quarterly, interval configurable) to every user administering ≥1 partner, gated by the `partner_digest` check; one email per user covering all their partners. Per partner, three distinct calendar states: healthy feed (last-synced + upcoming events), failing feed (plain-language explanation + fix link), no calendar linked (don't imply breakage — how to connect one). Includes a signed one-click **"Confirm everything is up to date"** button writing `info_confirmed_at`, and a first-contact intro variant when `partner_digest_last_sent_at` is nil. Built as `RecurringPartnerDigestJob` on the self-rescheduling pattern with an Appsignal check-in; idempotent, per-user interval, one staggered Delayed::Job per user; HTML + plain-text parts; mailer previews and RSpec for every variant. **Out of scope (from #817):** citizen weekly area listings and secretary change digests — straightforward later registry additions.
+Periodic email (default quarterly, interval configurable) to every user administering ≥1 partner, gated by the `partner_digest` check; one email per user covering all their partners. Per partner, three distinct calendar states: healthy feed (last-synced + upcoming events), failing feed (plain-language explanation + fix link), no calendar linked (don't imply breakage — how to connect one). Includes a signed one-click **"Confirm everything is up to date"** button writing `info_confirmed_at`, and a first-contact intro variant when `partner_digest_last_sent_at` is nil. Built as `RecurringPartnerDigestJob` as a daily Solid Queue recurring task (`config/recurring.yml`) with an Appsignal check-in; idempotent, per-user interval, one staggered job per user; HTML + plain-text parts; mailer previews and RSpec for every variant. **Out of scope (from #817):** citizen weekly area listings and secretary change digests — straightforward later registry additions.
 
 ### Phase 3 — Partner admin tools _(absorbs part of #2278)_
 
@@ -132,7 +132,7 @@ Consent provenance at partner creation (basis dropdown: asked in person on [date
 
 1. Send to staff + a handful of friendly partners first; wait 24h; check rendering, bounces, replies.
 2. Send the remainder in batches over several days (~25–33%/day), not one blast. Check MailerSend bounce/complaint rates between batches; **pause if complaint rate approaches 0.1–0.3%** (Gmail's enforcement threshold).
-3. Watch the Appsignal check-in and Delayed::Job queue depth during sends.
+3. Watch the Appsignal check-in and Solid Queue depth during sends.
 
 ### Post-launch (first two cycles)
 
@@ -143,7 +143,7 @@ Consent provenance at partner creation (basis dropdown: asked in person on [date
 
 ### Ongoing operations
 
-- **Pause switch**: document how to stop the recurring job (delete the Delayed::Job / feature flag).
+- **Pause switch**: unset `PARTNER_DIGEST_ENABLED` and restart the job worker. Digests already queued check it too, so they stop as well.
 - Appsignal alert if the digest check-in goes silent past its interval.
 - Quarterly before each send: re-run the rendering spot-check; review bounce-list growth.
 - Adding any new email type = registry entry + i18n + "Emails we send you" policy section, in the same PR.

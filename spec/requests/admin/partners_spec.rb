@@ -65,11 +65,11 @@ RSpec.describe "Admin::Partners", type: :request do
       # Must use same ward instance - :riverside_address creates NEW ward via association
       let!(:partner_in_neighbourhood) do
         address = create(:address, neighbourhood: ward)
-        create(:partner, address: address)
+        create(:partner, address:)
       end
       let!(:partner_outside_neighbourhood) do
         address = create(:oldtown_address)
-        create(:partner, address: address)
+        create(:partner, address:)
       end
 
       before { sign_in user }
@@ -234,7 +234,7 @@ RSpec.describe "Admin::Partners", type: :request do
       let(:user) { create(:neighbourhood_admin, neighbourhood: ward) }
       let(:partner) do
         address = create(:address, neighbourhood: ward)
-        create(:partner, address: address)
+        create(:partner, address:)
       end
 
       before { sign_in user }
@@ -262,6 +262,34 @@ RSpec.describe "Admin::Partners", type: :request do
         expect(response.body).to include("This partner is hidden")
         expect(response.body).to include(reason)
       end
+    end
+  end
+
+  describe "Admins tab user dropdown" do
+    let(:ward) { create(:riverside_ward) }
+    let(:partner) { create(:partner, address: create(:address, neighbourhood: ward)) }
+    let(:user) { create(:neighbourhood_admin, neighbourhood: ward) }
+
+    before { sign_in user }
+
+    it "shows every user by name, not just the first 50" do
+      get edit_admin_partner_url(partner, host: admin_host)
+
+      select = Nokogiri::HTML(response.body).at_css('select[data-stacked-list-selector-target="select"]')
+      expect(select["data-tom-select-show-all-value"]).to eq("true")
+      expect(select.css("option").map(&:text)).to include(user.display_name)
+    end
+
+    it "shows a partner admin their partner's admins without the list of every user" do
+      partner_admin = create(:partner_admin, partner:)
+      other_user = create(:user, email: "someone-else@example.org")
+      sign_in partner_admin
+
+      get edit_admin_partner_url(partner, host: admin_host)
+
+      expect(Nokogiri::HTML(response.body).text).to include(partner_admin.full_name)
+      expect(response.body).not_to include(other_user.email)
+      expect(Nokogiri::HTML(response.body).at_css('select[data-stacked-list-selector-target="select"]')).to be_nil
     end
   end
 
@@ -319,19 +347,129 @@ RSpec.describe "Admin::Partners", type: :request do
       end
     end
 
+    context "partner admin submitting nested calendars" do
+      let(:user) { create(:partner_admin) }
+      let(:partner) { user.partners.first }
+      let(:other_partner) { create(:partner) }
+      let!(:calendar) { create(:calendar, organiser: partner) }
+
+      before { sign_in user }
+
+      it "does not move their calendar to another partner" do
+        put admin_partner_url(partner, host: admin_host), params: {
+          partner: {
+            name: partner.name,
+            calendars_attributes: { "0" => { id: calendar.id, organiser_id: other_partner.id, place_id: other_partner.id } }
+          }
+        }
+
+        expect(response).to redirect_to(edit_admin_partner_url(partner, host: admin_host))
+        calendar.reload
+        expect(calendar.organiser).to eq(partner)
+        expect(calendar.place).to be_nil
+      end
+    end
+
+    context "partner admin editing addresses" do
+      let(:user) { create(:partner_admin, partner: create(:riverside_partner)) }
+      let(:partner) { user.partners.first }
+      let(:other_partner) { create(:partner) }
+
+      before { sign_in user }
+
+      it "does not repoint their partner at another partner's address or change that address" do
+        own_address = partner.address
+        other_address = other_partner.address
+
+        put admin_partner_url(partner, host: admin_host), params: {
+          partner: {
+            name: partner.name,
+            address_id: other_address.id,
+            address_attributes: { id: other_address.id, street_address: "1 Other Road", postcode: other_address.postcode }
+          }
+        }
+
+        expect(response).to have_http_status(:not_found)
+        expect(partner.reload.address).to eq(own_address)
+        expect(other_address.reload.street_address).not_to eq("1 Other Road")
+        expect(own_address.reload.street_address).not_to eq("1 Other Road")
+      end
+
+      it "does not change another partner's address from a partner with no address" do
+        partner.service_areas.create!(neighbourhood: create(:riverside_ward))
+        partner.update_column(:address_id, nil) # rubocop:disable Rails/SkipsModelValidations
+        other_address = other_partner.address
+
+        put admin_partner_url(partner, host: admin_host), params: {
+          partner: {
+            name: partner.name,
+            address_attributes: { id: other_address.id, street_address: "1 Other Road", postcode: other_address.postcode }
+          }
+        }
+
+        expect(partner.reload.address).to be_nil
+        expect(other_address.reload.street_address).not_to eq("1 Other Road")
+      end
+
+      it "updates their own partner's address" do
+        put admin_partner_url(partner, host: admin_host), params: {
+          partner: {
+            name: partner.name,
+            address_attributes: { id: partner.address.id, street_address: "2 New Street", postcode: partner.address.postcode }
+          }
+        }
+
+        expect(response).to redirect_to(edit_admin_partner_url(partner, host: admin_host))
+        expect(partner.reload.address.street_address).to eq("2 New Street")
+      end
+    end
+
+    context "partner admin submitting tags" do
+      let(:user) { create(:partner_admin, partner: create(:riverside_partner)) }
+      let(:partner) { user.partners.first }
+      let(:partnership) { create(:partnership) }
+      let(:category) { create(:category) }
+
+      before { sign_in user }
+
+      it "does not add their partner to a partnership through tag_ids" do
+        put admin_partner_url(partner, host: admin_host),
+            params: { partner: { name: partner.name, tag_ids: [partnership.id] } }
+
+        expect(partner.reload.partnerships).to be_empty
+      end
+
+      it "does not clear their partner's tags through tag_ids" do
+        partner.categories << category
+
+        put admin_partner_url(partner, host: admin_host),
+            params: { partner: { name: partner.name, tag_ids: [""] } }
+
+        expect(partner.reload.categories).to contain_exactly(category)
+      end
+
+      it "sets categories from the partner form" do
+        put admin_partner_url(partner, host: admin_host),
+            params: { partner: { name: partner.name, category_ids: ["", category.id] } }
+
+        expect(response).to redirect_to(edit_admin_partner_url(partner, host: admin_host))
+        expect(partner.reload.categories).to contain_exactly(category)
+      end
+    end
+
     context "neighbourhood admin address restriction" do
       let(:ward) { create(:riverside_ward) }
       let(:user) { create(:neighbourhood_admin, neighbourhood: ward) }
       let(:partner) do
         address = create(:address, neighbourhood: ward)
-        create(:partner, address: address)
+        create(:partner, address:)
       end
 
       before { sign_in user }
 
       it "prevents updating address outside their neighbourhood" do
         # Create a different neighbourhood for the new address
-        other_ward = create(:oldtown_ward)
+        create(:oldtown_ward)
 
         partner_params = {
           name: partner.name,
@@ -345,6 +483,128 @@ RSpec.describe "Admin::Partners", type: :request do
 
         expect(response.body).to include("Partners cannot have an address outside of your ward")
       end
+    end
+
+    context "neighbourhood admin service area removal" do
+      let(:ward) { create(:riverside_ward) }
+      let(:outside_ward) { create(:hillcrest_ward) }
+      let(:user) { create(:neighbourhood_admin, neighbourhood: ward) }
+      let(:partner) do
+        partner = build(:partner, address: nil)
+        partner.service_areas.build(neighbourhood: ward)
+        partner.service_areas.build(neighbourhood: outside_ward)
+        partner.save!
+        partner
+      end
+
+      before { sign_in user }
+
+      it "keeps the area when the remaining areas are outside their neighbourhoods" do
+        service_area = partner.service_areas.find_by(neighbourhood: ward)
+
+        put admin_partner_url(partner, host: admin_host), params: {
+          partner: {
+            name: partner.name,
+            service_areas_attributes: {
+              "0" => { id: service_area.id, neighbourhood_id: ward.id, _destroy: "1" },
+              "1" => { id: partner.service_areas.find_by(neighbourhood: outside_ward).id,
+                       neighbourhood_id: outside_ward.id, _destroy: "false" }
+            }
+          }
+        }
+
+        expect(response).to redirect_to(edit_admin_partner_url(partner, host: admin_host))
+        expect(flash[:danger]).to eq("Partners must have an address or a service area inside your neighbourhood")
+        expect(partner.service_areas.reload.map(&:neighbourhood_id)).to contain_exactly(ward.id, outside_ward.id)
+      end
+    end
+  end
+
+  describe "POST /admin/partners" do
+    context "as a neighbourhood admin" do
+      let(:ward) { create(:riverside_ward) }
+      let(:user) { create(:neighbourhood_admin, neighbourhood: ward) }
+
+      before { sign_in user }
+
+      # Regression test for issue #3356: the wizard submits a blank
+      # neighbourhood_id for any untouched "New Service Area" picker row
+      it "creates a partner despite a leftover blank service area row" do
+        post admin_partners_url(host: admin_host), params: {
+          partner: {
+            name: "Common Arts",
+            service_areas_attributes: {
+              "0" => { neighbourhood_id: ward.id.to_s, _destroy: "false" },
+              "1" => { neighbourhood_id: "", _destroy: "false" }
+            }
+          }
+        }
+
+        partner = Partner.find_by(name: "Common Arts")
+        expect(partner).to be_present
+        expect(partner.service_areas.map(&:neighbourhood_id)).to eq([ward.id])
+        expect(response).to be_redirect
+      end
+
+      # Regression test for issue #3356: service areas rendered as cards after a
+      # failed save must round-trip their neighbourhood_id, or they are silently
+      # dropped from the retry submission
+      it "keeps service areas submittable when validation fails and the form re-renders" do
+        post admin_partners_url(host: admin_host), params: {
+          partner: {
+            name: "",
+            service_areas_attributes: {
+              "0" => { neighbourhood_id: ward.id.to_s }
+            }
+          }
+        }
+
+        expect(response).to have_http_status(:unprocessable_content)
+
+        doc = Nokogiri::HTML(response.body)
+        neighbourhood_inputs = doc.css("input[name^='partner[service_areas_attributes]']")
+                                  .select { |input| input["name"].end_with?("[neighbourhood_id]") }
+                                  .map { |input| input["value"] }
+        expect(neighbourhood_inputs).to include(ward.id.to_s)
+      end
+    end
+  end
+
+  describe "DELETE /admin/partners/:id" do
+    let(:user) { create(:root_user) }
+    let(:venue) { create(:partner) }
+
+    before { sign_in user }
+
+    it "deletes the partner and says so" do
+      delete admin_partner_url(venue, host: admin_host)
+
+      expect(response).to redirect_to(admin_partners_url(host: admin_host))
+      expect(flash[:success]).to eq("Partner was successfully destroyed.")
+      expect(Partner.exists?(venue.id)).to be(false)
+    end
+
+    it "explains why the partner wasn't deleted when another calendar needs it as its place" do
+      create(:calendar, name: "Weekly sessions", organiser: create(:partner), place: venue, strategy: "place")
+
+      delete admin_partner_url(venue, host: admin_host)
+
+      expect(response).to redirect_to(edit_admin_partner_url(venue, host: admin_host))
+      expect(flash[:success]).to be_nil
+      expect(flash[:danger]).to include("Partner was not deleted", "Weekly sessions")
+      expect(Partner.exists?(venue.id)).to be(true)
+    end
+  end
+
+  describe "GET /admin/partners/lookup_name" do
+    it "treats % in a name as an ordinary character" do
+      sign_in create(:root_user)
+      create(:partner, name: "50% Club")
+      create(:partner, name: "50 Club")
+
+      get lookup_name_admin_partners_url(host: admin_host, name: "50%")
+
+      expect(response.parsed_body["similar"].pluck("name")).to eq(["50% Club"])
     end
   end
 end

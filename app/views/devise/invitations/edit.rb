@@ -6,33 +6,25 @@ class Views::Devise::Invitations::Edit < Views::Devise::Base
 
     Directory::PageHero(
       title: t('devise.invitations.edit.header'),
-      kicker: 'Account',
-      breadcrumb_label: 'Accept invitation'
+      kicker: t('devise.shared.kicker'),
+      breadcrumb_label: t('devise.invitations.edit.breadcrumb')
     )
 
     div(class: 'container-public py-8') do
       div(class: 'max-w-(--width-prose) mx-auto') do
-        render_error_messages
+        UI::Stack(gap: :md) do
+          render_error_messages
 
-        form_for(resource, as: resource_name,
-                           url: invitation_path(resource_name),
-                           html: { method: :put, class: 'space-y-4', data: { turbo: 'false' } }) do |form|
-          raw form.hidden_field(:invitation_token)
+          form_for(resource, as: resource_name,
+                             url: invitation_path(resource_name),
+                             html: { method: :put, class: 'space-y-4', data: { turbo: 'false' } }) do |form|
+            raw form.hidden_field(:invitation_token)
 
-          div do
-            label(for: 'user_password', class: 'allcaps-label text-tertiary mb-1 block') { 'New password' }
-            raw form.password_field(:password, class: input_class)
-          end
+            render_field(form, :password, label: t('devise.invitations.edit.new_password'), type: 'password', reveal: true, autocomplete: 'new-password')
 
-          div do
-            label(for: 'user_password_confirmation', class: 'allcaps-label text-tertiary mb-1 block') do
-              plain 'Repeat password'
-            end
-            raw form.password_field(:password_confirmation, class: input_class)
-          end
+            render_field(form, :password_confirmation, label: t('devise.invitations.edit.repeat_password'), type: 'password', reveal: true, autocomplete: 'new-password')
 
-          div do
-            raw form.submit('Set password', class: submit_class)
+            div { UI::Button(variant: :dark, type: 'submit') { t('devise.invitations.edit.submit_button') } }
           end
         end
       end

@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# rubocop:disable Rails/OutputSafety
 class Datatable < AjaxDatatablesRails::ActiveRecord
   extend Forwardable
 
@@ -52,7 +51,7 @@ class Datatable < AjaxDatatablesRails::ActiveRecord
 
   # Shared actions cell - override for custom behavior
   def render_actions(record)
-    <<~HTML.html_safe
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <div class="flex items-center gap-2">
         <a href="#{edit_path_for(record)}"
            class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium rounded text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500">
@@ -64,7 +63,7 @@ class Datatable < AjaxDatatablesRails::ActiveRecord
 
   # Delegate to SvgIconsHelper via view context
   def icon(name, size: '4', css_class: '')
-    @view.icon(name, size: size, css_class: css_class).to_s
+    @view.icon(name, size:, css_class:).to_s
   end
 
   # Shared relative time formatting for datatable cells
@@ -86,38 +85,47 @@ class Datatable < AjaxDatatablesRails::ActiveRecord
                  datetime.strftime('%-d %b %Y')
                end
 
-    <<~HTML.html_safe
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <span class="text-gray-500 text-sm whitespace-nowrap" title="#{datetime.strftime('%d %b %Y at %H:%M')}">#{relative}</span>
     HTML
   end
 
-  # Shared status icon rendering
-  def render_status_icon(status, tooltip: nil)
-    config = status_icon_config(status)
-    title = tooltip || config[:tooltip]
+  # Minutes and hours, for times where whole days are too coarse; the exact time shows on hover
+  def render_time_ago(datetime)
+    return render_relative_time(nil) unless datetime
 
-    <<~HTML.html_safe
-      <span class="inline-flex items-center #{config[:color]}" title="#{title}">
-        #{icon(config[:icon])}
+    label = ERB::Util.html_escape(I18n.t('admin.time.ago', time: @view.time_ago_in_words(datetime)))
+    %(<time class="text-gray-500 text-sm whitespace-nowrap" datetime="#{datetime.iso8601}" title="#{I18n.l(datetime, format: :long)}">#{label}</time>).html_safe # rubocop:disable Rails/OutputSafety
+  end
+
+  INDICATOR_COLOURS = {
+    ok: 'text-emerald-700',
+    none: 'text-gray-500',
+    warning: 'text-amber-700',
+    error: 'text-red-600',
+    queued: 'text-orange-700',
+    working: 'text-orange-700',
+    system: 'text-amber-700',
+    custom: 'text-gray-500'
+  }.freeze
+
+  # An icon-only status: data-status is the hook for specs, the label is what screen readers hear.
+  def render_indicator(status, label, icon_html, count: nil)
+    label = ERB::Util.html_escape(label)
+    count_html = count ? %(<span class="ml-1 text-xs">#{count}</span>) : ''
+
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
+      <span class="inline-flex items-center #{INDICATOR_COLOURS.fetch(status)}" role="img" aria-label="#{label}" title="#{label}" data-status="#{status}">
+        #{icon_html}#{count_html}
       </span>
     HTML
   end
 
-  # Shared count cell with checkmark/count or dash
   def render_count_cell(count, label)
     if count.positive?
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-emerald-600" title="#{count} #{label}#{'s' if count != 1}">
-          #{icon(:check)}
-          <span class="ml-1 text-xs">#{count}</span>
-        </span>
-      HTML
+      render_indicator(:ok, "#{count} #{label}#{'s' if count != 1}", icon(:check), count:)
     else
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-gray-500" title="No #{label}s">
-          #{icon(:x)}
-        </span>
-      HTML
+      render_indicator(:none, "No #{label}s", icon(:x))
     end
   end
 
@@ -125,17 +133,4 @@ class Datatable < AjaxDatatablesRails::ActiveRecord
   def empty_cell
     '<span class="text-gray-500">—</span>'.html_safe
   end
-
-  private
-
-  def status_icon_config(status)
-    {
-      success: { icon: :check, color: 'text-emerald-600', tooltip: 'Success' },
-      warning: { icon: :warning, color: 'text-amber-700', tooltip: 'Warning' },
-      error: { icon: :warning, color: 'text-red-600', tooltip: 'Error' },
-      pending: { icon: :x, color: 'text-gray-500', tooltip: 'Pending' },
-      loading: { icon: :swap, color: 'text-orange-500', tooltip: 'Loading' }
-    }.fetch(status.to_sym, { icon: :x, color: 'text-gray-500', tooltip: 'Unknown' })
-  end
 end
-# rubocop:enable Rails/OutputSafety

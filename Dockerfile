@@ -4,7 +4,8 @@
 # Multi-stage Dockerfile for PlaceCal
 # Used by Kamal for production deployments
 
-ARG RUBY_VERSION=4.0.2
+# renovate: datasource=ruby-version depName=ruby
+ARG RUBY_VERSION=4.0.10
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 
 WORKDIR /rails
@@ -31,19 +32,31 @@ RUN apt-get update -qq && \
       imagemagick libmagickwand-dev && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
-# Install Node.js
+# Install Node.js from the official dist (arch-aware, checksum-verified).
 # renovate: datasource=node-version depName=node
-ARG NODE_VERSION=24.16.0
+ARG NODE_VERSION=26.15.1
 ENV PATH=/usr/local/node/bin:$PATH
-RUN curl -sL https://github.com/nodenv/node-build/archive/master.tar.gz | tar xz -C /tmp/ && \
-    /tmp/node-build-master/bin/node-build "${NODE_VERSION}" /usr/local/node && \
-    rm -rf /tmp/node-build-master
+RUN set -eux; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+      amd64) node_arch="x64" ;; \
+      arm64) node_arch="arm64" ;; \
+      *) echo "Unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    tarball="node-v${NODE_VERSION}-linux-${node_arch}.tar.gz"; \
+    curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/${tarball}"; \
+    curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt" \
+      | grep " ${tarball}\$" | sha256sum -c -; \
+    mkdir -p /usr/local/node; \
+    tar -xzf "${tarball}" -C /usr/local/node --strip-components=1 --no-same-owner; \
+    rm "${tarball}"; \
+    node --version; npm --version
 
 # Install yarn
 RUN npm install -g yarn
 
 # Install Ruby gems
-COPY Gemfile Gemfile.lock ./
+COPY Gemfile Gemfile.lock .ruby-version ./
 RUN bundle install && \
     rm -rf ~/.bundle "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
     bundle exec bootsnap precompile --gemfile
@@ -55,14 +68,14 @@ RUN yarn install --frozen-lockfile
 # Copy application code
 COPY . .
 
+# Generate the production robots.txt templates
+RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails robots:update
+
 # Precompile bootsnap code for faster boot
 RUN bundle exec bootsnap precompile app/ lib/
 
 # Build Tailwind CSS (admin + public)
 RUN yarn build
-
-# Compile SCSS to CSS
-RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails dartsass:build
 
 # Precompile assets (Propshaft fingerprinting + importmap)
 RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile

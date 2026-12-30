@@ -14,7 +14,7 @@ class Views::Admin::Partners::FormTabLocation < Views::Admin::Base
     div(class: 'grid grid-cols-1 lg:grid-cols-2 gap-6') do
       div(class: 'space-y-6') do
         FormCard(icon: :map, title: attr_label(:partner, :address)) do
-          AddressFields(form: form, partner: partner)
+          AddressFields(form:, partner:)
           render_outdated_neighbourhood_warning(partner)
           render_unmappable_postcode_warning(partner)
           render_neighbourhood_display(partner)
@@ -26,7 +26,7 @@ class Views::Admin::Partners::FormTabLocation < Views::Admin::Base
 
     div(class: 'mt-6') do
       FormCard(icon: :clock, title: t('admin.sections.opening_times')) do
-        OpeningTimes(form: form, partner: partner)
+        OpeningTimes(form:, partner:)
       end
     end
   end
@@ -73,13 +73,8 @@ class Views::Admin::Partners::FormTabLocation < Views::Admin::Base
       description: "#{t('admin.partners.sections.service_areas_description')} #{t('admin.partners.sections.service_areas_hint')}",
       fit_height: true
     ) do
-      nested_form_for(form, :service_areas,
-                      add_text: t('admin.service_areas.add'),
-                      add_class: 'btn btn-sm bg-placecal-orange hover:bg-orange-600 text-white border-placecal-orange',
-                      partial: 'service_area_fields') do
-        raw form.simple_fields_for(:service_areas) { |neighbourhood|
-          view_context.render('service_area_fields', f: neighbourhood)
-        }
+      NestedForm(form:, association: :service_areas, add_text: t('admin.service_areas.add')) do |area|
+        render Views::Admin::Partners::ServiceAreaFields.new(form: area, partner: form.object)
       end
     end
   end

@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
-# rubocop:disable Metrics/ClassLength, Metrics/AbcSize, Rails/OutputSafety
 class SiteDatatable < Datatable
   def view_columns
     @view_columns ||= {
       name: { source: 'Site.name', cond: :like, searchable: true },
-      primary_neighbourhood: { source: 'Site.id', searchable: false, orderable: false },
+      place_name: { source: 'Site.place_name', cond: :like, searchable: true, orderable: true },
       partners_count: { source: 'Site.partners_count', searchable: false, orderable: true },
       events_count: { source: 'Site.events_count', searchable: false, orderable: true },
       site_admin: { source: 'Site.site_admin_id', searchable: false, orderable: false },
@@ -18,7 +17,7 @@ class SiteDatatable < Datatable
     records.map do |record|
       {
         name: render_name_cell(record),
-        primary_neighbourhood: render_primary_neighbourhood_cell(record),
+        place_name: render_place_name_cell(record),
         partners_count: render_count_cell(record.partners_count, 'partner'),
         events_count: render_count_cell(record.events_count, 'event'),
         site_admin: render_site_admin_cell(record),
@@ -29,10 +28,8 @@ class SiteDatatable < Datatable
   end
 
   def get_raw_records
-    # Use includes for eager loading, but NOT left_joins which causes duplicates
-    # when sites have multiple neighbourhoods
     records = options[:sites]
-              .includes(:neighbourhoods, :primary_neighbourhood, :site_admin)
+              .includes(:site_admin)
               .distinct
 
     # Apply filters from request params
@@ -64,23 +61,17 @@ class SiteDatatable < Datatable
   end
 
   def render_name_cell(record)
-    site_url = record.url.presence
-    url_display = if site_url
-                    # Show just the domain part for cleaner display
-                    domain = site_url.gsub(%r{^https?://}, '').chomp('/')
-                    <<~URL_HTML
-                      <a href="#{ERB::Util.html_escape(site_url)}" target="_blank" class="text-xs text-gray-500 font-mono hover:text-orange-600 flex items-center gap-1">
-                        #{ERB::Util.html_escape(domain)}
-                        #{icon(:external_link, size: '3')}
-                      </a>
-                    URL_HTML
-                  else
-                    "<span class=\"text-xs text-gray-500 font-mono\">##{record.id} · /#{ERB::Util.html_escape(record.slug)}</span>"
-                  end
+    url_display = <<~URL_HTML
+      <a href="#{ERB::Util.html_escape(record.public_url)}" target="_blank" class="text-xs text-gray-600 font-mono hover:text-orange-600 flex items-center gap-1 py-1">
+        #{ERB::Util.html_escape(record.display_url)}
+        #{icon(:external_link, size: '3')}
+      </a>
+      #{render_domain_status(record)}
+    URL_HTML
 
-    <<~HTML.html_safe
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <div class="flex flex-col gap-0.5">
-        <a href="#{edit_admin_site_path(record)}" class="font-medium text-gray-900 hover:text-orange-600">
+        <a href="#{edit_admin_site_path(record)}" class="inline-block py-0.5 font-medium text-gray-900 hover:text-orange-600">
           #{ERB::Util.html_escape(record.name)}
         </a>
         #{url_display}
@@ -88,39 +79,24 @@ class SiteDatatable < Datatable
     HTML
   end
 
-  def render_primary_neighbourhood_cell(record)
-    neighbourhood = record.primary_neighbourhood
-    return empty_cell unless neighbourhood
+  def render_domain_status(record)
+    return '' if record.domain.blank?
 
-    <<~HTML.html_safe
-      <a href="#{admin_neighbourhood_path(neighbourhood)}" class="text-gray-600 hover:text-orange-600 hover:underline">
-        #{ERB::Util.html_escape(neighbourhood.shortname)}
-      </a>
-    HTML
+    status = record.served_domain? ? I18n.t('admin.sites.domain_status.served') : I18n.t('admin.sites.domain_status.external')
+    "<span class=\"text-xs text-gray-500\">#{ERB::Util.html_escape(status)}</span>"
   end
 
-  def render_count_cell(count, label)
-    if count.positive?
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-emerald-600" title="#{count} #{label}#{'s' if count != 1}">
-          #{icon(:check)}
-          <span class="ml-1 text-xs">#{count}</span>
-        </span>
-      HTML
-    else
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-gray-500" title="No #{label}s">
-          #{icon(:x)}
-        </span>
-      HTML
-    end
+  def render_place_name_cell(record)
+    return empty_cell if record.place_name.blank?
+
+    "<span class=\"text-gray-600\">#{ERB::Util.html_escape(record.place_name)}</span>".html_safe # rubocop:disable Rails/OutputSafety
   end
 
   def render_site_admin_cell(record)
     admin = record.site_admin
     return empty_cell unless admin
 
-    <<~HTML.html_safe
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <button type="button"
               class="text-left text-gray-600 hover:text-orange-600 hover:underline cursor-pointer"
               data-action="click->admin-table#filterByValue"
@@ -132,4 +108,3 @@ class SiteDatatable < Datatable
     HTML
   end
 end
-# rubocop:enable Metrics/ClassLength, Metrics/AbcSize, Rails/OutputSafety

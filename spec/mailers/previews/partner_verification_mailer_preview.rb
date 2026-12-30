@@ -7,6 +7,6 @@ class PartnerVerificationMailerPreview < ActionMailer::Preview
     partner.define_singleton_method(:new_record?) { false }
     invited_by = User.new(first_name: "Sam", last_name: "Organiser")
 
-    PartnerVerificationMailer.invite(partner, email: "cafe@example.com", invited_by: invited_by)
+    PartnerVerificationMailer.invite(partner, email: "cafe@example.com", invited_by:)
   end
 end

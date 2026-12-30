@@ -1,0 +1,81 @@
+/* Rawline and Trocchi, woff2 only (https://caniuse.com/woff2) */
+
+/* Rawline, the weights the font-weight tokens use (500 to 800)
+	Open Font License
+	Originally by https://www.theleagueofmoveabletype.com/ according to https://fontlibrary.org/en/font/rawline
+*/
+@font-face {
+	font-family: "Rawline";
+	src: url("rawline/rawline-500.woff2") format("woff2");
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Rawline";
+	src: url("rawline/rawline-500i.woff2") format("woff2");
+	font-weight: 500;
+	font-style: italic;
+	font-display: optional;
+}
+
+@font-face {
+	font-family: "Rawline";
+	src: url("rawline/rawline-600.woff2") format("woff2");
+	font-weight: 600;
+	font-style: normal;
+	font-display: optional;
+}
+
+@font-face {
+	font-family: "Rawline";
+	src: url("rawline/rawline-600i.woff2") format("woff2");
+	font-weight: 600;
+	font-style: italic;
+	font-display: optional;
+}
+
+@font-face {
+	font-family: "Rawline";
+	src: url("rawline/rawline-700.woff2") format("woff2");
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Rawline";
+	src: url("rawline/rawline-700i.woff2") format("woff2");
+	font-weight: 700;
+	font-style: italic;
+	font-display: optional;
+}
+
+@font-face {
+	font-family: "Rawline";
+	src: url("rawline/rawline-800.woff2") format("woff2");
+	font-weight: 800;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Rawline";
+	src: url("rawline/rawline-800i.woff2") format("woff2");
+	font-weight: 800;
+	font-style: italic;
+	font-display: optional;
+}
+
+/* Trocchi
+	Open Font License
+	https://github.com/m4rc1e/Trocchi
+*/
+@font-face {
+	font-family: "Trocchi";
+	font-style: normal;
+	font-weight: 400;
+	src: url("trocchi/Trocchi-Regular.woff2") format("woff2");
+	font-display: swap;
+}

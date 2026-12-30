@@ -1,8 +1,34 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: addresses
+#
+#  id               :bigint           not null, primary key
+#  city             :string
+#  country_code     :string           default("UK"), not null
+#  latitude         :float
+#  longitude        :float
+#  postcode         :string           not null
+#  street_address   :string           not null
+#  street_address2  :string
+#  street_address3  :string
+#  neighbourhood_id :bigint
+#
+# Indexes
+#
+#  index_addresses_on_neighbourhood_id  (neighbourhood_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (neighbourhood_id => neighbourhoods.id)
+#
 class Address < ApplicationRecord
   # ==== Includes / Extends ====
   include NeighbourhoodCacheInvalidator
+
+  # Postcode lookup fields naming the town or wider area, which imported location text often repeats
+  PLACE_NAME_FIELDS = %w[admin_district admin_county country].freeze
 
   # ==== Attributes ====
   attribute :city,            :string
@@ -13,6 +39,9 @@ class Address < ApplicationRecord
   attribute :street_address,  :string
   attribute :street_address2, :string
   attribute :street_address3, :string
+
+  # Set for imported location text, whose later parts often repeat a place name the postcode lookup gives
+  attr_accessor :drop_repeated_place_names
 
   auto_strip_attributes :street_address, :street_address2, :street_address3, :city, :postcode
 
@@ -33,7 +62,7 @@ class Address < ApplicationRecord
 
   # ==== Scopes ====
   scope :find_by_street_or_postcode, lambda { |street, postcode|
-    where(street_address: street).or(where(postcode: postcode))
+    where(street_address: street).or(where(postcode:))
   }
 
   # ==== Callbacks ====
@@ -42,19 +71,23 @@ class Address < ApplicationRecord
   # ==== Class methods ====
 
   # Build and save an address from an array of street components.
-  # @param components [Array<String>] up to 3 street address lines
+  # @param components [Array<String>] up to 3 street address lines; the second and third are dropped if they repeat a place name the postcode lookup gives
   # @param postcode [String]
   # @return [Address, nil] persisted address, or nil if save fails
   def self.build_from_components(components, postcode)
-    return if components.blank?
+    build_from_components_with_reason(components, postcode).first
+  end
 
-    address = Address.new(
-      street_address: components[0],
-      street_address2: components[1],
-      street_address3: components[2],
-      postcode: postcode
-    )
-    address.save ? address : nil
+  # Like build_from_components, but says why no address could be built.
+  # @return [Array(Address, nil)] the saved address
+  # @return [Array(nil, Symbol)] nil and one of :no_street, :no_postcode, :postcode_not_found, :lookup_unavailable, :outside_neighbourhoods
+  def self.build_from_components_with_reason(components, postcode)
+    return [nil, :no_street] if components.blank?
+    return [nil, :no_postcode] if postcode.blank?
+
+    address = Address.new(street_address: components[0], street_address2: components[1], street_address3: components[2], postcode:,
+                          drop_repeated_place_names: true)
+    address.save ? [address, nil] : [nil, address.unreadable_reason]
   end
 
   # Delete addresses not referenced by any partner or event.
@@ -69,6 +102,23 @@ class Address < ApplicationRecord
     count
   end
 
+  # @return [Array(String, String)] postcode and first street line without case, spacing or punctuation
+  def self.building_key(postcode, street_address)
+    [postcode, street_address].map { |text| text.to_s.downcase.gsub(/[^a-z0-9]/, '') }
+  end
+
+  # @return [Symbol] why this unsaved address failed validation, in build_from_components_with_reason's terms
+  def unreadable_reason
+    return :no_street if errors.details[:street_address].any?
+
+    case errors.details[:postcode].first&.dig(:error)
+    when :not_found then :postcode_not_found
+    when :lookup_unavailable then :lookup_unavailable
+    when :unmapped then :outside_neighbourhoods
+    else :no_postcode
+    end
+  end
+
   # ==== Instance methods ====
 
   # Normalizes postcode via UKPostcode before saving.
@@ -76,6 +126,15 @@ class Address < ApplicationRecord
   # @return [String]
   def postcode=(str)
     super(UKPostcode.parse(str).to_s)
+  end
+
+  # Same postcode and first street line, ignoring case, spacing and punctuation.
+  # @param other [Address, nil]
+  # @return [Boolean]
+  def same_building_as?(other)
+    return false if other.nil? || postcode.blank? || street_address.blank?
+
+    Address.building_key(postcode, street_address) == Address.building_key(other.postcode, other.street_address)
   end
 
   # Shift existing street lines down and insert a room number as line 1.
@@ -117,6 +176,19 @@ class Address < ApplicationRecord
     all_address_lines.join(', ')
   end
 
+  # Schema.org PostalAddress node, shared by the partner and event JSON-LD
+  # builders (PartnerJsonLd, EventJsonLd).
+  # @return [Hash]
+  def to_json_ld
+    {
+      '@type' => 'PostalAddress',
+      'streetAddress' => full_street_address,
+      'addressLocality' => city,
+      'postalCode' => postcode,
+      'addressCountry' => country_code
+    }.compact
+  end
+
   private
 
   # ==== Private methods ====
@@ -132,16 +204,16 @@ class Address < ApplicationRecord
   # details. We currently require the geocoding result to contain the key
   # 'admin_ward' from postcodes.io
   def geocode_with_ward
-    res = Geocoder.search(postcode).first&.data
+    res = PostcodeLookup.call(postcode)
     if res.nil?
-      errors.add :postcode, 'was not found'
+      errors.add :postcode, :not_found
       return
     end
 
     # There shouldn't be any wards that are outside our system, if there are we just fail.
     neighbourhood = Neighbourhood.find_from_postcodesio_response(res)
     if neighbourhood.nil?
-      errors.add :postcode, 'has been found but could not be mapped to a neighbourhood at this time'
+      errors.add :postcode, :unmapped
       return
     end
 
@@ -155,5 +227,15 @@ class Address < ApplicationRecord
     # Existing addresses are backfilled via the addresses:backfill_city rake
     # task (see #3123).
     self.city = res['admin_district'] if city.blank?
+    drop_lines_repeating_place_names(res) if drop_repeated_place_names
+  rescue PostcodeLookup::Unavailable
+    errors.add :postcode, :lookup_unavailable
+  end
+
+  # The first line is left alone so the address always keeps one
+  def drop_lines_repeating_place_names(lookup)
+    squash = ->(text) { text.to_s.squish.downcase }
+    place_names = lookup.values_at(*PLACE_NAME_FIELDS).compact_blank.map(&squash)
+    self.street_address2, self.street_address3 = [street_address2, street_address3].reject { |line| place_names.include?(squash.call(line)) }
   end
 end

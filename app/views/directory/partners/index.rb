@@ -22,6 +22,7 @@ class Views::Directory::Partners::Index < Views::Base
 
   def view_template
     content_for(:title) { ::Partner.model_name.human(count: 2) }
+    content_for(:og_page) { 'partners' }
     content_for(:description) { t('directory.partners.index.description', count: @total_count) }
 
     Directory::PageHero(
@@ -32,21 +33,18 @@ class Views::Directory::Partners::Index < Views::Base
     )
 
     div(class: 'container-public py-6') do
-      Directory::PartnerFilter(
-        query: @query,
-        categories: @categories,
-        partnerships_list: @partnerships_list,
-        neighbourhoods_tree: @neighbourhoods_tree,
-        selected_category: @selected_category,
-        selected_partnership: @selected_partnership,
-        selected_neighbourhood: @selected_neighbourhood
-      )
-
-      render_results_header
-      render_sort_tabs
-      Directory::AzJumpBar(active_letters: @az_letters, selected_letter: @selected_letter, filter_params: current_filter_params) if @sort == 'name'
-      render_partner_list
-      Directory::Paginator(pagy: @pagy) if @pagy
+      UI::Stack(gap: :md) do
+        Directory::PartnerFilter(
+          query: @query,
+          categories: @categories,
+          partnerships_list: @partnerships_list,
+          neighbourhoods_tree: @neighbourhoods_tree,
+          selected_category: @selected_category,
+          selected_partnership: @selected_partnership,
+          selected_neighbourhood: @selected_neighbourhood
+        )
+        render_results
+      end
     end
   end
 
@@ -54,6 +52,16 @@ class Views::Directory::Partners::Index < Views::Base
 
   def kicker_text
     t('directory.partners.index.kicker', count: @total_count, partnerships: @partnership_count)
+  end
+
+  def render_results
+    div do
+      render_results_header
+      render_sort_tabs
+      Directory::AzJumpBar(active_letters: @az_letters, selected_letter: @selected_letter, filter_params: current_filter_params) if @sort == 'name'
+      render_partner_list
+      Directory::Paginator(pagy: @pagy) if @pagy
+    end
   end
 
   def render_results_header
@@ -78,7 +86,7 @@ class Views::Directory::Partners::Index < Views::Base
         active: @sort == value
       }
     end
-    Directory::ToggleTabs(items: items, aria_label: t('directory.aria.sort_order'))
+    Directory::ToggleTabs(items:, aria_label: t('directory.aria.sort_order'))
   end
 
   def render_partner_list
@@ -86,7 +94,7 @@ class Views::Directory::Partners::Index < Views::Base
       if @sort == 'name'
         render_alphabetical_list
       else
-        partner_list.each { |partner| Directory::PartnerCard(partner: partner, site: @site, area: @area_labels[partner.id]) }
+        partner_list.each { |partner| Directory::PartnerCard(partner:, site: @site, area: @area_labels[partner.id]) }
       end
     end
 
@@ -112,7 +120,7 @@ class Views::Directory::Partners::Index < Views::Base
         h2(id: "letter-#{letter}",
            class: '[column-span:all] font-serif text-2xl text-foreground mt-8 mb-3 pt-3 border-t-2 border-rules scroll-mt-4') { letter }
       end
-      Directory::PartnerCard(partner: partner, site: @site, area: @area_labels[partner.id])
+      Directory::PartnerCard(partner:, site: @site, area: @area_labels[partner.id])
     end
   end
 

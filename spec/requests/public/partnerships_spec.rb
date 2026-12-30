@@ -9,6 +9,22 @@ RSpec.describe "Public Partnerships", type: :request do
     end
   end
 
+  describe "on a local site" do
+    let(:site) { create(:site, slug: "local-site") }
+
+    it "301-redirects the index to the directory, keeping the search" do
+      get partnerships_url(host: "#{site.slug}.lvh.me", params: { q: "Test" })
+      expect(response).to redirect_to("https://placecal.org/partnerships?q=Test")
+      expect(response).to have_http_status(:moved_permanently)
+    end
+
+    it "301-redirects a partnership page to the directory" do
+      get partnership_url(partnerships.first, host: "#{site.slug}.lvh.me")
+      expect(response).to redirect_to("https://placecal.org/partnerships/#{partnerships.first.slug}")
+      expect(response).to have_http_status(:moved_permanently)
+    end
+  end
+
   describe "GET /partnerships (directory)" do
     it "returns successful response" do
       get partnerships_url(host: "lvh.me")
@@ -30,6 +46,18 @@ RSpec.describe "Public Partnerships", type: :request do
     it "shows hero with i18n title" do
       get partnerships_url(host: "lvh.me")
       expect(response.body).to include(I18n.t("directory.partnerships.index.hero_title"))
+    end
+
+    it "shows each partnership's place name on its card" do
+      partnerships.first.update!(place_name: "Hulme")
+      get partnerships_url(host: "lvh.me")
+      expect(response.body).to include("Hulme")
+    end
+
+    it "leaves the area out of a card when the place name is blank" do
+      partnerships.first.sites_neighbourhoods.create!(neighbourhood: create(:neighbourhood, name: "Wardshire"))
+      get partnerships_url(host: "lvh.me")
+      expect(response.body).not_to include("Wardshire")
     end
 
     context "with search query" do
@@ -56,6 +84,12 @@ RSpec.describe "Public Partnerships", type: :request do
       expect(response).to be_successful
     end
 
+    it "404s for an unpublished partnership" do
+      unpublished = create(:site, slug: "unpublished-draft", is_published: false)
+      get partnership_url(unpublished, host: "lvh.me")
+      expect(response).to have_http_status(:not_found)
+    end
+
     it "displays partnership name" do
       get partnership_url(partnership, host: "lvh.me")
       expect(response.body).to include(partnership.name)
@@ -69,13 +103,44 @@ RSpec.describe "Public Partnerships", type: :request do
 
     it "shows visit button" do
       get partnership_url(partnership, host: "lvh.me")
-      expect(response.body).to include("#{partnership.slug}.placecal.org")
+      expect(response.body).to include(%(href="https://#{partnership.slug}.placecal.org"))
+    end
+
+    it "sends the visit button to an external domain but keeps PlaceCal's pages for see-all links" do
+      partnership.update!(domain: "fruitsaladevents.co.uk")
+      get partnership_url(partnership, host: "lvh.me")
+      expect(response.body).to include('href="https://fruitsaladevents.co.uk"')
+      expect(response.body).to include(%(href="https://#{partnership.slug}.placecal.org/partners"))
+      expect(response.body).not_to include("https://fruitsaladevents.co.uk/partners")
     end
 
     it "shows get involved card" do
       get partnership_url(partnership, host: "lvh.me")
       expect(response.body).to include(I18n.t("directory.partnerships.show.get_involved"))
       expect(response.body).to include(I18n.t("directory.partnerships.show.contact_coordinator"))
+    end
+
+    context "with a place name" do
+      before { partnership.update!(place_name: "Hulme") }
+
+      it "names the area in the stat chips and the get involved card" do
+        get partnership_url(partnership, host: "lvh.me")
+        page = Capybara.string(response.body)
+        expect(page).to have_text("Hulme", minimum: 2)
+        expect(response.body).to include(I18n.t("directory.partnerships.show.cta_text", area: I18n.t("directory.partnerships.show.cta_area", name: "Hulme")))
+      end
+    end
+
+    context "with a blank place name" do
+      before do
+        partnership.sites_neighbourhoods.create!(neighbourhood: create(:neighbourhood, name: "Wardshire"))
+      end
+
+      it "leaves the area out rather than naming a neighbourhood" do
+        get partnership_url(partnership, host: "lvh.me")
+        expect(response.body).not_to include("Wardshire")
+        expect(response.body).to include(I18n.t("directory.partnerships.show.cta_text", area: ""))
+      end
     end
 
     context "with partners in neighbourhood" do
@@ -104,7 +169,7 @@ RSpec.describe "Public Partnerships", type: :request do
         12.times do |i|
           create(:event,
                  dtstart: (i + 1).days.from_now,
-                 calendar: calendar,
+                 calendar:,
                  organiser: partner)
         end
       end

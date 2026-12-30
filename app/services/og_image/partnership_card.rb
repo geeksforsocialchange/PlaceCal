@@ -3,6 +3,8 @@
 module OgImage
   # A partnership is a curated PlaceCal site, shown in the directory.
   class PartnershipCard < BaseCard
+    include SiteHero
+
     def initialize(site)
       super()
       @site = site
@@ -11,16 +13,6 @@ module OgImage
     private
 
     attr_reader :site
-
-    def hero_path
-      path = site.hero_image&.opengraph&.path
-      path if path.present? && File.exist?(path)
-    end
-
-    # PlaceCal-native card: the bare logo rather than a "Powered by" lockup.
-    def hero_lockup
-      svg_asset('logo-header.svg', height: 32, opacity: 0.85)
-    end
 
     def label
       t('labels.partnership')
@@ -36,7 +28,7 @@ module OgImage
 
     def rows
       [
-        [:map, site.primary_neighbourhood&.name],
+        [:map, site.place_name],
         [:users, partners_text],
         [:calendar, events_text]
       ]
@@ -49,12 +41,12 @@ module OgImage
     end
 
     def events_text
-      count = EventsQuery.new(site: site).scope
+      count = EventsQuery.new(site:).scope
                          .where(dtstart: Time.zone.today..30.days.from_now)
                          .count
       return nil if count.zero?
 
-      t('events_this_month', count: count)
+      t('events_this_month', count:)
     end
   end
 end

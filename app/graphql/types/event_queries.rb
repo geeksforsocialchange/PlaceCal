@@ -2,10 +2,12 @@
 
 module Types
   module EventQueries
+    EVENTS_BY_FILTER_LIMIT = 1000
+
     def self.included(klass)
       klass.field :event, EventType do
         description 'Retrieve one event based on specific ID'
-        argument :id, ID
+        argument :id, ID, description: 'The ID of the event'
       end
 
       klass.field :event_connection, Types::EventType.connection_type do
@@ -14,11 +16,13 @@ module Types
 
       klass.field :events_by_filter, [Types::EventType] do
         description \
-          'Find events with various filter parameters. By default `eventsByFilter` will show all events from the current time.'
+          'Find events with various filter parameters. By default `eventsByFilter` shows events from the start of today. ' \
+          "Returns at most #{EVENTS_BY_FILTER_LIMIT} events, soonest first: narrow the dates or filters to see the rest."
 
         argument :from_date, String,
                  required: false,
-                 description: 'Time to start filter from. Format like "YYYY-MM-DD HH:MM". Defaults to current time'
+                 description: 'Time to start filter from. Format like "YYYY-MM-DD HH:MM". Defaults to current time. ' \
+                              'Can be at most a year before today'
 
         argument :to_date, String,
                  required: false,
@@ -31,63 +35,48 @@ module Types
         argument :tag_id, Integer,
                  required: false,
                  description: 'Will only show events whose partners have this tag'
+
+        argument :postcode, String,
+                 required: false,
+                 description: 'A UK postcode, e.g. "M15 5FS". Shows events in its ward, or by organisers based or working there when the event has no address.'
+
+        argument :place, String,
+                 required: false,
+                 description: 'A UK place name: ward, district, county or region, e.g. "Hulme" or "Manchester". ' \
+                              'Add the wider area after a comma where names repeat, e.g. "Castle, Cambridge". Matches events like `postcode`.'
+
+        argument :query, String,
+                 required: false,
+                 description: 'Text to find in event titles and descriptions, case-insensitive, e.g. "yoga".'
+
+        argument :category, String,
+                 required: false,
+                 description: 'A category name, e.g. "Health & Wellbeing".'
       end
     end
 
+    # A hidden organiser's event gets the same error as a missing id, without the scope's SQL in the message
     def event(id:)
-      Event.find(id)
+      Event.with_visible_organiser.find_by(id:) ||
+        raise(ActiveRecord::RecordNotFound.new("Couldn't find Event with 'id'=#{id.inspect}", Event.name, 'id', id))
     end
 
     def event_connection(*)
-      Event.sort_by_time.all
+      Event.with_visible_organiser.sort_by_time
     end
 
     def events_by_filter(**args)
-      query = Event.sort_by_time
-      from_date = DateTime.now.beginning_of_day
+      from_date = args[:from_date].present? ? parse_filter_time(args[:from_date], 'fromDate') : Time.current.beginning_of_day
+      raise GraphQL::ExecutionError, 'fromDate is more than a year before today' if from_date < 1.year.ago.beginning_of_day
 
-      if args[:from_date].present?
-        if args[:from_date] =~ /^\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/
-          from_date = DateTime.new(
-            Regexp.last_match(1).to_i, # year
-            Regexp.last_match(2).to_i, # month
-            Regexp.last_match(3).to_i, # day
-            Regexp.last_match(4).to_i, # hour
-            Regexp.last_match(5).to_i, # minute
-            0 # seconds
-          )
-        else
-          raise GraphQL::ExecutionError, "fromDate not in 'YYYY-MM-DD HH:MM' format"
-        end
-      end
+      to_date = parse_filter_time(args[:to_date], 'toDate') if args[:to_date].present?
+      raise GraphQL::ExecutionError, 'toDate is before fromDate' if to_date && to_date <= from_date
 
-      query = query.where(dtstart: from_date..)
-
-      if args[:to_date].present?
-        if args[:to_date] =~ /^\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/
-          to_date = DateTime.new(
-            Regexp.last_match(1).to_i, # year
-            Regexp.last_match(2).to_i, # month
-            Regexp.last_match(3).to_i, # day
-            Regexp.last_match(4).to_i, # hour
-            Regexp.last_match(5).to_i, # minute
-            0       # seconds
-          )
-
-          raise GraphQL::ExecutionError, 'toDate is before fromDate' if to_date <= from_date
-
-        else
-          raise GraphQL::ExecutionError, "toDate not in 'YYYY-MM-DD HH:MM' format"
-        end
-
-        query = query.where(dtstart: ...to_date)
-      end
+      query = EventSearch.new(from: from_date, to: to_date, **args.slice(:postcode, :place, :query, :category)).call
 
       if args[:neighbourhood_id].present?
         neighbourhood = Neighbourhood.where(id: args[:neighbourhood_id]).first
-        if neighbourhood.nil?
-          raise GraphQL::ExecutionError, "Could not find neighbourhood with that ID (#{args[:neighbourhood_id]})"
-        end
+        raise GraphQL::ExecutionError, "Could not find neighbourhood with that ID (#{args[:neighbourhood_id]})" if neighbourhood.nil?
 
         query = query.for_neighbourhoods(neighbourhood.subtree)
       end
@@ -99,7 +88,18 @@ module Types
         query = query.with_tags([tag])
       end
 
-      query.all
+      query.limit(EVENTS_BY_FILTER_LIMIT)
+    rescue EventSearch::Error => e
+      raise GraphQL::ExecutionError, e.message
+    end
+
+    private
+
+    def parse_filter_time(value, name)
+      match = value.match(/^\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/)
+      raise GraphQL::ExecutionError, "#{name} not in 'YYYY-MM-DD HH:MM' format" unless match
+
+      DateTime.new(*match.captures.map(&:to_i), 0)
     end
   end
 end

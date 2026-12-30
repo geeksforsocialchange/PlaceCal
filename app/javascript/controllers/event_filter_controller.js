@@ -29,7 +29,11 @@ export default class extends Controller {
 
 	toggleDropdownHidden(dropdown, hidden) {
 		if (!dropdown) return;
-		dropdown.classList.toggle("filters__dropdown--hidden", hidden);
+		const closed = hidden ?? dropdown.dataset.state !== "closed";
+		dropdown.dataset.state = closed ? "closed" : "open";
+		this.element
+			.querySelector(`[aria-controls="${dropdown.id}"]`)
+			?.setAttribute("aria-expanded", String(!closed));
 	}
 
 	updateLabel() {

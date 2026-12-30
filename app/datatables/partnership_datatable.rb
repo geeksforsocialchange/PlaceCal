@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# rubocop:disable Metrics/ClassLength, Metrics/AbcSize, Rails/OutputSafety
 class PartnershipDatatable < Datatable
   def view_columns
     @view_columns ||= {
@@ -83,7 +82,7 @@ class PartnershipDatatable < Datatable
   end
 
   def render_name_cell(record)
-    <<~HTML.html_safe
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <div class="flex flex-col">
         <a href="#{edit_admin_partnership_path(record)}" class="font-medium text-gray-900 hover:text-orange-600">
           #{ERB::Util.html_escape(record.name)}
@@ -99,7 +98,7 @@ class PartnershipDatatable < Datatable
     truncated = record.description.truncate(50)
     tooltip = ERB::Util.html_escape(record.description)
 
-    <<~HTML.html_safe
+    <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <span class="text-gray-600 text-sm" title="#{tooltip}">
         #{ERB::Util.html_escape(truncated)}
       </span>
@@ -108,17 +107,9 @@ class PartnershipDatatable < Datatable
 
   def render_system_tag_cell(record)
     if record.system_tag?
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-amber-700" title="System tag">
-          #{icon(:lock)}
-        </span>
-      HTML
+      render_indicator(:system, 'System tag', icon(:lock))
     else
-      <<~HTML.html_safe
-        <span class="inline-flex items-center text-gray-300" title="User-created">
-          #{icon(:unlock)}
-        </span>
-      HTML
+      render_indicator(:custom, 'User-created', icon(:unlock))
     end
   end
 
@@ -126,11 +117,7 @@ class PartnershipDatatable < Datatable
     admins = record.users
     count = admins.size
 
-    return <<~HTML.html_safe if count.zero?
-      <span class="inline-flex items-center text-gray-500" title="No admins">
-        #{icon(:x)}
-      </span>
-    HTML
+    return render_indicator(:none, 'No admins', icon(:x)) if count.zero?
 
     links = admins.first(2).map do |user|
       name = [user.first_name, user.last_name].compact.join(' ')
@@ -139,12 +126,12 @@ class PartnershipDatatable < Datatable
     end
 
     if count <= 2
-      <<~HTML.html_safe
+      <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
         <span class="text-sm">#{links.join(', ')}</span>
       HTML
     else
       remaining = count - 2
-      <<~HTML.html_safe
+      <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
         <span class="text-sm">
           #{links.join(', ')}
           <a href="#{edit_admin_partnership_path(record)}" class="text-gray-500 hover:text-orange-600">
@@ -155,4 +142,3 @@ class PartnershipDatatable < Datatable
     end
   end
 end
-# rubocop:enable Metrics/ClassLength, Metrics/AbcSize, Rails/OutputSafety

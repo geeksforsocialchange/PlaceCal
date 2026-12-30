@@ -1,5 +1,58 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: partners
+#
+#  id                      :bigint           not null, primary key
+#  accessibility_info      :text
+#  accessibility_info_html :string
+#  admin_email             :string
+#  admin_name              :string
+#  booking_info            :text
+#  calendar_email          :string
+#  calendar_name           :string
+#  calendar_phone          :string
+#  can_be_assigned_events  :boolean          default(TRUE), not null
+#  description             :text
+#  description_html        :string
+#  hidden                  :boolean          default(FALSE), not null
+#  hidden_reason           :text
+#  hidden_reason_html      :string
+#  image                   :string
+#  is_a_place              :boolean          default(FALSE), not null
+#  name                    :string           not null
+#  opening_times           :jsonb
+#  partner_email           :string
+#  partner_name            :string
+#  partner_phone           :string
+#  public_email            :string
+#  public_name             :string
+#  public_phone            :string
+#  slug                    :string
+#  social_links            :jsonb            not null
+#  summary                 :string
+#  summary_html            :string
+#  url                     :string
+#  created_at              :datetime         not null
+#  updated_at              :datetime         not null
+#  address_id              :bigint
+#  hidden_blame_id         :integer
+#  parent_id               :bigint
+#
+# Indexes
+#
+#  index_partners_hidden         (hidden)
+#  index_partners_lower_name_    (lower((name)::text)) UNIQUE
+#  index_partners_on_address_id  (address_id)
+#  index_partners_on_parent_id   (parent_id)
+#  index_partners_on_slug        (slug) UNIQUE
+#
+# Foreign Keys
+#
+#  fk_rails_...  (address_id => addresses.id)
+#  fk_rails_...  (parent_id => partners.id)
+#
 require "rails_helper"
 
 RSpec.describe Partner, type: :model do
@@ -16,6 +69,12 @@ RSpec.describe Partner, type: :model do
     it { is_expected.to have_many(:service_areas).dependent(:destroy) }
     it { is_expected.to have_many(:article_partners).dependent(:destroy) }
     it { is_expected.to have_many(:articles).through(:article_partners) }
+  end
+
+  describe "defaults" do
+    it "enables event matching by default" do
+      expect(described_class.new.can_be_assigned_events).to be true
+    end
   end
 
   describe "validations" do
@@ -90,53 +149,55 @@ RSpec.describe Partner, type: :model do
       end
     end
 
-    describe "twitter_handle" do
+    describe "social_links" do
       let(:partner) { build(:partner) }
 
-      it "accepts valid handle with @" do
-        partner.twitter_handle = "@asdf"
+      it "accepts web addresses on any site" do
+        partner.social_links = ["https://bsky.app/profile/a.bsky.social", "https://social.coop/@a", "http://example.org/a"]
         partner.valid?
-        expect(partner.errors[:twitter_handle]).to be_empty
+        expect(partner.errors[:social_links]).to be_empty
       end
 
-      it "accepts valid handle without @" do
-        partner.twitter_handle = "asdf"
-        partner.valid?
-        expect(partner.errors[:twitter_handle]).to be_empty
+      it "strips whitespace, drops blanks and duplicates, and keeps the partner's order" do
+        partner.social_links = ["  https://x.com/a ", "", nil, "https://bsky.app/profile/a", "https://x.com/a"]
+        expect(partner.social_links).to eq(["https://x.com/a", "https://bsky.app/profile/a"])
       end
 
-      it "rejects full URL" do
-        partner.twitter_handle = "https://twitter.com/asdf"
+      it "adds https:// to an address typed without a scheme" do
+        partner.social_links = ["bsky.app/profile/a", "http://example.org/a"]
+        expect(partner.social_links).to eq(["https://bsky.app/profile/a", "http://example.org/a"])
+        expect(partner).to be_valid
+      end
+
+      it "rejects an address that isn't an http(s) link with a host" do
+        partner.social_links = ["https://x.com/a", "not a link", "ftp://example.org", "https://"]
         expect(partner).not_to be_valid
-        expect(partner.errors[:twitter_handle]).to be_present
+        expect(partner.errors[:social_links].size).to eq(3)
+        expect(partner.errors.full_messages.join).to include("not a link")
       end
 
-      it "rejects invalid characters" do
-        partner.twitter_handle = "asd£$%dsa"
+      it "allows at most #{Partner::MAX_SOCIAL_LINKS} links" do
+        partner.social_links = Array.new(Partner::MAX_SOCIAL_LINKS) { "https://example.org/#{it}" }
+        expect(partner).to be_valid
+
+        partner.social_links += ["https://example.org/one-too-many"]
         expect(partner).not_to be_valid
-        expect(partner.errors[:twitter_handle]).to be_present
+        expect(partner.errors[:social_links]).to include("can have at most #{Partner::MAX_SOCIAL_LINKS} links")
+      end
+
+      it "saves a real JSON array that defaults to empty" do
+        partner = create(:partner, social_links: ["https://x.com/a"])
+        expect(partner.reload.social_links).to eq(["https://x.com/a"])
+        expect(described_class.where(id: partner).pick(Arel.sql("jsonb_typeof(social_links)"))).to eq("array")
+        expect(described_class.new.social_links).to eq([])
       end
     end
 
-    describe "facebook_link" do
-      let(:partner) { build(:partner) }
-
-      it "accepts valid page name" do
-        partner.facebook_link = "GroupName"
-        partner.valid?
-        expect(partner.errors[:facebook_link]).to be_empty
-      end
-
-      it "rejects full URL" do
-        partner.facebook_link = "https://facebook.com/group-name"
-        expect(partner).not_to be_valid
-        expect(partner.errors[:facebook_link]).to be_present
-      end
-
-      it "rejects hyphenated names" do
-        partner.facebook_link = "Group-Name"
-        expect(partner).not_to be_valid
-        expect(partner.errors[:facebook_link]).to be_present
+    describe "#social_link_for" do
+      it "returns the first link on that platform" do
+        partner = build(:partner, social_links: ["https://bsky.app/profile/a", "https://twitter.com/old", "https://x.com/new"])
+        expect(partner.social_link_for(:x)).to eq("https://twitter.com/old")
+        expect(partner.social_link_for(:instagram)).to be_nil
       end
     end
 
@@ -149,6 +210,44 @@ RSpec.describe Partner, type: :model do
         expect(partner).not_to be_valid
         expect(partner.errors[:base]).to include("Partners must have at least one of service area or address")
       end
+    end
+  end
+
+  describe "service_areas nested attributes" do
+    let(:ward) { create(:riverside_ward) }
+
+    it "rejects rows with a blank neighbourhood_id" do
+      # The real form submits _destroy: "false" for every kept row — the
+      # reject_if must treat that as "not marked for destruction", not as
+      # a present value
+      partner = build(:partner, service_areas_attributes: [
+                        { neighbourhood_id: ward.id, _destroy: "false" },
+                        { neighbourhood_id: "", _destroy: "false" }
+                      ])
+      expect(partner.service_areas.size).to eq(1)
+      expect(partner).to be_valid
+    end
+
+    # Regression test for issue #3356: an untouched "New Service Area" picker row
+    # submits a blank neighbourhood_id, which used to build an invalid ServiceArea
+    # and also fail check_neighbourhood_access for non-root admins
+    it "lets a neighbourhood admin create a partner despite a leftover blank row" do
+      admin = create(:neighbourhood_admin, neighbourhood: ward)
+      partner = build(:partner, address: nil, accessed_by_user: admin,
+                                service_areas_attributes: [
+                                  { neighbourhood_id: ward.id, _destroy: "false" },
+                                  { neighbourhood_id: "", _destroy: "false" }
+                                ])
+      expect(partner).to be_valid
+    end
+
+    it "still removes existing service areas via _destroy" do
+      partner = create(:mobile_partner, service_area_wards: [ward])
+      sa = partner.service_areas.reload.first
+      partner.update!(service_areas_attributes: [
+                        { id: sa.id, neighbourhood_id: ward.id, _destroy: "1" }
+                      ])
+      expect(partner.reload.service_areas).to be_empty
     end
   end
 
@@ -278,14 +377,14 @@ RSpec.describe Partner, type: :model do
         { opens: "09:00", closes: "17:00" }
       ].to_json
 
-      partner = described_class.new(opening_times: opening_times)
+      partner = described_class.new(opening_times:)
       found = JSON.parse(partner.opening_times_data)
       expect(found.length).to eq(2)
     end
 
     describe "validation" do
       def spec(day, opens, closes)
-        { dayOfWeek: "http://schema.org/#{day}", opens: opens, closes: closes }
+        { dayOfWeek: "http://schema.org/#{day}", opens:, closes: }
       end
 
       it "is valid with non-overlapping times across different days" do
@@ -337,6 +436,47 @@ RSpec.describe Partner, type: :model do
           .to include(I18n.t("activerecord.errors.models.partner.attributes.opening_times.overlapping"))
       end
 
+      it "accepts http and https schema.org day URLs" do
+        partner = build(:partner, opening_times: [
+          { dayOfWeek: "http://schema.org/Monday", opens: "09:00", closes: "17:00" },
+          { dayOfWeek: "https://schema.org/Tuesday", opens: "09:00", closes: "17:00" }
+        ].to_json)
+
+        expect(partner).to be_valid
+      end
+
+      it "is invalid when a day is not a schema.org day URL" do
+        ["Monday", "http://schema.org/Funday", '<b id="probe">Mon', nil].each do |day|
+          partner = build(:partner, opening_times: [{ dayOfWeek: day, opens: "09:00", closes: "17:00" }].to_json)
+
+          expect(partner).not_to be_valid
+          expect(partner.errors[:opening_times])
+            .to include(I18n.t("activerecord.errors.models.partner.attributes.opening_times.invalid_day"))
+        end
+      end
+
+      it "keeps a stored legacy day valid when the opening times are reformatted or reordered" do
+        partner = create(:partner)
+        stored = [{ dayOfWeek: "Monday", opens: "09:00", closes: "17:00" },
+                  { dayOfWeek: "http://schema.org/Tuesday", opens: "09:00", closes: "17:00" }].to_json
+        partner.update_columns(opening_times: stored) # rubocop:disable Rails/SkipsModelValidations -- simulates a legacy stored value
+
+        resaved = JSON.pretty_generate(JSON.parse(stored).reverse)
+        expect(partner.reload.update(opening_times: resaved)).to be(true)
+      end
+
+      it "rejects a new bad day alongside a stored legacy day" do
+        partner = create(:partner)
+        stored = [{ dayOfWeek: "Monday", opens: "09:00", closes: "17:00" }].to_json
+        partner.update_columns(opening_times: stored) # rubocop:disable Rails/SkipsModelValidations -- simulates a legacy stored value
+
+        updated = [{ dayOfWeek: "Monday", opens: "09:00", closes: "17:00" },
+                   { dayOfWeek: "Funday", opens: "09:00", closes: "17:00" }].to_json
+        expect(partner.reload.update(opening_times: updated)).to be(false)
+        expect(partner.errors[:opening_times])
+          .to include(I18n.t("activerecord.errors.models.partner.attributes.opening_times.invalid_day"))
+      end
+
       it "allows identical times on different days without flagging overlap" do
         partner = build(:partner, opening_times: [
           spec("Monday", "09:00", "17:00"),
@@ -357,6 +497,18 @@ RSpec.describe Partner, type: :model do
         expect(described_class.visible).to include(visible)
         expect(described_class.visible).not_to include(hidden)
       end
+    end
+  end
+
+  describe ".matching_venue_for" do
+    it "matches a venue by name and postcode, but not once it is hidden" do
+      venue = create(:partner, name: "Community Hall", can_be_assigned_events: true)
+      event_address = build(:address, street_address: "Community Hall", postcode: venue.address.postcode)
+
+      expect(described_class.matching_venue_for(event_address)).to eq(venue)
+
+      venue.update!(hidden: true, hidden_reason: "Test", hidden_blame_id: 1)
+      expect(described_class.matching_venue_for(event_address)).to be_nil
     end
   end
 
@@ -395,6 +547,63 @@ RSpec.describe Partner, type: :model do
 
     it "returns ward name at ward level" do
       expect(partner.neighbourhood_name_for_site("ward")).to eq("Riverside")
+    end
+  end
+
+  describe "#contactable?" do
+    it "is true when any public contact method is present" do
+      expect(build(:partner, public_email: "hi@example.org").contactable?).to be true
+    end
+
+    it "is false when every public contact method is blank" do
+      partner = build(:partner,
+                      public_email: nil, public_phone: nil, url: nil, social_links: [])
+      expect(partner.contactable?).to be false
+    end
+
+    it "is true when the partner only has a social link" do
+      partner = build(:partner, public_email: nil, public_phone: nil, url: nil, social_links: ["https://x.com/a"])
+      expect(partner.contactable?).to be true
+    end
+  end
+
+  describe "#destroy" do
+    let(:venue) { create(:partner) }
+    let(:other_organiser) { create(:partner) }
+
+    it "is blocked while another organiser's calendar needs it as its default place" do
+      create(:calendar, name: "Weekly sessions", organiser: other_organiser, place: venue, strategy: "place")
+
+      expect(venue.destroy).to be(false)
+      expect(venue.errors.full_messages.to_sentence).to include("Weekly sessions (#{other_organiser.name})")
+      expect(described_class.exists?(venue.id)).to be(true)
+    end
+
+    it "clears the place on other organisers' calendars and events that don't need it" do
+      calendar = create(:calendar, organiser: other_organiser, place: venue, strategy: "event")
+      event = create(:event, organiser: other_organiser, calendar:, place: venue)
+
+      expect(venue.destroy).to be_truthy
+      expect(calendar.reload.place).to be_nil
+      expect(event.reload.place).to be_nil
+    end
+
+    it "keeps an address that another organiser's event still uses" do
+      calendar = create(:calendar, organiser: other_organiser, strategy: "event")
+      event = create(:event, organiser: other_organiser, calendar:, place: venue, address: venue.address)
+
+      expect(venue.destroy).to be_truthy
+      expect(event.reload.address).to be_present
+    end
+
+    it "deletes a partner whose own calendar uses it as its default place" do
+      calendar = create(:calendar, organiser: venue, place: venue, strategy: "place")
+      create(:event, organiser: venue, calendar:, place: venue, address: venue.address)
+      address_id = venue.address_id
+
+      expect(venue.destroy).to be_truthy
+      expect(Calendar.exists?(calendar.id)).to be(false)
+      expect(Address.exists?(address_id)).to be(false)
     end
   end
 end

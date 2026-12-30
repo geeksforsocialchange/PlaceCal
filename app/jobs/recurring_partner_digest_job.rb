@@ -1,36 +1,17 @@
 # frozen_string_literal: true
 
-# Self-rescheduling scheduler for the partner digest (#3256 phase 2). Runs
-# daily but the send interval is enforced per-user, not per-run: each pass
-# enqueues one staggered PartnerDigestDeliveryJob for every user who is due
-# (administers >= 1 partner, still subscribed, last sent more than the
-# interval ago). No inline sending.
-#
-# PAUSE SWITCH: sending is off unless PARTNER_DIGEST_ENABLED=true, so a
-# deploy can't trigger the first send before the launch runbook gates in
-# doc/adr/0015-email-subscription-and-consent-architecture.md are met.
-# To stop a send in progress: unset the variable and delete queued
-# PartnerDigestDeliveryJob rows from delayed_jobs.
-#
-# Seeded on boot by config/initializers/recurring_jobs.rb
+# Queues a digest for each partner admin who is due one, daily (config/recurring.yml).
+# Pause switch: nothing is queued or sent unless PARTNER_DIGEST_ENABLED=true (ADR 0015).
 class RecurringPartnerDigestJob < ApplicationJob
-  include SelfRescheduling
-
-  INTERVAL = 1.day
   STAGGER = 30.seconds
 
   def perform
-    run do
-      Appsignal::CheckIn.cron('partner_digest') do
-        next unless self.class.enabled?
+    Appsignal::CheckIn.cron('partner_digest') do
+      next unless self.class.enabled?
 
-        # The cap makes the daily scheduler self-batching: a backlog (the
-        # first send, or a quarter boundary) drains over several days,
-        # protecting deliverability per the launch runbook. Anyone not
-        # reached today is still due tomorrow.
-        due_users.first(self.class.daily_send_cap).each_with_index do |user, index|
-          PartnerDigestDeliveryJob.set(wait: index * STAGGER).perform_later(user)
-        end
+      # Anyone over the cap is still due tomorrow, so a backlog drains over several days
+      due_users.first(self.class.daily_send_cap).each_with_index do |user, index|
+        PartnerDigestDeliveryJob.set(wait: index * STAGGER).perform_later(user)
       end
     end
   end
@@ -49,17 +30,16 @@ class RecurringPartnerDigestJob < ApplicationJob
     ENV.fetch('PARTNER_DIGEST_DAILY_CAP', '50').to_i
   end
 
-  private
-
-  # The subscription check here is queue hygiene (don't enqueue jobs that
-  # would be suppressed); EmailListGuard remains the enforcement backstop.
-  def due_users
-    cutoff = self.class.send_interval.ago
-
-    due = User.joins(:partners)
-              .where(partner_digest_last_sent_at: [nil, ..cutoff])
-              .distinct
+  # Visible partners only: someone with nothing to show is never sent or stamped, so would hold a place in the cap forever
+  # @return [Array<User>] longest-waiting first
+  def self.due_users
+    due = User.where(id: User.joins(:partners).merge(Partner.visible).select(:id))
+              .where(partner_digest_last_sent_at: [nil, ..send_interval.ago])
+              .order(User.arel_table[:partner_digest_last_sent_at].asc.nulls_first, :id)
 
     EmailSubscription.subscribed_users(due, :partner_digest)
   end
+
+  delegate :due_users, to: :class
+  private :due_users
 end

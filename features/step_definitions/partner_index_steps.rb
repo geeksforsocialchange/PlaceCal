@@ -8,7 +8,7 @@
 # ===========================================
 
 Given("there is a partner called {string} with a calendar") do |name|
-  partner = create(:partner, name: name)
+  partner = create(:partner, name:)
   create(:calendar, organiser: partner, name: "#{name} Calendar")
 end
 
@@ -55,11 +55,11 @@ Then("I should not see {string} in the partner table") do |content|
 end
 
 Then("I should see a calendar connected indicator for {string}") do |partner_name|
-  step "I should see a green check indicator for \"#{partner_name}\""
+  step "I should see an ok status for \"#{partner_name}\""
 end
 
 Then("I should see an admin indicator for {string}") do |partner_name|
-  step "I should see a green check indicator for \"#{partner_name}\""
+  step "I should see an ok status for \"#{partner_name}\""
 end
 
 # ===========================================

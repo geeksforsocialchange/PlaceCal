@@ -1,5 +1,58 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: partners
+#
+#  id                      :bigint           not null, primary key
+#  accessibility_info      :text
+#  accessibility_info_html :string
+#  admin_email             :string
+#  admin_name              :string
+#  booking_info            :text
+#  calendar_email          :string
+#  calendar_name           :string
+#  calendar_phone          :string
+#  can_be_assigned_events  :boolean          default(TRUE), not null
+#  description             :text
+#  description_html        :string
+#  hidden                  :boolean          default(FALSE), not null
+#  hidden_reason           :text
+#  hidden_reason_html      :string
+#  image                   :string
+#  is_a_place              :boolean          default(FALSE), not null
+#  name                    :string           not null
+#  opening_times           :jsonb
+#  partner_email           :string
+#  partner_name            :string
+#  partner_phone           :string
+#  public_email            :string
+#  public_name             :string
+#  public_phone            :string
+#  slug                    :string
+#  social_links            :jsonb            not null
+#  summary                 :string
+#  summary_html            :string
+#  url                     :string
+#  created_at              :datetime         not null
+#  updated_at              :datetime         not null
+#  address_id              :bigint
+#  hidden_blame_id         :integer
+#  parent_id               :bigint
+#
+# Indexes
+#
+#  index_partners_hidden         (hidden)
+#  index_partners_lower_name_    (lower((name)::text)) UNIQUE
+#  index_partners_on_address_id  (address_id)
+#  index_partners_on_parent_id   (parent_id)
+#  index_partners_on_slug        (slug) UNIQUE
+#
+# Foreign Keys
+#
+#  fk_rails_...  (address_id => addresses.id)
+#  fk_rails_...  (parent_id => partners.id)
+#
 require_relative "../../lib/normal_island"
 
 FactoryBot.define do
@@ -17,9 +70,7 @@ FactoryBot.define do
       name { NormalIsland::PARTNERS[:riverside_community_hub][:name] }
       summary { NormalIsland::PARTNERS[:riverside_community_hub][:summary] }
       # with contact details for spec/components/contact_details_component_spec.rb
-      twitter_handle { "rchtwit" }
-      instagram_handle { "rchinsta" }
-      facebook_link { "rchfb" }
+      social_links { ["https://www.facebook.com/rchfb", "https://bsky.app/profile/rch.bsky.social", "https://www.instagram.com/rchinsta/"] }
       association :address, factory: :riverside_address
     end
 
@@ -67,7 +118,7 @@ FactoryBot.define do
 
       after(:create) do |partner, evaluator|
         evaluator.service_area_wards.each do |ward|
-          create(:service_area, partner: partner, neighbourhood: ward)
+          create(:service_area, partner:, neighbourhood: ward)
         end
       end
     end
@@ -79,7 +130,7 @@ FactoryBot.define do
       association :address, factory: :riverside_address
 
       after(:create) do |partner|
-        create(:service_area, partner: partner, neighbourhood: create(:neighbourhood))
+        create(:service_area, partner:, neighbourhood: create(:neighbourhood))
       end
     end
   end

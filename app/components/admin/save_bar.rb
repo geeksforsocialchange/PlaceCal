@@ -11,7 +11,6 @@ class Components::Admin::SaveBar < Components::Admin::Base
   prop :wizard_controller, _Nilable(String), default: nil
   prop :submit_label, _Nilable(String), default: nil
   prop :submit_icon, Symbol, default: :check
-  prop :continue_text_target, _Boolean, default: false
 
   def after_initialize
     @button_blocks = []
@@ -45,7 +44,7 @@ class Components::Admin::SaveBar < Components::Admin::Base
   def stimulus_data_attributes
     return {} unless @multi_step
 
-    attrs = { controller: 'save-bar' }
+    attrs = { controller: 'save-bar', 'save-bar-confirm-tab-switch-value': t('admin.save_bar.confirm_tab_switch') }
     attrs['save-bar-tab-name-value'] = @tab_name if @tab_name
     attrs['save-bar-settings-hash-value'] = @settings_hash if @settings_hash
     attrs['save-bar-preview-hash-value'] = @preview_hash if @preview_hash
@@ -74,8 +73,7 @@ class Components::Admin::SaveBar < Components::Admin::Base
           class: 'btn bg-placecal-orange hover:bg-orange-600 text-white border-placecal-orange gap-2',
           data: wizard_target('continueButton').merge(wizard_action('click', 'nextStep'))
         ) do
-          continue_data = @continue_text_target ? wizard_target('continueButtonText') : {}
-          span(data: continue_data) { t('admin.actions.continue') }
+          span { t('admin.actions.continue') }
           icon(:chevron_right, size: '5')
         end
 

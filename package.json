@@ -3,22 +3,23 @@
 	"version": "3.0.0",
 	"private": true,
 	"dependencies": {
-		"@hotwired/turbo-rails": "8.0.23",
-		"@tailwindcss/cli": "4.3.0"
+		"@tailwindcss/cli": "4.3.5"
 	},
 	"devDependencies": {
-		"daisyui": "5.5.23",
+		"daisyui": "5.8.3",
 		"husky": "9.1.7",
 		"leaflet": "1.9.4",
-		"lint-staged": "17.0.7",
-		"prettier": "3.8.3",
-		"tom-select": "2.6.1"
+		"lint-staged": "17.7.1",
+		"playwright": "1.66.1",
+		"prettier": "3.10.3",
+		"tom-select": "2.7.0"
 	},
 	"scripts": {
-		"build": "yarn css-admin && yarn css-public",
+		"build": "yarn css-admin && yarn css-public && yarn leaflet-images",
 		"build:all": "yarn build",
 		"css-admin": "./node_modules/.bin/tailwindcss -i ./app/tailwind/admin_tailwind.css -o ./app/assets/builds/admin_tailwind.css --minify",
 		"css-public": "./node_modules/.bin/tailwindcss -i ./app/tailwind/public_tailwind.css -o ./app/assets/builds/public_tailwind.css --minify",
+		"leaflet-images": "mkdir -p app/assets/builds/images && cp node_modules/leaflet/dist/images/*.png app/assets/builds/images/",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"prepare": "husky install"
@@ -28,6 +29,6 @@
 		"{*.{rb,jbuilder,rake,ru},.simplecov,Gemfile,Rakefile}": "bundle exec rubocop --force-exclusion --autocorrect"
 	},
 	"engines": {
-		"node": "24.16.0"
+		"node": "26.15.1"
 	}
 }

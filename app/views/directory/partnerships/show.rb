@@ -3,6 +3,8 @@
 class Views::Directory::Partnerships::Show < Views::Base
   include Views::Directory::Concerns::FlattensEvents
 
+  register_value_helper :html_to_plaintext
+
   prop :partnership, ::Site
   prop :partners, _Interface(:each)
   prop :upcoming_events, _Interface(:each)
@@ -15,7 +17,9 @@ class Views::Directory::Partnerships::Show < Views::Base
     content_for(:title) { @partnership.name }
     content_for(:image) { partnership_og_image_url(@partnership) }
     content_for(:image_alt) { t('og_image.alt.partnership', name: @partnership.name) }
-    content_for(:description) { @partnership.description.presence || "#{@partnership.name} — a PlaceCal partnership bringing together community partners and events." }
+    content_for(:description) do
+      html_to_plaintext(@partnership.description_html).presence || t('directory.partnerships.show.description', name: @partnership.name)
+    end
 
     Directory::PageHero(
       title: @partnership.name,
@@ -34,7 +38,7 @@ class Views::Directory::Partnerships::Show < Views::Base
     end
 
     div(class: 'container-public py-6') do
-      div(class: 'lg:grid lg:grid-cols-[1fr_var(--width-sidebar)] lg:gap-8') do
+      div(class: 'lg:grid lg:grid-cols-sidebar lg:gap-8') do
         div do
           render_partners
           render_events
@@ -47,8 +51,7 @@ class Views::Directory::Partnerships::Show < Views::Base
   private
 
   def render_visit_button
-    a(href: @partnership.directory_url,
-      class: 'inline-flex items-center gap-2 bg-primary text-foreground font-bold rounded-full px-5 py-2 no-underline hover:brightness-110 transition-all') do
+    UI::Button(variant: :primary, href: @partnership.public_url) do
       raw(view_context.icon(:external_link, size: nil, css_class: 'w-4 h-4'))
       plain t('directory.partnerships.show.visit', url: @partnership.display_url)
     end
@@ -57,22 +60,22 @@ class Views::Directory::Partnerships::Show < Views::Base
   def render_stat_chips
     chip("#{partner_count} #{Partner.model_name.human(count: partner_count).downcase}", icon_name: :partner)
     chip(t('directory.partnerships.show.events_this_month', count: @event_count), icon_name: :event)
-    chip(@partnership.primary_neighbourhood.name, icon_name: :neighbourhood) if @partnership.primary_neighbourhood
+    chip(@partnership.place_name, icon_name: :neighbourhood) if @partnership.place_name.present?
   end
 
   def chip(text, icon_name: nil)
-    span(class: 'inline-flex items-center gap-1.5 text-sm font-bold rounded-full px-3 py-1', style: 'background: rgba(255,255,255,0.15); color: var(--color-background)') do
-      raw(view_context.icon(icon_name, size: nil, css_class: 'w-4 h-4')) if icon_name
+    UI::Pill(variant: :overlay) do
+      raw(view_context.icon(icon_name, size: nil, css_class: 'size-4')) if icon_name
       plain text
     end
   end
 
   def render_partners
-    div(class: 'pt-4 pb-8') do
-      h2(class: 'allcaps-label text-tertiary mb-4') { t('directory.partnerships.show.partners_heading') }
+    div(class: 'pt-6 pb-8') do
+      UI::Kicker(as: :h2, tone: :muted, spacing: :md) { t('directory.partnerships.show.partners_heading') }
       div(class: 'grid grid-cols-1 md:grid-cols-2 gap-x-6') do
         displayed_partners.each do |partner|
-          Directory::PartnerMini(partner: partner, event_count: @partner_event_counts[partner.id] || 0)
+          Directory::PartnerMini(partner:, event_count: @partner_event_counts[partner.id] || 0)
         end
       end
       render_see_all_button(t('directory.partnerships.show.see_all_partners', count: partner_count), "#{partnership_base_url}/partners")
@@ -82,13 +85,13 @@ class Views::Directory::Partnerships::Show < Views::Base
   def render_events
     return if flat_events.empty?
 
-    div(class: 'py-6') do
-      h2(class: 'allcaps-label text-tertiary mb-4') { t('directory.partnerships.show.upcoming_events') }
+    div(class: 'pt-8 pb-6') do
+      UI::Kicker(as: :h2, tone: :muted, spacing: :md) { t('directory.partnerships.show.upcoming_events') }
       flat_events.first(10).each do |event|
-        Directory::EventRow(event: event)
+        Directory::EventRow(event:)
       end
       Directory::OverflowToggle(items: flat_events.drop(10), label_key: 'directory.partnerships.show.show_more_events') do |event|
-        Directory::EventRow(event: event)
+        Directory::EventRow(event:)
       end
       render_see_all_button(t('directory.partnerships.show.see_all_events'), "#{partnership_base_url}/events")
     end
@@ -96,7 +99,7 @@ class Views::Directory::Partnerships::Show < Views::Base
 
   def render_see_all_button(text, href)
     div(class: 'mt-6') do
-      a(href: href, class: 'btn-dark transition-colors') do
+      UI::Button(variant: :dark, href:) do
         plain text
         raw(view_context.icon(:external_link, size: nil, css_class: 'w-4 h-4'))
       end
@@ -117,14 +120,7 @@ class Views::Directory::Partnerships::Show < Views::Base
   def render_map_card
     div(class: 'rounded-card overflow-hidden bg-home-background-3') do
       if @partner_locations.any?
-        div(
-          class: 'h-(--height-map-lg)',
-          data: {
-            controller: 'cluster-map',
-            cluster_map_markers_value: @partner_locations.to_json,
-            cluster_map_style_url_value: '/map-styles/pink.json'
-          }
-        )
+        div(class: 'h-(--height-map-lg)') { Directory::ClusterMap(locations: @partner_locations) }
       else
         div(class: 'h-(--height-map) flex items-center justify-center') do
           div(class: 'text-tertiary text-sm font-bold') { t('directory.map_coming_soon') }
@@ -138,35 +134,29 @@ class Views::Directory::Partnerships::Show < Views::Base
 
     div(class: 'rounded-card overflow-hidden') do
       div(class: 'bg-secondary px-4 py-3') do
-        div(class: 'font-serif text-lg', style: 'color: #43392f') { t('directory.partnerships.show.get_involved') }
+        div(class: 'font-serif text-lg text-foreground-dark') { t('directory.partnerships.show.get_involved') }
       end
       div(class: 'bg-home-background-3 px-4 py-3') do
-        area_name = @partnership.primary_neighbourhood&.name
+        area_name = @partnership.place_name.presence
         area = area_name ? t('directory.partnerships.show.cta_area', name: area_name) : ''
         div(class: 'text-sm text-tertiary mb-4') do
-          plain t('directory.partnerships.show.cta_text', area: area)
+          plain t('directory.partnerships.show.cta_text', area:)
         end
         if coordinator
           div(class: 'mb-4') do
             div(class: 'font-bold text-sm text-foreground') { coordinator.full_name } if coordinator.full_name.present?
-            if coordinator.email.present?
-              a(href: "mailto:#{coordinator.email}", class: 'text-sm text-foreground underline hover:decoration-primary') do
-                plain coordinator.email
-              end
-            end
+            UI::Link(href: "mailto:#{coordinator.email}", size: :sm) { coordinator.email } if coordinator.email.present?
           end
         end
         contact_href = coordinator&.email.present? ? "mailto:#{coordinator.email}" : '/get-in-touch'
-        a(href: contact_href,
-          class: 'btn-dark-outline transition-colors') do
-          plain t('directory.partnerships.show.contact_coordinator')
-        end
+        UI::Button(variant: :dark_outline, href: contact_href) { t('directory.partnerships.show.contact_coordinator') }
       end
     end
   end
 
+  # PlaceCal's own pages for the site, which an external site may not have.
   def partnership_base_url
-    @partnership.directory_url
+    @partnership.canonical_url
   end
 
   def partner_list

@@ -1,19 +1,102 @@
-:root {
-	/* app/assets/stylesheets/base/typography.scss */
-	font-size: 18px;
-	line-height: 1.5;
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
+/* Public site theme tokens.
 
-	/* allow transition between keywords (i.e. `auto`, `min-content`) and numerics
-	not in firefox yet https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/interpolate-size#browser_compatibility */
-	interpolate-size: allow-keywords;
-	/* transition discrete properties (i.e. `display`) at the start/end of transition rather than at 50% */
-	transition-behavior: allow-discrete;
+   OVERRIDE CONTRACT
+   Every themeable value (colour, font, radius, shadow) is a plain custom
+   property on `:root` below. This file and the built-in colour themes in
+   _themes.css are imported into the `tokens` cascade layer, so an extension
+   theme overrides any token with a plain unlayered `:root` rule in its own
+   stylesheet, whatever the site's data-theme. Nothing else needs changing.
+
+   The `@theme inline` block underneath only maps Tailwind's utility
+   namespaces onto those properties. Because it is `inline`, Tailwind
+   substitutes the declared value into each utility verbatim, so
+   `--color-primary: var(--color-primary)` makes `.bg-primary` compile to
+   `background-color: var(--color-primary)` and resolve at runtime rather than
+   baking in the default hex. Anything declared with a literal value in
+   `@theme inline` is NOT overridable at runtime. Breakpoints and containers
+   have to stay literal because they are used in media queries; the remaining
+   literals are fixed layout metrics (spacing step, content measures, map
+   heights) and the default transition timing, which are not part of a
+   theme's surface.
+*/
+:root {
+	--root-font-size: 18px;
+	--root-line-height: 1.5;
+
+	/* Fonts */
+
+	/* preloaded in Views::Layouts::Application#view_template */
+	--font-sans: Rawline, sans-serif;
+	--font-serif: Trocchi, Georgia, serif;
+	/* URLs and code: system fonts, so nothing extra downloads */
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--font-weight-regular: 500;
+	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
+	--font-weight-extra-bold: 800;
+
+	/* Type scale. Themes override these by name, so a name never changes meaning: add or retire, don't reuse. */
+
+	/* allcaps kickers, tiny badges, micro labels */
+	--text-2xs: 0.72rem;
+	/* neighbourhood pills */
+	--text-badge: 0.7778rem;
+	--text-badge-sm: 0.6rem;
+	/* meta text, secondary info */
+	--text-sm: 0.8rem;
+	/* button text, body-adjacent links */
+	--text-detail: 0.92rem;
+	/* base */
+	--text-base: 1rem;
+	/* lead paragraphs, emphasised body */
+	--text-md: 1.1rem;
+	/* h4 */
+	--text-lg: 1.2222rem;
+	/* h3 */
+	--text-xl: 1.3333rem;
+	/* card headings */
+	--text-card: var(--text-xl);
+	/* subheadings on marketing pages */
+	--text-subhead: 1.5rem;
+	/* h2 */
+	--text-2xl: 1.7778rem;
+	/* section headings on directory */
+	--text-section: var(--text-2xl);
+	/* stat numbers */
+	--text-stat: 2rem;
+	/* h1 */
+	--text-3xl: 2.2222rem;
+	/* directory hero, not-found and join page titles (hero-title, join-headline, text-hero); the local-site hero title is an h1 at --text-3xl */
+	--text-hero: clamp(2rem, 4vw, 2.8rem);
+	/* responsive section titles on marketing pages */
+	--text-display: clamp(1.8rem, 3.6vw, 2.5rem);
+
+	--tracking-normal: normal;
+	--tracking-badge: 0.0867rem;
+	--tracking-wide: 0.1667rem;
+	--leading-none: 1;
+	--leading-hero: 1.05;
+	--leading-tight: 1.15;
+	--leading-snug: 1.35;
+	--leading-normal: 1.5;
+	--leading-relaxed: 1.6;
+
+	/* Border radii */
+	--radius-card: 1rem;
+	--radius-sm: 0.5rem;
+	/* form controls */
+	--radius-field: 0.65rem;
+	/* custom checkbox box */
+	--radius-check: 6px;
+	/* pills: buttons, chips, badges */
+	--radius-pill: 9999px;
+
+	/* Sizes */
+	/* filter-row form controls and the buttons beside them */
+	--height-field: 42px;
 
 	/* Colours */
 
-	/* app/assets/stylesheets/variables/colours.scss and app/assets/stylesheets/application.scss */
 	/* Main site colour */
 	--color-primary: #afcf5a;
 	--color-primary-light: #c3db83;
@@ -21,91 +104,162 @@
 	--color-background: #fffcf0;
 	/* Main copy colour */
 	--color-foreground: #5b4e46;
+	/* Darker browns for copy sitting on a tinted panel, where --color-foreground
+	   does not clear WCAG AA */
+	--color-foreground-dark: #43392f;
+	--color-foreground-darker: #3d342e;
 	/* Horizontal lines, for example around events */
 	--color-rules: #f1e9da;
-	/* Currently just used on breadcrumb */
+	/* Filter and breadcrumb underlines, the local-site footer's small print */
 	--color-rules-dark: #decbba;
+	/* Form control borders: 3:1 against the page and panels, so a field's edge can be seen (WCAG 1.4.11) */
+	--color-control-border: var(--color-tertiary);
 	/* Contrast colours */
 	--color-secondary: #f19089;
-	--color-secondary-light: #f4a6a1;
 	/* Deeper salmon for small text / numerals that need contrast on cream */
 	--color-secondary-deep: #e66f67;
-	/* Used for top map stripe and navigation in some states */
+	/* Deepest salmon: large display numerals on cream */
+	--color-secondary-dark: #d65a52;
+	/* Coral dark enough for small text on cream (secondary-deep is 2.99:1),
+	   and as a CTA background under cream text: 5.3:1 both ways */
+	--color-secondary-strong: #b5443d;
+	/* Card / alt-section surfaces on the join site (from the pricing design) */
+	--color-cream: #fdf6e9;
+	/* Warmer cream for the pricing page's Starter strip */
+	--color-cream-warm: #fdf0dd;
+	/* Muted text and icons, and navigation in some states */
 	--color-tertiary: #786551;
-	/* Bottom of the double line on the map */
-	--color-map-stripe-second: #c7b299;
-	/* Print stylesheet greyscale for borders */
-	--color-print-grey: #dadada;
+	/* Page background around the content column, and rules on the local-site footer, news cards and above a full-width map */
+	--color-tertiary-light: #998675;
+	/* Plain white surfaces: focused inputs, unchecked checkbox boxes */
+	--color-surface: #fff;
+	/* Translucent white over a dark/branded panel */
+	--color-overlay-light: rgb(255 255 255 / 0.15);
+	/* Focus ring tint: the copy colour at 12% */
+	--color-focus-ring: color-mix(
+		in srgb,
+		var(--color-foreground) 12%,
+		transparent
+	);
+	/* Map marker drop shadows */
+	--color-marker-shadow: rgb(0 0 0 / 0.25);
+	--color-dot-shadow: rgb(0 0 0 / 0.3);
 
-	/* Default-site
-   some of these reuse colours from above
-   FIXME: pink is here twice
-   */
-	/* this was originally #fffbef (0, -1, +1 from --color-background). i'm assuming it was a mistake */
+	/* The placecal.org palette; some repeat colours above */
 	--color-home-background: #fffcf0;
-	--color-home-background-2: #f19089;
 	--color-home-background-3: #f0e9da;
 	--color-home-blue: #74d4ec;
-	--color-home-blue-soft: #97dff1;
-	--color-home-pink: #f19089;
-	--color-home-pink-soft: #f4a6a1;
-	--color-home-green: #afcf5a;
-	--color-home-green-soft: #c3db83;
 
-	/* TODO: define other theme vars up here too so they can be overriden at run time */
+	/* Shadows */
+
+	/* halo around the directory hero search field */
+	--shadow-hero-search: 0 0 0 2px rgb(255 255 255 / 0.2);
+	/* map cluster bubbles and partner dots */
+	--shadow-marker: 0 2px 6px var(--color-marker-shadow);
+	--shadow-dot: 0 1px 3px var(--color-dot-shadow);
+	/* Filter dropdowns, in the page background colour */
+	--shadow-dropdown: 7px 7px 20px 0
+		color-mix(in srgb, var(--color-tertiary-light) 83%, transparent);
+	/* raised panels: dropdowns, hovered cards */
+	--shadow-lg:
+		0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 
 /* base theme
 https://tailwindcss.com/docs/theme
 https://tailwindcss.com/docs/theme#default-theme-variable-reference
+
+Every themeable entry below is `var(--x)` so the utility resolves against the
+`:root` declaration above at runtime (see the override contract at the top of
+this file).
 */
 @theme inline {
-	/* our root element size is 18px rather than the usual 16, but the sizes and spacing are based on a mix of both, and also percentages, and also base10
-   that means that there is not a good value to put here
-   app/assets/stylesheets/base/typography.scss#L2
-	 large FIXME: normalise sizing
-   */
+	/* Fonts */
+	--font-sans: var(--font-sans);
+	--font-serif: var(--font-serif);
+	--font-mono: var(--font-mono);
+	--font-weight-regular: var(--font-weight-regular);
+	--font-weight-semibold: var(--font-weight-semibold);
+	--font-weight-bold: var(--font-weight-bold);
+	--font-weight-extra-bold: var(--font-weight-extra-bold);
+
+	/* Type scale */
+	--text-2xs: var(--text-2xs);
+	--text-badge: var(--text-badge);
+	--text-badge-sm: var(--text-badge-sm);
+	--text-sm: var(--text-sm);
+	--text-detail: var(--text-detail);
+	--text-base: var(--text-base);
+	--text-md: var(--text-md);
+	--text-lg: var(--text-lg);
+	--text-xl: var(--text-xl);
+	--text-card: var(--text-card);
+	--text-subhead: var(--text-subhead);
+	--text-2xl: var(--text-2xl);
+	--text-section: var(--text-section);
+	--text-stat: var(--text-stat);
+	--text-3xl: var(--text-3xl);
+	--text-hero: var(--text-hero);
+	--text-display: var(--text-display);
+
+	--tracking-normal: var(--tracking-normal);
+	--tracking-badge: var(--tracking-badge);
+	--tracking-wide: var(--tracking-wide);
+	--leading-none: var(--leading-none);
+	--leading-hero: var(--leading-hero);
+	--leading-tight: var(--leading-tight);
+	--leading-snug: var(--leading-snug);
+	--leading-normal: var(--leading-normal);
+	--leading-relaxed: var(--leading-relaxed);
+
+	/* Border radii */
+	--radius-card: var(--radius-card);
+	--radius-sm: var(--radius-sm);
+	--radius-field: var(--radius-field);
+	--radius-check: var(--radius-check);
+	--radius-pill: var(--radius-pill);
+
+	/* Sizes */
+	--height-field: var(--height-field);
+
+	/* Colours */
+	--color-primary: var(--color-primary);
+	--color-primary-light: var(--color-primary-light);
+	--color-background: var(--color-background);
+	--color-foreground: var(--color-foreground);
+	--color-foreground-dark: var(--color-foreground-dark);
+	--color-foreground-darker: var(--color-foreground-darker);
+	--color-rules: var(--color-rules);
+	--color-rules-dark: var(--color-rules-dark);
+	--color-control-border: var(--color-control-border);
+	--color-secondary: var(--color-secondary);
+	--color-secondary-deep: var(--color-secondary-deep);
+	--color-secondary-dark: var(--color-secondary-dark);
+	--color-secondary-strong: var(--color-secondary-strong);
+	--color-cream: var(--color-cream);
+	--color-cream-warm: var(--color-cream-warm);
+	--color-tertiary: var(--color-tertiary);
+	--color-tertiary-light: var(--color-tertiary-light);
+	--color-surface: var(--color-surface);
+	--color-overlay-light: var(--color-overlay-light);
+	--color-focus-ring: var(--color-focus-ring);
+	--color-marker-shadow: var(--color-marker-shadow);
+	--color-dot-shadow: var(--color-dot-shadow);
+	--color-home-background: var(--color-home-background);
+	--color-home-background-3: var(--color-home-background-3);
+	--color-home-blue: var(--color-home-blue);
+
+	/* Shadows */
+	--shadow-hero-search: var(--shadow-hero-search);
+	--shadow-marker: var(--shadow-marker);
+	--shadow-dot: var(--shadow-dot);
+	--shadow-dropdown: var(--shadow-dropdown);
+	--shadow-lg: var(--shadow-lg);
+
+	/* Fixed layout metrics below: literal, so not themeable */
+
+	/* One step is 4.5px at the 18px root */
 	--spacing: 0.25rem;
-
-	/* app/assets/stylesheets/variables/typography.scss (we do not have Raleway so I have removed it) */
-	/* TODO: preload */
-	--font-sans: Rawline, sans-serif;
-	--font-serif: Trocchi, Georgia, serif;
-	--font-weight-extra-bold: 800;
-	--font-weight-bold: 700;
-	--font-weight-regular: 500;
-	/* this one only from app/assets/stylesheets/components/navigation_component.scss */
-	--font-weight-semibold: 600;
-	/* allcaps kickers, tiny badges, micro labels */
-	--text-2xs: 0.72rem;
-	/* meta text, secondary info */
-	--text-xs: 0.78rem;
-	/* small */
-	--text-sm: 0.8rem;
-	/* button text, body-adjacent links */
-	--text-detail: 0.92rem;
-	/* base */
-	--text-base: 1rem;
-	/* card headings */
-	--text-card: 1.3rem;
-	/* h3.5 - not certain that this is used */
-	--text-lg: 1.222222222rem;
-	/* h3 */
-	--text-xl: 1.33333rem;
-	/* section headings on directory */
-	--text-section: 1.8rem;
-	/* h2 */
-	--text-2xl: 1.77778rem;
-	/* stat numbers */
-	--text-stat: 2rem;
-	/* h1 */
-	--text-3xl: 2.22222rem;
-	/* hero responsive title */
-	--text-hero: clamp(2rem, 4vw, 2.8rem);
-
-	/* Avatar sizes */
-	--size-avatar-sm: 44px;
-	--size-avatar-md: 52px;
 
 	/* Content measure (max-widths for readability) */
 	--width-search: 440px;
@@ -113,6 +267,8 @@ https://tailwindcss.com/docs/theme#default-theme-variable-reference
 	--width-prose: 620px;
 	--width-prose-md: 700px;
 	--width-prose-lg: 800px;
+	/* short helper notes beside a button */
+	--width-note: 34ch;
 
 	/* Layout widths */
 	--width-sidebar: 340px;
@@ -121,66 +277,23 @@ https://tailwindcss.com/docs/theme#default-theme-variable-reference
 	/* Map heights */
 	--height-map: 280px;
 	--height-map-lg: 360px;
+	/* Local-site event and partner maps */
+	--height-map-compact: 330px;
+	--height-map-full: 500px;
 
-	/* Border radii */
-	--radius-card: 1rem;
-	--radius-sm: 0.5rem;
+	/* Used by transition-* utilities that have no duration-* class; reduced motion still zeroes them in _base.css */
+	--default-transition-duration: 150ms;
+	--default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 
-	/* Line heights */
-	--leading-hero: 1.05;
-
-	/* Colours */
-
-	/* Partner sites */
-	--color-primary: var(--color-primary);
-	--color-primary-light: var(--color-primary-light);
-	/* Main page background */
-	--color-background: var(--color-background);
-	/* Main copy colour */
-	--color-foreground: var(--color-foreground);
-	/* Horizontal lines, for example around events */
-	--color-rules: var(--color-rules);
-	/* Currently just used on breadcrumb */
-	--color-rules-dark: var(--color-rules-dark);
-	/* Contrast colours */
-	--color-secondary: var(--color-secondary);
-	--color-secondary-light: var(--color-secondary-light);
-	--color-secondary-deep: var(--color-secondary-deep);
-	/* Used for top map stripe and navigation in some states */
-	--color-tertiary: var(--color-tertiary);
-	/* Bottom of the double line on the map */
-	--color-map-stripe-second: var(--color-map-stripe-second);
-	/* Print stylesheet greyscale for borders */
-	--color-print-grey: var(--color-print-grey);
-
-	/* Default-site */
-	--color-home-background: var(--color-home-background);
-	--color-home-background-2: var(--color-home-background-2);
-	--color-home-background-3: var(--color-home-background-3);
-	--color-home-blue: var(--color-home-blue);
-	--color-home-blue-soft: var(--color-home-blue-soft);
-	--color-home-pink: var(--color-home-pink);
-	--color-home-pink-soft: var(--color-home-pink-soft);
-	--color-home-green: var(--color-home-green);
-	--color-home-green-soft: var(--color-home-green-soft);
-
-	/* app/assets/stylesheets/modules/breakpoints.scss
-		tablet portrait, landscape, desktop
-	*/
+	/* Tablet portrait, landscape, desktop. Literal: media queries can't read a runtime var */
 	--breakpoint-md: 600px;
 	--breakpoint-lg: 900px;
 	--breakpoint-xl: 1200px;
-	/* app/assets/stylesheets/home/pages/_index.scss
-		FIXME: this seems very arbitrary
-	*/
+	/* placecal.org's page width (max-w-home on the layout) */
 	--breakpoint-home: 1388px;
 
 	--container-md: var(--breakpoint-md);
 	--container-lg: var(--breakpoint-lg);
 	--container-xl: var(--breakpoint-xl);
-	/* app/assets/stylesheets/home/pages/_index.scss */
 	--container-home: var(--breakpoint-home);
-
-	/* app/assets/stylesheets/variables/typography.scss */
-	--tracking-wide: 0.16667rem;
 }

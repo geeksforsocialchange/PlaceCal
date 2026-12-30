@@ -13,6 +13,46 @@ RSpec.describe "Admin Partners", :slow, type: :system do
   let!(:category) { create(:category) }
   let!(:facility) { create(:facility) }
 
+  describe "social links on the partner form" do
+    it "adds, recognises and removes links, and saves the list in order", :aggregate_failures do
+      partner.update!(social_links: ["https://x.com/rch"])
+      visit admin_url("/partners/#{partner.id}/edit")
+      go_to_contact_tab
+
+      within("fieldset", text: Partner.human_attribute_name(:social_links)) do
+        expect(page).to have_field("partner_social_links_0", with: "https://x.com/rch")
+        expect(page).to have_css(".nested-fields", text: "X")
+
+        click_button I18n.t("admin.partners.social_links.add")
+        all("input[name='partner[social_links][]'][type='text']").last.fill_in(with: "https://social.coop/@rch")
+        expect(page).to have_css(".nested-fields", text: "Mastodon")
+
+        click_button I18n.t("admin.partners.social_links.add")
+        all("input[name='partner[social_links][]'][type='text']").last.fill_in(with: "www.facebook.com/groups/rch")
+        expect(page).to have_css(".nested-fields", text: "Facebook")
+
+        first(".nested-fields").click_button(I18n.t("admin.actions.remove"))
+        expect(page).to have_no_field("partner_social_links_0")
+      end
+      click_button "Save"
+
+      expect(page).to have_content("successfully")
+      expect(partner.reload.social_links).to eq(["https://social.coop/@rch", "https://www.facebook.com/groups/rch"])
+    end
+
+    it "empties the list when every link is removed" do
+      partner.update!(social_links: ["https://x.com/rch"])
+      visit admin_url("/partners/#{partner.id}/edit")
+      go_to_contact_tab
+
+      find(".nested-fields", text: "X").click_button(I18n.t("admin.actions.remove"))
+      click_button "Save"
+
+      expect(page).to have_content("successfully")
+      expect(partner.reload.social_links).to eq([])
+    end
+  end
+
   describe "form inputs on partner form" do
     it "allows adding categories and facilities", :aggregate_failures do
       click_link "Partners"
@@ -185,6 +225,21 @@ RSpec.describe "Admin Partners", :slow, type: :system do
       end
     end
 
+    it "removes an existing service area on save" do
+      partner.service_areas.create!(neighbourhood: oldtown_ward)
+      click_link "Partners"
+      await_datatables
+      click_link partner.name
+      go_to_place_tab
+
+      find(".nested-form-service-areas a[data-action='nested-form#remove']").click
+      expect(page).to have_no_css(".nested-form-service-areas .nested-fields")
+      click_button "Save"
+
+      assert_has_flash(:success, "Partner was successfully updated.")
+      expect(partner.service_areas.reload).to be_empty
+    end
+
     it "allows adding service areas to new partner" do
       click_link "Partners"
       await_datatables
@@ -212,6 +267,93 @@ RSpec.describe "Admin Partners", :slow, type: :system do
       within(all("[data-controller='cascading-neighbourhood']").last) do
         expect(page).to have_css("[data-cascading-neighbourhood-target='region']")
       end
+    end
+  end
+
+  describe "new partner wizard admin invite" do
+    it "re-checks the copied contact email after going back to change it", :aggregate_failures do
+      click_link "Partners"
+      await_datatables
+      click_link "Add Partner"
+
+      fill_in "partner_name", with: "Invite Email Test Partner"
+      expect(page).to have_content("This name is available!")
+      click_button "Continue"
+      fill_in "partner_address_attributes_street_address", with: "1 Test Street"
+      fill_in "partner_address_attributes_postcode", with: "ZZMB 1RS"
+      click_button "Continue"
+      click_button "Continue"
+
+      fill_in "partner_public_email", with: "wrong@example.com"
+      click_button "Continue"
+      expect(page).to have_field("partner_invited_admin_email", with: "wrong@example.com")
+      expect(page).to have_content("This email address is available.")
+
+      click_button "Back"
+      fill_in "partner_public_email", with: "right@example.com"
+      click_button "Continue"
+      expect(page).to have_field("partner_invited_admin_email", with: "right@example.com")
+      expect(page).to have_content("This email address is available.")
+      expect(page).to have_button("Continue", disabled: false)
+    end
+  end
+
+  describe "new partner wizard recovery" do
+    # Regression test for issue #3356: after a failed save the wizard re-renders
+    # with fields pre-filled, but validation state used to only update on input
+    # events — leaving stale "Must be at least 5 characters long" hints and a
+    # disabled Continue button until every field was re-typed
+    it "recovers from a failed save without re-typing fields", :aggregate_failures do
+      click_link "Partners"
+      await_datatables
+      click_link "Add Partner"
+
+      # Step 1: Name
+      fill_in "partner_name", with: "Recovery Test Partner"
+      expect(page).to have_content("This name is available!")
+      click_button "Continue"
+
+      # Step 2: Location (address is enough to proceed)
+      expect(page).to have_content("Set Location")
+      fill_in "partner_address_attributes_street_address", with: "1 Test Street"
+      fill_in "partner_address_attributes_postcode", with: "ZZMB 1RS"
+      click_button "Continue"
+
+      # Step 3: Tags
+      click_button "Continue"
+
+      # Step 4: Contact: a social link that is not a web address passes the
+      # client-side checks but fails the server-side validation
+      fill_in "partner_social_links_0", with: "not a link"
+      click_button "Continue"
+
+      # Step 5: Invite (optional), Step 6: Confirm
+      click_button "Continue"
+      click_button "Create Partner"
+
+      # Server rejects the save and re-renders the wizard at step 1
+      expect(page).to have_content("prohibited this Partner from being saved")
+      expect(page).to have_field("partner_name", with: "Recovery Test Partner")
+
+      # Pre-filled fields re-validate on connect: no stale min-length hint,
+      # availability re-checked, Continue enabled without re-typing
+      expect(page).to have_content("This name is available!")
+      expect(page).not_to have_content("Must be at least 5 characters long")
+      expect(page).to have_button("Continue", disabled: false)
+
+      # Fix the one genuinely invalid field and resubmit
+      click_button "Continue"
+      expect(page).to have_content("Set Location")
+      click_button "Continue"
+      click_button "Continue"
+      fill_in "partner_social_links_0", with: "https://www.facebook.com/groups/GroupName"
+      expect(page).to have_field("partner_social_links_0", with: "https://www.facebook.com/groups/GroupName")
+      click_button "Continue"
+      click_button "Continue"
+      click_button "Create Partner"
+
+      expect(page).to have_content("Partner was successfully created.")
+      expect(Partner.find_by(name: "Recovery Test Partner")).to be_present
     end
   end
 end

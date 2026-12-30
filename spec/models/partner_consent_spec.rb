@@ -7,18 +7,18 @@ RSpec.describe PartnerConsent, type: :model do
 
   it "records basis, partner and who recorded it" do
     admin = create(:root_user)
-    consent = described_class.create!(partner: partner, basis: "asked_in_person", recorded_by: admin)
+    consent = described_class.create!(partner:, basis: "asked_in_person", recorded_by: admin)
 
     expect(consent.basis).to eq "asked_in_person"
     expect(consent.recorded_by).to eq admin
   end
 
   it "rejects bases outside the known list" do
-    expect(described_class.new(partner: partner, basis: "vibes")).not_to be_valid
+    expect(described_class.new(partner:, basis: "vibes")).not_to be_valid
   end
 
   it "is append-only" do
-    consent = described_class.create!(partner: partner, basis: "other")
+    consent = described_class.create!(partner:, basis: "other")
 
     expect { consent.update!(basis: "asked_in_person") }.to raise_error(ActiveRecord::ReadOnlyRecord)
     expect { consent.destroy! }.to raise_error(ActiveRecord::ReadOnlyRecord)

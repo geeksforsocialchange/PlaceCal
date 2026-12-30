@@ -9,13 +9,13 @@ RSpec.describe EmailSubscription, type: :model do
     it { is_expected.to belong_to(:user) }
 
     it "rejects list keys not in the registry" do
-      subscription = build(:email_subscription, user: user, list_key: "nonsense")
+      subscription = build(:email_subscription, user:, list_key: "nonsense")
       expect(subscription).not_to be_valid
     end
 
     it "enforces one row per user and list" do
-      create(:email_subscription, user: user)
-      duplicate = build(:email_subscription, user: user)
+      create(:email_subscription, user:)
+      duplicate = build(:email_subscription, user:)
       expect(duplicate).not_to be_valid
     end
   end

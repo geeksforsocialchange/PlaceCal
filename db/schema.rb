@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -51,8 +51,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.text "body", null: false
     t.string "body_html"
     t.datetime "created_at", null: false
+    t.string "image_credit"
     t.boolean "is_draft", default: true, null: false
     t.date "published_at"
+    t.text "pull_quote"
     t.string "slug"
     t.text "title", null: false
     t.datetime "updated_at", null: false
@@ -66,10 +68,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.datetime "checksum_updated_at"
     t.datetime "created_at", precision: nil, null: false
     t.text "critical_error"
+    t.datetime "feed_empty_since"
+    t.bigint "import_job_id"
     t.datetime "import_started_at"
     t.string "importer_mode", default: "auto"
     t.string "importer_used"
-    t.boolean "is_working", default: true, null: false
     t.string "last_checksum"
     t.datetime "last_import_at", precision: nil
     t.string "name", null: false
@@ -83,26 +86,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.string "source", null: false
     t.string "strategy"
     t.datetime "updated_at", precision: nil, null: false
+    t.text "default_description"
     t.index ["calendar_state"], name: "index_calendars_on_calendar_state"
     t.index ["organiser_id"], name: "index_calendars_on_organiser_id"
     t.index ["place_id"], name: "index_calendars_on_place_id"
     t.index ["source"], name: "index_calendars_source", unique: true
-  end
-
-  create_table "collections", force: :cascade do |t|
-    t.datetime "created_at", precision: nil, null: false
-    t.text "description"
-    t.string "image"
-    t.string "name"
-    t.string "route"
-    t.datetime "updated_at", precision: nil, null: false
-  end
-
-  create_table "collections_events", id: false, force: :cascade do |t|
-    t.bigint "collection_id", null: false
-    t.bigint "event_id", null: false
-    t.index ["collection_id", "event_id"], name: "index_collections_events_on_collection_id_and_event_id"
-    t.index ["event_id", "collection_id"], name: "index_collections_events_on_event_id_and_collection_id"
   end
 
   create_table "delayed_jobs", force: :cascade do |t|
@@ -121,30 +109,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
   end
 
   create_table "email_subscription_events", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "list_key", null: false
+    t.boolean "old_subscribed"
+    t.boolean "new_subscribed", null: false
+    t.string "source", null: false
     t.bigint "actor_id"
     t.datetime "created_at", null: false
-    t.string "list_key", null: false
-    t.boolean "new_subscribed", null: false
-    t.boolean "old_subscribed"
-    t.string "source", null: false
-    t.bigint "user_id", null: false
     t.index ["actor_id"], name: "index_email_subscription_events_on_actor_id"
     t.index ["user_id"], name: "index_email_subscription_events_on_user_id"
   end
 
   create_table "email_subscriptions", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.string "list_key", null: false
-    t.string "source", null: false
-    t.boolean "subscribed", null: false
-    t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.string "list_key", null: false
+    t.boolean "subscribed", null: false
+    t.string "source", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["user_id", "list_key"], name: "index_email_subscriptions_on_user_id_and_list_key", unique: true
   end
 
   create_table "events", force: :cascade do |t|
     t.bigint "address_id"
-    t.string "are_spaces_available"
     t.bigint "calendar_id"
     t.datetime "created_at", precision: nil, null: false
     t.text "description"
@@ -152,8 +139,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.datetime "dtend", precision: nil
     t.datetime "dtstart", precision: nil, null: false
     t.text "footer"
+    t.string "image"
+    t.string "image_source_url"
     t.boolean "is_active", default: true, null: false
-    t.jsonb "notices"
     t.bigint "online_address_id"
     t.bigint "organiser_id", null: false
     t.bigint "place_id"
@@ -164,26 +152,48 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.string "summary_html"
     t.string "uid"
     t.datetime "updated_at", precision: nil, null: false
+    t.jsonb "source_categories"
+    t.string "source_organiser"
+    t.string "status", default: "scheduled", null: false
+    t.string "ticket_url"
+    t.decimal "price_from", precision: 10, scale: 2
+    t.string "price_currency"
+    t.boolean "sold_out"
     t.index ["address_id"], name: "index_events_address_id"
     t.index ["calendar_id", "dtstart"], name: "index_events_calendar_id_dtstart"
-    t.index ["calendar_id", "uid", "dtstart", "dtend"], name: "index_events_unique_per_calendar", unique: true
+    t.index ["calendar_id", "uid", "dtstart", "dtend"], name: "index_events_unique_per_calendar", unique: true, nulls_not_distinct: true
     t.index ["dtstart"], name: "index_events_dtstart"
     t.index ["online_address_id"], name: "index_events_on_online_address_id"
     t.index ["organiser_id", "dtstart"], name: "index_events_on_organiser_id_and_dtstart"
     t.index ["place_id"], name: "index_events_on_place_id"
     t.index ["uid"], name: "index_events_uid"
+    t.check_constraint "price_from >= 0::numeric", name: "events_price_from_not_negative"
   end
 
-  create_table "friendly_id_slugs", force: :cascade do |t|
-    t.datetime "created_at", precision: nil
-    t.string "scope"
-    t.string "slug", null: false
-    t.integer "sluggable_id", null: false
-    t.string "sluggable_type", limit: 50
-    t.index ["slug", "sluggable_type", "scope"], name: "index_friendly_id_slugs_on_slug_and_sluggable_type_and_scope", unique: true
-    t.index ["slug", "sluggable_type"], name: "index_friendly_id_slugs_on_slug_and_sluggable_type"
-    t.index ["sluggable_id"], name: "index_friendly_id_slugs_on_sluggable_id"
-    t.index ["sluggable_type"], name: "index_friendly_id_slugs_on_sluggable_type"
+  create_table "import_run_events", force: :cascade do |t|
+    t.bigint "import_run_id", null: false
+    t.string "uid", null: false
+    t.string "title"
+    t.text "location"
+    t.string "location_result", null: false
+    t.text "reason"
+    t.integer "occurrences", default: 0, null: false
+    t.index ["import_run_id"], name: "index_import_run_events_on_import_run_id"
+  end
+
+  create_table "import_runs", force: :cascade do |t|
+    t.bigint "calendar_id", null: false
+    t.datetime "started_at", null: false
+    t.datetime "finished_at"
+    t.string "outcome"
+    t.string "importer"
+    t.text "error"
+    t.jsonb "notices", default: [], null: false
+    t.integer "events_added", default: 0, null: false
+    t.integer "events_changed", default: 0, null: false
+    t.integer "events_removed", default: 0, null: false
+    t.integer "events_skipped", default: 0, null: false
+    t.index ["calendar_id", "started_at"], name: "index_import_runs_on_calendar_id_and_started_at"
   end
 
   create_table "neighbourhoods", force: :cascade do |t|
@@ -219,19 +229,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.string "url"
   end
 
-  create_table "organisation_relationships", force: :cascade do |t|
-    t.bigint "partner_object_id", null: false
-    t.bigint "partner_subject_id", null: false
-    t.string "verb", null: false
-    t.index ["partner_object_id"], name: "index_organisation_relationships_on_partner_object_id"
-    t.index ["partner_subject_id", "verb", "partner_object_id"], name: "unique_organisation_relationship_row", unique: true
-  end
-
   create_table "partner_consents", force: :cascade do |t|
-    t.string "basis", null: false
-    t.datetime "created_at", null: false
     t.bigint "partner_id", null: false
+    t.string "basis", null: false
     t.bigint "recorded_by_id"
+    t.datetime "created_at", null: false
     t.index ["partner_id"], name: "index_partner_consents_on_partner_id"
     t.index ["recorded_by_id"], name: "index_partner_consents_on_recorded_by_id"
   end
@@ -253,7 +255,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.string "calendar_email"
     t.string "calendar_name"
     t.string "calendar_phone"
-    t.boolean "can_be_assigned_events", default: false, null: false
+    t.boolean "can_be_assigned_events", default: true, null: false
     t.datetime "created_at", precision: nil, null: false
     t.text "description"
     t.string "description_html"
@@ -263,13 +265,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.text "hidden_reason"
     t.string "hidden_reason_html"
     t.string "image"
-    t.datetime "info_confirmed_at"
-    t.bigint "info_confirmed_by_id"
-    t.string "info_confirmed_source"
     t.string "instagram_handle"
     t.boolean "is_a_place", default: false, null: false
     t.string "name", null: false
     t.jsonb "opening_times"
+    t.bigint "parent_id"
     t.string "partner_email"
     t.string "partner_name"
     t.string "partner_phone"
@@ -282,13 +282,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.string "twitter_handle"
     t.datetime "updated_at", precision: nil, null: false
     t.string "url"
-    t.string "verification_invite_email"
+    t.jsonb "social_links", default: [], null: false
+    t.datetime "info_confirmed_at"
+    t.string "info_confirmed_source"
+    t.bigint "info_confirmed_by_id"
     t.datetime "verification_invite_sent_at"
+    t.string "verification_invite_email"
     t.datetime "verified_at"
     t.index "lower((name)::text)", name: "index_partners_lower_name_", unique: true
     t.index ["address_id"], name: "index_partners_on_address_id"
     t.index ["hidden"], name: "index_partners_hidden"
     t.index ["info_confirmed_by_id"], name: "index_partners_on_info_confirmed_by_id"
+    t.index ["parent_id"], name: "index_partners_on_parent_id"
     t.index ["slug"], name: "index_partners_on_slug", unique: true
   end
 
@@ -300,22 +305,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
   end
 
   create_table "partnership_broadcasts", force: :cascade do |t|
-    t.text "body", null: false
-    t.datetime "created_at", null: false
-    t.integer "excluded_count", default: 0, null: false
     t.bigint "partnership_id", null: false
-    t.integer "recipient_count", default: 0, null: false
     t.bigint "sender_id"
     t.string "subject", null: false
+    t.text "body", null: false
+    t.integer "recipient_count", default: 0, null: false
+    t.integer "excluded_count", default: 0, null: false
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["partnership_id"], name: "index_partnership_broadcasts_on_partnership_id"
     t.index ["sender_id"], name: "index_partnership_broadcasts_on_sender_id"
-  end
-
-  create_table "seed_migration_data_migrations", id: :serial, force: :cascade do |t|
-    t.datetime "migrated_on", precision: nil
-    t.integer "runtime"
-    t.string "version"
   end
 
   create_table "service_areas", force: :cascade do |t|
@@ -329,9 +328,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
 
   create_table "sites", force: :cascade do |t|
     t.string "badge_zoom_level"
+    t.string "contact_email"
     t.datetime "created_at", precision: nil, null: false
     t.text "description"
     t.string "description_html"
+    t.string "domain"
     t.integer "events_count", default: 0, null: false
     t.string "footer_logo"
     t.string "hero_alttext"
@@ -346,9 +347,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.bigint "site_admin_id"
     t.string "slug", null: false
     t.string "tagline"
-    t.string "theme"
+    t.string "theme", default: "pink"
     t.datetime "updated_at", precision: nil, null: false
-    t.string "url", null: false
+    t.string "url"
+    t.index ["domain"], name: "index_sites_on_domain", unique: true, where: "(domain IS NOT NULL)"
     t.index ["events_count"], name: "index_sites_on_events_count"
     t.index ["is_published"], name: "index_sites_is_published"
     t.index ["partners_count"], name: "index_sites_on_partners_count"
@@ -380,6 +382,167 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.datetime "updated_at", null: false
     t.index ["site_id", "tag_id"], name: "index_sites_tags_on_site_id_and_tag_id", unique: true
     t.index ["tag_id"], name: "index_sites_tags_on_tag_id"
+  end
+
+  create_table "solid_cache_entries", force: :cascade do |t|
+    t.integer "byte_size", null: false
+    t.datetime "created_at", null: false
+    t.binary "key", null: false
+    t.bigint "key_hash", null: false
+    t.binary "value", null: false
+    t.index ["byte_size"], name: "index_solid_cache_entries_on_byte_size"
+    t.index ["key_hash", "byte_size"], name: "index_solid_cache_entries_on_key_hash_and_byte_size"
+    t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
+  end
+
+  create_table "solid_queue_batch_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.bigint "batch_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["batch_id"], name: "index_solid_queue_batch_executions_on_batch_id"
+    t.index ["job_id"], name: "index_solid_queue_batch_executions_on_job_id", unique: true
+  end
+
+  create_table "solid_queue_batches", force: :cascade do |t|
+    t.string "active_job_batch_id"
+    t.string "description"
+    t.text "on_finish"
+    t.text "on_success"
+    t.text "on_failure"
+    t.text "metadata"
+    t.integer "total_jobs", default: 0, null: false
+    t.integer "completed_jobs", default: 0, null: false
+    t.integer "failed_jobs", default: 0, null: false
+    t.datetime "enqueued_at"
+    t.datetime "finished_at"
+    t.datetime "failed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active_job_batch_id"], name: "index_solid_queue_batches_on_active_job_batch_id", unique: true
+    t.index ["finished_at"], name: "index_solid_queue_batches_on_finished_at"
+  end
+
+  create_table "solid_queue_blocked_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.string "queue_name", null: false
+    t.integer "priority", default: 0, null: false
+    t.string "concurrency_key", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["concurrency_key", "priority", "job_id"], name: "index_solid_queue_blocked_executions_for_release"
+    t.index ["expires_at", "concurrency_key"], name: "index_solid_queue_blocked_executions_for_maintenance"
+    t.index ["job_id"], name: "index_solid_queue_blocked_executions_on_job_id", unique: true
+  end
+
+  create_table "solid_queue_claimed_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.bigint "process_id"
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_claimed_executions_on_job_id", unique: true
+    t.index ["process_id", "job_id"], name: "index_solid_queue_claimed_executions_on_process_id_and_job_id"
+  end
+
+  create_table "solid_queue_failed_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.text "error"
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_failed_executions_on_job_id", unique: true
+  end
+
+  create_table "solid_queue_jobs", force: :cascade do |t|
+    t.string "queue_name", null: false
+    t.string "class_name", null: false
+    t.text "arguments"
+    t.integer "priority", default: 0, null: false
+    t.string "active_job_id"
+    t.datetime "scheduled_at"
+    t.datetime "finished_at"
+    t.string "concurrency_key"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "batch_id"
+    t.index ["active_job_id"], name: "index_solid_queue_jobs_on_active_job_id"
+    t.index ["batch_id"], name: "index_solid_queue_jobs_on_batch_id"
+    t.index ["class_name"], name: "index_solid_queue_jobs_on_class_name"
+    t.index ["finished_at"], name: "index_solid_queue_jobs_on_finished_at"
+    t.index ["queue_name", "finished_at"], name: "index_solid_queue_jobs_for_filtering"
+    t.index ["scheduled_at", "finished_at"], name: "index_solid_queue_jobs_for_alerting"
+  end
+
+  create_table "solid_queue_pauses", force: :cascade do |t|
+    t.string "queue_name", null: false
+    t.datetime "created_at", null: false
+    t.index ["queue_name"], name: "index_solid_queue_pauses_on_queue_name", unique: true
+  end
+
+  create_table "solid_queue_processes", force: :cascade do |t|
+    t.string "kind", null: false
+    t.datetime "last_heartbeat_at", null: false
+    t.bigint "supervisor_id"
+    t.integer "pid", null: false
+    t.string "hostname"
+    t.text "metadata"
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.index ["last_heartbeat_at"], name: "index_solid_queue_processes_on_last_heartbeat_at"
+    t.index ["name", "supervisor_id"], name: "index_solid_queue_processes_on_name_and_supervisor_id", unique: true
+    t.index ["supervisor_id"], name: "index_solid_queue_processes_on_supervisor_id"
+  end
+
+  create_table "solid_queue_ready_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.string "queue_name", null: false
+    t.integer "priority", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_ready_executions_on_job_id", unique: true
+    t.index ["priority", "job_id"], name: "index_solid_queue_poll_all"
+    t.index ["queue_name", "priority", "job_id"], name: "index_solid_queue_poll_by_queue"
+  end
+
+  create_table "solid_queue_recurring_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.string "task_key", null: false
+    t.datetime "run_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_recurring_executions_on_job_id", unique: true
+    t.index ["task_key", "run_at"], name: "index_solid_queue_recurring_executions_on_task_key_and_run_at", unique: true
+  end
+
+  create_table "solid_queue_recurring_tasks", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "schedule", null: false
+    t.string "command", limit: 2048
+    t.string "class_name"
+    t.text "arguments"
+    t.string "queue_name"
+    t.integer "priority", default: 0
+    t.boolean "static", default: true, null: false
+    t.text "description"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_solid_queue_recurring_tasks_on_key", unique: true
+    t.index ["static"], name: "index_solid_queue_recurring_tasks_on_static"
+  end
+
+  create_table "solid_queue_scheduled_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.string "queue_name", null: false
+    t.integer "priority", default: 0, null: false
+    t.datetime "scheduled_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_scheduled_executions_on_job_id", unique: true
+    t.index ["scheduled_at", "priority", "job_id"], name: "index_solid_queue_dispatch_all"
+  end
+
+  create_table "solid_queue_semaphores", force: :cascade do |t|
+    t.string "key", null: false
+    t.integer "value", default: 1, null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_solid_queue_semaphores_on_expires_at"
+    t.index ["key", "value"], name: "index_solid_queue_semaphores_on_key_and_value"
+    t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
   create_table "supporters", force: :cascade do |t|
@@ -432,7 +595,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.string "last_name"
     t.datetime "last_sign_in_at", precision: nil
     t.inet "last_sign_in_ip"
-    t.datetime "partner_digest_last_sent_at"
     t.string "phone"
     t.datetime "remember_created_at", precision: nil
     t.datetime "reset_password_sent_at", precision: nil
@@ -440,6 +602,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
     t.string "role", null: false
     t.integer "sign_in_count", default: 0, null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.datetime "partner_digest_last_sent_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["invitation_token"], name: "index_users_on_invitation_token", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
@@ -472,15 +635,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
   add_foreign_key "events", "online_addresses"
   add_foreign_key "events", "partners", column: "organiser_id"
   add_foreign_key "events", "partners", column: "place_id"
+  add_foreign_key "import_run_events", "import_runs", on_delete: :cascade
+  add_foreign_key "import_runs", "calendars", on_delete: :cascade
   add_foreign_key "neighbourhoods_users", "neighbourhoods"
   add_foreign_key "neighbourhoods_users", "users"
-  add_foreign_key "organisation_relationships", "partners", column: "partner_object_id"
-  add_foreign_key "organisation_relationships", "partners", column: "partner_subject_id"
   add_foreign_key "partner_consents", "partners"
   add_foreign_key "partner_consents", "users", column: "recorded_by_id"
   add_foreign_key "partner_tags", "partners"
   add_foreign_key "partner_tags", "tags"
   add_foreign_key "partners", "addresses"
+  add_foreign_key "partners", "partners", column: "parent_id"
   add_foreign_key "partners", "users", column: "info_confirmed_by_id"
   add_foreign_key "partners_users", "partners"
   add_foreign_key "partners_users", "users"
@@ -495,6 +659,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_12_180000) do
   add_foreign_key "sites_supporters", "supporters"
   add_foreign_key "sites_tags", "sites"
   add_foreign_key "sites_tags", "tags"
+  add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
+  add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "tags_users", "tags"
   add_foreign_key "tags_users", "users"
 end

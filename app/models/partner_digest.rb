@@ -56,19 +56,19 @@ class PartnerDigest
 
     if calendars.empty?
       # Their events (if any) are manually added — don't imply breakage
-      Section.new(partner: partner, status: :no_calendar, last_import_at: nil,
+      Section.new(partner:, status: :no_calendar, last_import_at: nil,
                   upcoming_events: upcoming_events_for(partner), failing_calendars: [])
     elsif failing.any?
-      Section.new(partner: partner, status: :failing, last_import_at: nil,
+      Section.new(partner:, status: :failing, last_import_at: nil,
                   upcoming_events: [], failing_calendars: failing)
     else
-      Section.new(partner: partner, status: :healthy,
+      Section.new(partner:, status: :healthy,
                   last_import_at: calendars.filter_map(&:last_import_at).max,
                   upcoming_events: upcoming_events_for(partner), failing_calendars: [])
     end
   end
 
   def upcoming_events_for(partner)
-    partner.events.upcoming.order(:dtstart).limit(UPCOMING_EVENTS_LIMIT).to_a
+    partner.events.upcoming.where(status: 'scheduled').order(:dtstart).limit(UPCOMING_EVENTS_LIMIT).to_a
   end
 end

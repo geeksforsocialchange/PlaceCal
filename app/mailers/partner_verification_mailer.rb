@@ -11,7 +11,7 @@ class PartnerVerificationMailer < ApplicationMailer
   # @param invited_by [User]
   def invite(partner, email:, invited_by:)
     props = {
-      partner: partner,
+      partner:,
       invited_by_name: invited_by.full_name.presence || 'PlaceCal',
       verify_url: partner_verification_url(token: PartnerVerificationsController.token_for(partner))
     }

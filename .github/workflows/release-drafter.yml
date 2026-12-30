@@ -1,17 +1,42 @@
 name: Release Drafter
 
 on:
+  # Update the draft release as PRs merge to main.
   push:
     branches:
       - main
+  # Autolabel PRs from their title/branch (see .github/release-drafter.yml).
+  # Fork PRs get a read-only token here, so label-fork-prs.yml labels them.
+  pull_request:
+    types: [opened, reopened, synchronize]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # Maintain the categorised draft release + resolved semver bump. Publishing
+  # that draft is what tags and deploys production (see test-and-deploy.yml).
   update_release_draft:
+    if: github.event_name == 'push'
+    permissions:
+      contents: write # create/update the draft release
     runs-on: ubuntu-latest
     steps:
-      - uses: release-drafter/release-drafter@693d20e7c1ce1a81d3a41962f85914253b518449 # v7.3.1
+      - uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Apply category labels to PRs from their title/branch. Since v7 the
+  # autolabeler is a SEPARATE action from the drafter above — the drafter no
+  # longer labels, so without this job PRs stay unlabelled and the draft can't
+  # categorise them or resolve the version bump. Reads .github/release-drafter.yml.
+  autolabel:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read # read the config
+      pull-requests: write # apply labels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: release-drafter/release-drafter/autolabeler@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

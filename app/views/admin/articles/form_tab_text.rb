@@ -10,6 +10,7 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
     div(class: 'space-y-6') do
       render_details_section(article, disabled_fields)
       render_body_section
+      render_pull_quote_section
     end
   end
 
@@ -30,11 +31,8 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
   end
 
   def render_title_field
-    fieldset(class: 'fieldset') do
-      raw form.label(:title, class: 'fieldset-legend') {
-        "#{attr_label(:article, :title)} <span class=\"text-error\">#{t('admin.labels.required')}</span>".html_safe
-      }
-      raw form.input_field(:title, as: :string, class: 'input input-bordered w-full text-xl font-semibold',
+    Field(for: 'article_title', label: attr_label(:article, :title), required: true) do |f|
+      raw form.input_field(:title, as: :string, class: 'input input-bordered w-full text-xl font-semibold', **f.aria,
                                    id: 'article_title',
                                    placeholder: t('admin.articles.fields.title_placeholder'))
     end
@@ -90,7 +88,7 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
   def render_body_section
     div(data: { controller: 'markdown-preview' }) do
       raw form.label(:body, class: 'fieldset-legend') {
-        "#{attr_label(:article, :body)} <span class=\"text-error\">#{t('admin.labels.required')}</span>".html_safe
+        "#{attr_label(:article, :body)} <span class=\"text-error\" aria-hidden=\"true\">#{t('admin.labels.required')}</span>".html_safe
       }
 
       p(class: 'text-sm text-gray-600 mb-3') do
@@ -105,6 +103,15 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
 
       render_markdown_header
       render_markdown_content
+    end
+  end
+
+  def render_pull_quote_section
+    fieldset(class: 'fieldset') do
+      raw form.label(:pull_quote, t('admin.articles.fields.pull_quote_label'), class: 'fieldset-legend')
+      p(class: 'text-sm text-gray-600 mb-2') { t('admin.articles.fields.pull_quote_hint') }
+      raw form.input_field(:pull_quote, as: :text, class: 'textarea textarea-bordered w-full',
+                                        placeholder: t('admin.articles.fields.pull_quote_placeholder'))
     end
   end
 
@@ -131,7 +138,7 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
   end
 
   def render_markdown_toolbar
-    div(class: 'flex items-center gap-0.5', data: { markdown_preview_target: 'toolbar' }) do
+    div(class: 'flex flex-wrap items-center gap-0.5', data: { markdown_preview_target: 'toolbar' }) do
       toolbar_button('click->markdown-preview#insertBold', t('admin.articles.markdown.toolbar.bold')) do
         strong { 'B' }
       end
@@ -162,7 +169,7 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
   end
 
   def toolbar_button(action, title, &)
-    button(type: 'button', class: 'btn btn-ghost btn-xs px-2', data: { action: action }, title: title, &)
+    button(type: 'button', class: 'btn btn-ghost btn-xs px-2', data: { action: }, title:, &)
   end
 
   def render_markdown_content
@@ -177,7 +184,7 @@ class Views::Admin::Articles::FormTabText < Views::Admin::Base
                    markdown_preview_target: 'input',
                    action: 'input->markdown-preview#updatePreview keydown->markdown-preview#handleKeydown'
                  },
-                 id: 'article_body'
+                 id: 'article_body', 'aria-required': 'true'
         )
       end
 

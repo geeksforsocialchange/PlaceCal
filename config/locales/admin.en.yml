@@ -54,7 +54,6 @@ en:
       partner: "Partner"
       state: "State"
       status: "Status"
-      strategy: "Strategy"
 
     # Action buttons and links
     actions:
@@ -110,6 +109,7 @@ en:
     # Form hints
     hints:
       email_validation: "Enter a valid email address"
+      invitation_email: "An invitation email will be sent to this address."
       leave_blank_to_autogenerate: "Leave blank to auto-generate from name"
       select_to_add: "Select to add to this tag"
       shown_publicly: "Shown on PlaceCal to the public."
@@ -125,6 +125,7 @@ en:
     # Time phrases
     time:
       ago: "%{time} ago"
+      from_now: "in %{time}"
       added_ago: "Added %{time} ago"
       events_in_days: "Events in the next %{days} days"
       no_upcoming_in_days: "No upcoming events in the next %{days} days"
@@ -134,8 +135,18 @@ en:
     # COMPONENTS
     # =========================================================================
 
+    events_table:
+      date: "Date"
+      event: "Event"
+      location: "Location"
+      no_location: "None"
+      not_in_source: "None given"
+      source_categories: "Source categories"
+      source_organiser: "Source organiser"
+
     save_bar:
       unsaved_changes: "Unsaved changes"
+      confirm_tab_switch: "You have unsaved changes. Are you sure you want to switch tabs?"
 
     cascading_neighbourhood:
       country: "Country"
@@ -148,13 +159,21 @@ en:
       select_county: "Select county (optional)..."
       select_area: "Select district (optional)..."
       select_ward: "Select ward (optional)..."
+      new_neighbourhood: "New Neighbourhood"
 
     datatable:
       clear_filters: "Clear filters"
+      filtered_range: "%{start}–%{end} of %{total} (filtered)"
+      filtered_total: "Showing %{count} of %{total} records"
       loading: "Loading data..."
+      next_page: "Next page"
+      no_entries: "No entries"
+      previous_page: "Previous page"
+      range: "%{start}–%{end} of %{total}"
       reset_sort: "Reset sort"
       search: "Search"
       showing: "Showing %{start} to %{end} of %{total} entries"
+      total: "%{total} total records"
 
     images:
       choose_file: "Choose file"
@@ -171,17 +190,23 @@ en:
 
     topbar:
       admin: "Admin"
+      menu: "Menu"
       sign_out: "Sign out"
 
     leftbar:
       build: "Build"
+      calendar_sources: "Calendar sources"
       content_types: "Content types"
       discord: "Discord"
+      find_event: "Find an event"
       get_support: "Get support"
       handbook: "Handbook"
       import_status: "Import status"
       in_development: "In development"
+      label: "Main navigation"
+      quick_actions: "Quick actions"
       report_bug: "Report a bug"
+      tools: "Tools"
 
     # =========================================================================
     # PAGES
@@ -264,10 +289,15 @@ en:
     articles:
       sections:
         details: "Article Details"
+      references:
+        remove_last_partnership: "Remove the last partnership you manage from this article?"
       fields:
         title_placeholder: "Enter article title..."
         published: "Published"
         not_published: "Not published"
+        pull_quote_label: "Pull quote"
+        pull_quote_hint: "Optional. Shown as a highlighted quote after the third paragraph of the article."
+        pull_quote_placeholder: "Enter a short quote to pull out..."
       markdown:
         write: "Write"
         preview: "Preview"
@@ -284,11 +314,19 @@ en:
       image:
         title: "Article Image"
         description: "This image will appear at the top of the article and in social media previews."
+        credit_label: "Image credit"
+        credit_placeholder: "e.g. Photo by Jane Smith"
 
     # -------------------------------------------------------------------------
     # Calendars
     # -------------------------------------------------------------------------
     calendars:
+      flash:
+        created: "Calendar created. Its events are being imported, and the status above the form shows when the import finishes."
+        not_saved: "Calendar did not save"
+        queued: "Calendar added to the import queue"
+        updated: "Calendar successfully updated"
+        updated_and_queued: "Calendar updated. Its events are being imported again with the new settings."
       handbook_hint_html: 'See the <a href="https://handbook.placecal.org/reference/supported-calendar-sources" class="link underline hover:no-underline text-placecal-orange-dark" target="_blank">handbook</a> for setup instructions'
       wizard:
         title: "Create a New Calendar"
@@ -302,14 +340,31 @@ en:
           title: "Connect Your Calendar"
           description: "Paste the URL of your calendar feed. We'll automatically detect the format."
           test_button: "Test"
+          test_ok: "OK!"
+          test_error: "Error"
+          rewritten:
+            google: "We changed this to your calendar's feed address, which is the one PlaceCal can read."
+            eventbrite: "We changed this to the organiser's Eventbrite page, so PlaceCal imports all their events, not just this one."
+            luma: "We changed this to your Luma calendar's feed address, which is the one PlaceCal can read."
           success: "This URL is valid and ready to import!"
           error: "Unable to validate this URL"
+          api_key_heading: "This calendar needs an API key"
+          undetected_heading: "We couldn't detect the calendar type"
+          undetected: "This URL works, but we couldn't tell what kind of calendar it is. Choose its calendar type below."
+          blank: "Please enter a URL"
+          invalid: "Please enter a valid URL"
+          unsupported: "Unable to detect calendar format"
+          connection_error: "Connection error. Please try again."
+          default_name: "Calendar"
           detected_format: "Detected format:"
           importer_hint: "Usually auto-detected. Only change if needed."
           api_importer_warning: "%{name} uses an API key to import events. This URL is used to identify the organiser but won't be fetched directly."
           forbidden: "This URL returned a 403 (forbidden). The site may be blocking automated access. Please check the URL is correct and that the feed is publicly accessible."
           not_found: "This URL returned a 404 (not found). Please check the URL is correct and that the feed or page has not been removed or set to private."
           unreadable: "The source URL could not be read (code=%{code})"
+          private_address: "This URL points to a private or internal network address, which cannot be used as a calendar source."
+          too_many_redirects: "This URL redirected too many times. Please use the final address of the feed."
+          too_slow: "Importing this calendar took longer than %{minutes} minutes, so it was stopped. It will be tried again at the next hourly import."
           unreachable: "The source could not be reached (it timed out or refused a secure connection). It may be temporarily down — please check the URL and try again later."
         organiser:
           title: "Organiser"
@@ -342,6 +397,7 @@ en:
         default_location_blank: "(No default location)"
         default_location_hint: "Used when strategy requires a fallback location"
         name_hint: "A simple description to help remember what this calendar is"
+        default_description_hint: 'Used as the description of imported events whose feed gives none, such as "Details are on our Discord". Events with their own description keep it. Takes effect at the next import.'
         partner_hint: "Which group organises these events?"
         partner_organiser: "Partner Organiser"
         source_placeholder: "https://your-domain.com/events.ics"
@@ -360,34 +416,252 @@ en:
         no_location: "No location"
         past: "Recent Past Events"
       importer:
+        calendar_occurrence_limit: "This calendar has more than %{count} upcoming event dates, so the import stopped there. Events after that point were not updated."
+        unreadable_address:
+          example: '"%{summary}" (%{location})'
+          no_street:
+            one: "Couldn't read an address for %{examples}: its location has no street line."
+            other: "Couldn't read an address for %{count} events because their locations have no street line, for example %{examples}."
+          no_postcode:
+            one: "Couldn't read an address for %{examples}: its location has no postcode."
+            other: "Couldn't read an address for %{count} events because their locations have no postcode, for example %{examples}."
+          postcode_not_found:
+            one: "Couldn't read an address for %{examples}: its postcode wasn't found."
+            other: "Couldn't read an address for %{count} events because their postcodes weren't found, for example %{examples}."
+          lookup_unavailable:
+            one: "Couldn't read an address for %{examples}: the location service isn't responding."
+            other: "Couldn't read an address for %{count} events because the location service isn't responding, for example %{examples}."
+          outside_neighbourhoods:
+            one: "Couldn't read an address for %{examples}: its postcode is outside the neighbourhoods PlaceCal covers."
+            other: "Couldn't read an address for %{count} events because their postcodes are outside the neighbourhoods PlaceCal covers, for example %{examples}."
+        source_unavailable: "%{source} didn't respond, so this import was skipped and the calendar's events were left as they were."
+        room_number_without_venue: "This calendar reads room numbers from its events but has no default location to put the rooms in. Choose a default location."
+        feed_empty:
+          one: "The feed has had no events since %{since}. Its upcoming event stays listed until %{removal}, and is removed then if the feed is still empty."
+          other: "The feed has had no events since %{since}. Its %{count} upcoming events stay listed until %{removal}, and are removed then if the feed is still empty."
+        feed_empty_removed: "The feed has had no events since %{since}, so its upcoming events have been removed."
+        feed_empty_no_events: "The feed has had no events since %{since}."
         importing: "Importing..."
+        import_finished: "Import finished"
         last_import: "Last import:"
+        next_check: "Next check:"
+        latest_run: "Latest run #%{id}"
         notices: "Import notices"
+        occurrence_limit: '"%{summary}" repeats more than %{count} times, so only its first %{count} dates were imported.'
         pending: "Pending import"
         reimport: "Re-import now"
         retry_import: "Retry import"
         source_changed: "Source changed:"
         status_label: "Status:"
         success: "Success"
+        unreadable_event_dates: 'Skipped "%{event}" because its dates could not be read (%{error}).'
       warnings:
         stale: "Potential stale calendar - not updated in over 6 months."
       danger_zone:
         delete_description: "Permanently remove this calendar and all %{count} associated events. This action cannot be undone."
+      show:
+        past_tab: "Past (%{count})"
+        upcoming_tab: "Upcoming (%{count})"
+      sources:
+        title: "What each calendar source imports"
+        intro: "Each row is a source PlaceCal can import events from. Each cell names the field PlaceCal reads from that source to fill the event field in its column."
+        source: "Source"
+        tier: "Tier"
+        any_website: "Any website"
+        not_imported: "Not imported"
+        tiers:
+          gold:
+            label: "Gold: open standard"
+            description: "The source publishes its events in standard formats (iCal or schema.org)."
+          silver:
+            label: "Silver: official proprietary format"
+            description: "The platform's official API or feed, in its own proprietary format."
+          bronze:
+            label: "Bronze: unofficial proprietary format"
+            description: "Data the platform doesn't officially publish for reuse, which can change without notice."
+        link: "See what each source imports"
+        fields:
+          title: "Title"
+          description: "Description"
+          start_time: "Start"
+          end_time: "End"
+          repeats: "Repeats"
+          location: "Event location"
+          webpage: "Event webpage"
+          online_link: "Meeting link"
+          ticket_url: "Ticket link"
+          price: "Price"
+          sold_out: "Sold out"
+          status: "Cancelled or postponed"
+          image: "Image"
+          source_categories: "Source categories"
+          source_organiser: "Source organiser"
+
+    # -------------------------------------------------------------------------
+    # Event inspector
+    # -------------------------------------------------------------------------
+    events:
+      lookup:
+        intro: "Paste a public event link from any PlaceCal site, or an event ID, to see where the event came from."
+        not_found: "No event matches that URL or ID."
+        placeholder: "Event URL or ID"
+        submit: "Find"
+        title: "Find an event"
+      show:
+        auto_detect: "Auto detect"
+        auto_detected: "Auto detect (last used %{importer})"
+        calendar: "Source calendar"
+        details: "Event details"
+        does_not_repeat: "Does not repeat"
+        fields:
+          address: "Address"
+          calendar_name: "Calendar"
+          created_at: "Created"
+          dtend: "Ends"
+          dtstart: "Starts"
+          importer: "Importer"
+          last_import_at: "Last import"
+          online_link: "Meeting link"
+          organiser: "Organiser"
+          place: "Place"
+          publisher_url: "Publisher URL"
+          raw_location: "Location in the feed"
+          repeats: "Repeats"
+          source: "Source URL"
+          state: "State"
+          status: "Status"
+          uid: "UID"
+          updated_at: "Last updated"
+        location: "Location"
+        no_calendar: "This event was not imported from a calendar."
+        no_upcoming_siblings: "No upcoming events from this calendar share this event's title."
+        none: "Not set"
+        partners: "Partners"
+        public_page: "View the public page"
+        siblings: "Same title, same calendar"
+        siblings_count: "%{upcoming} upcoming of %{total} other events from this calendar with this title."
+        siblings_shown:
+          one: "Showing the next upcoming event."
+          other: "Showing the next %{count} upcoming events."
+        statuses:
+          cancelled: "Cancelled"
+          postponed: "Postponed"
+          scheduled: "Scheduled"
 
     # -------------------------------------------------------------------------
     # Jobs / Import Status
     # -------------------------------------------------------------------------
     jobs:
-      title: "Calendar Importer Status"
-      description: "Overview of all calendar import jobs and their current state."
+      title: "Import status"
       stats:
-        jobs: "Jobs"
+        waiting: "Jobs waiting"
+        running: "Jobs running"
+        failed: "Jobs failed"
+      states:
+        idle: "Idle"
+        in_queue: "Queued"
+        in_worker: "Importing"
+        error: "Error"
+        bad_source: "Bad source"
       sections:
-        busy_calendars: "Busy Calendars"
-        error_calendars: "Error Calendars"
-      empty:
-        title: "All Clear"
-        description: "No calendars with errors or currently importing."
+        failed_jobs: "Failed jobs"
+      state_groups:
+        problem: "Has a problem"
+      columns:
+        error: "Error"
+        last_tried: "Last tried"
+        last_succeeded: "Last succeeded"
+      failed_note:
+        one: "The latest failure, which won't run again unless you retry it."
+        other: "The latest %{count} failures, which won't run again unless you retry them."
+      failed_columns:
+        job: "Job"
+        about: "Calendar"
+        error: "Error"
+        failed_at: "Failed"
+        actions: "Actions"
+      kinds:
+        import: "Calendar import"
+        email: "Email"
+        maintenance: "Daily maintenance"
+        scan: "Hourly calendar scan"
+      actions:
+        reimport: "Re-import"
+        retry: "Retry"
+        dismiss: "Dismiss"
+      flash:
+        retried: "Queued the job to run again."
+        dismissed: "Dismissed the failed job."
+
+    import_runs:
+      outcome: "Outcome"
+      outcomes:
+        imported: "Imported"
+        unchanged: "Unchanged"
+        skipped: "Skipped"
+        error: "Error"
+        bad_source: "Bad source"
+        interrupted: "Interrupted"
+        running: "Running"
+      outcome_filters:
+        failed: "Failed"
+        imported: "Imported"
+        unchanged: "Unchanged"
+        skipped: "Skipped"
+        running: "Running"
+      columns:
+        when: "When"
+        calendar: "Calendar"
+        outcome: "Outcome"
+        importer: "Importer"
+        added: "Added"
+        changed: "Changed"
+        removed: "Removed"
+        skipped: "Skipped"
+        took: "Took"
+      took:
+        under_a_second: "<1s"
+        seconds:
+          one: "%{count}s"
+          other: "%{count}s"
+        minutes: "%{minutes}m %{seconds}s"
+        whole_minutes:
+          one: "%{count}m"
+          other: "%{count}m"
+      default_errors:
+        error: "The import failed without saying why."
+        bad_source: "The source couldn't be read."
+        interrupted: "The import stopped before it finished: it ran over the time limit, or the worker restarted."
+      location_results:
+        matched_venue: "At a partner"
+        event_address: "Its own address"
+        default_location: "Default location"
+        room: "Room at the default location"
+        none: "No location"
+        failed: "Couldn't be placed"
+        skipped: "Skipped"
+      show:
+        title: "Import run #%{id}"
+        importer: "Importer"
+        took: "Took"
+        changes: "Events"
+        changes_summary: "%{added} added, %{changed} changed, %{removed} removed, %{skipped} skipped"
+        notices:
+          one: "1 notice"
+          other: "%{count} notices"
+        events_title:
+          one: "1 event in the feed"
+          other: "%{count} events in the feed"
+        events_kept: "How each event in the feed was read and placed. Only a calendar's latest import keeps this list."
+        events_gone: "Only a calendar's latest import keeps its list of events, and a newer import has replaced this one's."
+        untitled: "(no title)"
+        recent_runs: "Recent runs of this calendar"
+        columns:
+          event: "Event in the feed"
+          location: "Location as given"
+          placed: "Placed"
+          occurrences: "Dates"
+          note: "Note"
 
     # -------------------------------------------------------------------------
     # Neighbourhoods
@@ -452,7 +726,7 @@ en:
     # -------------------------------------------------------------------------
     partnership_broadcasts:
       index:
-        title: "Broadcasts — %{partnership}"
+        title: "Broadcasts: %{partnership}"
         subtitle: "Updates sent to the admins of partners in this partnership."
         new_button: "New broadcast"
         action_link: "Broadcasts"
@@ -465,7 +739,7 @@ en:
           recipients: "Recipients"
           excluded: "Excluded"
       new:
-        title: "New broadcast — %{partnership}"
+        title: "New broadcast: %{partnership}"
         body_hint: "Plain text. Replies will go to your email address."
         preview_button: "Preview & confirm"
       confirm:
@@ -487,6 +761,9 @@ en:
     partners:
       columns:
         info_confirmed: "Info Confirmed"
+      destroy:
+        success: "Partner was successfully destroyed."
+        failure: "Partner was not deleted. %{errors}"
       filters:
         has_calendar: "Has Calendar?"
         has_admin: "Has Admin?"
@@ -501,11 +778,11 @@ en:
         send_invite: "Send verification invite"
         confirm: "Email a verification invite to %{email}?"
         verified: "Verified on %{date}."
-        invite_sent: "Invite sent to %{email} on %{date} — not yet verified."
+        invite_sent: "Invite sent to %{email} on %{date}. Not yet verified."
         not_verified: "No verification invite has been sent."
       send_verification_invite:
         sent: "Verification invite sent to %{email}"
-        no_contact_email: "No contact email is set for this partner — add one first"
+        no_contact_email: "No contact email is set for this partner. Add one first"
       admins:
         add_existing: "Add existing user..."
         add_new: "Invite new admin"
@@ -536,6 +813,10 @@ en:
         description_hint: "Full description of what this partner does"
         summary_hint: "A brief one-line summary"
         website_placeholder: "https://your-website.org"
+      social_links:
+        hint: "Paste the address of your page on any social network, such as Bluesky, Mastodon, Instagram or Facebook."
+        add: "Add a link"
+        input_label: "Social link address"
       image:
         title: "Partner Image"
       validation:
@@ -604,21 +885,23 @@ en:
     # -------------------------------------------------------------------------
     sites:
       sections:
-        admin_description: "Publishing, URLs, and site management options."
+        admin_description: "Publishing, domain, and site management options."
         basic_info_description: "Core details about this site."
         display_level: "Display Level"
         display_level_description: "What level of geographical zoom should PlaceCal display in badges next to partners and events?"
         images_description: "Logos, hero image, and visual theme for the site."
-        main_neighbourhood: "Main Neighbourhood"
-        main_neighbourhood_description: "This neighbourhood will be listed in the main PlaceCal directory. It cannot be changed after the site is created."
         neighbourhoods_description: "Define the geographical areas this site covers."
-        other_neighbourhoods: "Other Neighbourhoods"
-        other_neighbourhoods_description: "Information from these neighbourhoods will also be displayed on this site."
         partnerships_description: "Filter which partners appear on this site."
         preview_description: "Partners and events that will appear on this site."
         preview_title: "Site Content Preview"
+        site_neighbourhoods_description: "Partners in any of these neighbourhoods can appear on this site."
       fields:
         alt_text_hint: "How should a screen reader describe this image?"
+        contact_email_hint: 'Where "get in touch" enquiries from this site are sent, and shown publicly as an email link on the Get in touch page. Setting this also adds the Get in touch link to the site navigation. Leave blank to send to PlaceCal support.'
+        domain_external: "External website: %{domain}. Links from the PlaceCal directory go there, and PlaceCal keeps serving this site at %{subdomain}."
+        domain_hint: "Leave blank to use %{subdomain}. Set it for a custom domain, or for the site's own external website. PlaceCal serves a domain only once it is in the production host list and its DNS points at PlaceCal."
+        domain_placeholder: "example.org"
+        domain_served: "Served by PlaceCal at %{domain}."
         hero_handbook_link: "See handbook for guidance"
         hero_image_description: "The large image at the top of your site's homepage."
         hero_text_hint: "Large text for the homepage banner"
@@ -630,6 +913,10 @@ en:
         published_hint: "Advertise this site on the PlaceCal homepage"
         publishing_status: "Publishing Status"
         site_admin: "Site Admin"
+        slug_placeholder: "your-site"
+      domain_status:
+        external: "External website"
+        served: "Served by PlaceCal"
       neighbourhoods:
         legacy_warning: "This neighbourhood is not from the current release. Please contact a PlaceCal admin."
       preview:
@@ -642,6 +929,15 @@ en:
         empty:
           hint: "Add neighbourhoods to this site to include their calendars"
           title: "No calendars on this site"
+    # -------------------------------------------------------------------------
+    # Supporters
+    # -------------------------------------------------------------------------
+    supporters:
+      sections:
+        details: "Supporter Details"
+        display: "Display Settings"
+        logo: "Logo"
+        sites: "Sites"
     # -------------------------------------------------------------------------
     # Users
     # -------------------------------------------------------------------------
@@ -657,7 +953,6 @@ en:
         neighbourhoods_hint: "Neighbourhoods this user has access to."
         neighbourhoods_hint_root: "Grants access to every partner and calendar in these neighbourhoods. Use with care!"
         partners_hint: "Partners this user can edit, as well as their associated calendars."
-        new_neighbourhood: "New Neighbourhood"
         partnerships_hint: "Grants access to add or remove partners from partnerships"
         sites_hint: "Sites where this user is assigned as admin"
         role_hint: "Determines the user's system-wide access level and permissions."

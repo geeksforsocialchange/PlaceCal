@@ -14,29 +14,30 @@ RSpec.describe Components::Directory::NeighbourhoodCascade, type: :component do
     ]
   end
 
-  it "labels the control once" do
-    render_inline(described_class.new(tree: tree))
+  it "labels the group of dropdowns once" do
+    render_inline(described_class.new(tree:))
 
-    expect(page).to have_css("label", text: "Neighbourhood", count: 1)
+    expect(page).to have_css("[role='group'][aria-labelledby='neighbourhood_cascade_label']")
+    expect(page).to have_css("#neighbourhood_cascade_label", text: "Neighbourhood", count: 1)
   end
 
   it "wires up the cascade controller" do
-    render_inline(described_class.new(tree: tree))
+    render_inline(described_class.new(tree:))
 
     expect(page).to have_css("[data-controller='neighbourhood-cascade']")
   end
 
   it "renders a root dropdown of regions, styled like the other filters" do
-    render_inline(described_class.new(tree: tree))
+    render_inline(described_class.new(tree:))
 
-    # Same CustomSelect widget — a hidden select plus a styled trigger button.
+    # Same UI::Select widget — a hidden select plus a styled trigger button.
     expect(page).to have_css("[data-controller='custom-select'] select[name='neighbourhood']")
     expect(page).to have_text("All neighbourhoods")
     expect(page).to have_text("Northvale (3)")
   end
 
   it "drills into the selected region with an 'All of' option" do
-    render_inline(described_class.new(tree: tree, selected: "1"))
+    render_inline(described_class.new(tree:, selected: "1"))
 
     expect(page).to have_text("All of Northvale")
     expect(page).to have_text("Millbrook (3)")

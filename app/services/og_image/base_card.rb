@@ -4,7 +4,7 @@ require 'vips'
 
 module OgImage
   # Bump to invalidate cached cards when the design changes.
-  VERSION = 3
+  VERSION = 5
 
   # Renders 1200x630 Open Graph share card PNGs with libvips.
   #
@@ -13,9 +13,9 @@ module OgImage
   # icon + text detail rows and the PlaceCal logo as a bottom-right
   # watermark. Subclasses supply content via #label, #title, #rows etc.
   #
-  # Site-backed cards (Site, Partnership) also share an optional hero-image
-  # background layout here, opted into by overriding #hero_path.
-  # rubocop:disable Metrics/ClassLength -- cohesive drawing helpers + hero layout
+  # Site-backed cards also share an optional hero-image background layout
+  # here, opted into through SiteHero.
+  # rubocop:disable-next Metrics/ClassLength -- cohesive drawing helpers + hero layout
   class BaseCard
     WIDTH = 1200
     HEIGHT = 630
@@ -122,21 +122,9 @@ module OgImage
       nil
     end
 
-    # Branding pinned to the bottom of the hero panel. Defaults to the
-    # "Powered by PlaceCal" lockup; PlaceCal-native cards use the bare logo.
+    # Branding pinned to the bottom of the hero panel.
     def hero_lockup
-      powered_by_lockup(logo_height: 32, opacity: 0.85)
-    end
-
-    # "POWERED BY" + logo as one transparent group, centre-aligned.
-    def powered_by_lockup(logo_height:, opacity:)
-      logo = svg_asset('logo-header.svg', height: logo_height)
-      label_img = text(t('powered_by'), size: 19, face: 'Rawline ExtraBold',
-                                        colour: ICON_BROWN, letter_spacing: 2)
-      group = Vips::Image.black(label_img.width + 12 + logo.width, logo.height, bands: 4)
-                         .copy(interpretation: :srgb)
-      group = composite(group, label_img, 0, (logo.height - label_img.height) / 2)
-      apply_opacity(composite(group, logo, label_img.width + 12, 0), opacity)
+      svg_asset('logo-header.svg', height: 32, opacity: 0.85)
     end
 
     # linear-gradient(105deg, rgba(43,36,31,.34) 0%, .10 42%, transparent 64%)
@@ -203,6 +191,10 @@ module OgImage
       composite(canvas, logo, WIDTH - 80 - logo.width, HEIGHT - 62 - logo.height)
     end
 
+    def bare_domain(url)
+      url.sub(%r{\Ahttps?://}, '').chomp('/')
+    end
+
     # ==== Content supplied by subclasses ====
 
     def label
@@ -229,9 +221,9 @@ module OgImage
     # ==== Drawing helpers ====
 
     # Category pill: extrabold uppercase with 2.5px tracking on a rounded bar.
-    # rubocop:disable Metrics/ParameterLists -- keyword args mirroring CSS pill properties
+    # rubocop:disable-next Metrics/ParameterLists -- keyword args mirroring CSS pill properties
     def pill(text_value, background, foreground, size: 22, pad: 24, height: PILL_HEIGHT)
-      label_img = text(text_value.upcase, size: size, face: 'Rawline ExtraBold', colour: foreground,
+      label_img = text(text_value.upcase, size:, face: 'Rawline ExtraBold', colour: foreground,
                                           letter_spacing: 2.5)
       width = label_img.width + (pad * 2)
       bar = svg(<<~SVG)
@@ -241,7 +233,6 @@ module OgImage
       SVG
       composite(bar, label_img, pad, ((height - label_img.height) / 2.0).round)
     end
-    # rubocop:enable Metrics/ParameterLists
 
     # Load an uploaded photo as an opaque width x height tile with optional
     # rounded corners applied through an alpha mask.
@@ -249,7 +240,7 @@ module OgImage
     # - fit: :contain shrinks the whole image to fit on a cream tile, so
     #   wide logos stay intact instead of being cropped (matches the site).
     def photo(path, width:, height:, radius: nil, fit: :cover)
-      img = fitted_photo(path, width: width, height: height, fit: fit)
+      img = fitted_photo(path, width:, height:, fit:)
       return img.bandjoin(255) unless radius
 
       mask = svg(<<~SVG)
@@ -263,14 +254,14 @@ module OgImage
     # Returns an opaque 3-band sRGB image of exactly width x height.
     def fitted_photo(path, width:, height:, fit:)
       if fit == :contain
-        img = Vips::Image.thumbnail(path, width, height: height, size: :down)
+        img = Vips::Image.thumbnail(path, width, height:, size: :down)
         img = img.colourspace(:srgb) unless img.interpretation == :srgb
         img = img.flatten(background: hex_to_rgb(CREAM)) if img.has_alpha?
         left = ((width - img.width) / 2.0).round
         top = ((height - img.height) / 2.0).round
         img.embed(left, top, width, height, extend: :background, background: hex_to_rgb(CREAM))
       else
-        img = Vips::Image.thumbnail(path, width, height: height, crop: :centre)
+        img = Vips::Image.thumbnail(path, width, height:, crop: :centre)
         img = img.colourspace(:srgb) unless img.interpretation == :srgb
         img = img.flatten(background: hex_to_rgb(CREAM)) if img.has_alpha?
         img
@@ -278,8 +269,8 @@ module OgImage
     end
 
     def title_text(value, size: 76, line_height: 1.04)
-      text(value, size: size, face: 'Trocchi', colour: BROWN,
-                  wrap_width: TITLE_MAX_WIDTH, max_height: TITLE_MAX_HEIGHT, line_height: line_height)
+      text(value, size:, face: 'Trocchi', colour: BROWN,
+                  wrap_width: TITLE_MAX_WIDTH, max_height: TITLE_MAX_HEIGHT, line_height:)
     end
 
     # Render text via pango. Returns an RGBA image in the given colour.
@@ -319,7 +310,7 @@ module OgImage
       # Point sizes at 72dpi render 1pt == 1px. With autofit the dpi is left
       # for vips to choose: it picks the largest that fits width x height,
       # shrinking overlong titles to fit.
-      options = { font: size.to_s, align: align }
+      options = { font: size.to_s, align: }
       options[:width] = wrap_width if wrap_width
       if autofit
         options[:height] = max_height
@@ -340,7 +331,7 @@ module OgImage
     end
 
     def svg(markup, scale: 1.0, opacity: nil)
-      img = Vips::Image.new_from_buffer(markup, '', scale: scale)
+      img = Vips::Image.new_from_buffer(markup, '', scale:)
       img = apply_opacity(img, opacity) if opacity
       img
     end
@@ -355,7 +346,7 @@ module OgImage
               else
                 1.0
               end
-      img = Vips::Image.new_from_buffer(buffer, '', scale: scale)
+      img = Vips::Image.new_from_buffer(buffer, '', scale:)
       img = apply_opacity(img, opacity) if opacity
       img
     end
@@ -376,5 +367,4 @@ module OgImage
       I18n.t(key, scope: 'og_image', **)
     end
   end
-  # rubocop:enable Metrics/ClassLength
 end

@@ -10,7 +10,7 @@ class PartnerDigestMailer < ApplicationMailer
   # @param digest [PartnerDigest] injectable for previews
   def digest(user, digest: PartnerDigest.new(user))
     props = {
-      digest: digest,
+      digest:,
       confirm_url: partner_info_confirmation_url(token: PartnerInfoConfirmationsController.token_for(user)),
       preferences_url: email_preferences_url_for(user),
       sign_in_url: new_user_session_url,

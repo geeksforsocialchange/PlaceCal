@@ -4,9 +4,9 @@ class PlaceCalSchema < GraphQL::Schema
   # mutation(Types::MutationType)
 
   default_max_page_size 100
-  # Query depth and complexity limits are set per-query in GraphqlController
-  # to exempt introspection queries (which are inherently deep and complex).
-  # Limits: max_depth 10, max_complexity 1500
+  max_depth 10, count_introspection_fields: false
+  max_complexity 1500, count_introspection_fields: false
+  query_analyzer Analyzers::MaxListNesting
 
   query Types::QueryType
 
@@ -15,15 +15,6 @@ class PlaceCalSchema < GraphQL::Schema
 
   # Performance monitoring via AppSignal
   trace_with GraphQL::Tracing::AppsignalTrace
-
-  # GraphQL-Ruby calls this when something goes wrong while running a query:
-  def self.type_error(err, context)
-    # if err.is_a?(GraphQL::InvalidNullError)
-    #   # report to your bug tracker here
-    #   return nil
-    # end
-    super
-  end
 
   # Union and Interface Resolution
   def self.resolve_type(_abstract_type, _obj, _ctx)

@@ -27,6 +27,27 @@ RSpec.describe PartnerPolicy, type: :policy do
     it { is_expected.to permit_action(:destroy) }
   end
 
+  describe "#permitted_attributes" do
+    let(:user) { create(:root_user) }
+
+    it "permits the social links as a list, and none of the old single-network fields" do
+      attrs = described_class.new(user, partner).permitted_attributes
+      nested = attrs.grep(Hash).reduce({}, :merge)
+
+      expect(nested[:social_links]).to eq([])
+      expect(attrs).not_to include(:facebook_link, :twitter_handle, :instagram_handle)
+    end
+
+    it "lets a partner admin save a list of links through strong params" do
+      partner_admin = create(:partner_admin, partner:)
+      params = ActionController::Parameters.new(partner: { social_links: ["https://x.com/a", "https://bsky.app/profile/a"], twitter_handle: "a" })
+
+      permitted = params.require(:partner).permit(described_class.new(partner_admin, partner).permitted_attributes)
+
+      expect(permitted.to_h).to eq("social_links" => ["https://x.com/a", "https://bsky.app/profile/a"])
+    end
+  end
+
   describe "for a partner admin" do
     let(:user) { create(:partner_admin) }
     let(:partner) { user.partners.first }
@@ -56,11 +77,11 @@ RSpec.describe PartnerPolicy, type: :policy do
     let(:user) { create(:neighbourhood_admin, neighbourhood: ward) }
     let(:partner_in_neighbourhood) do
       address = create(:address, neighbourhood: ward)
-      create(:partner, address: address)
+      create(:partner, address:)
     end
     let(:partner_outside_neighbourhood) do
       address = create(:oldtown_address)
-      create(:partner, address: address)
+      create(:partner, address:)
     end
 
     context "on a partner in their neighbourhood" do
@@ -91,13 +112,13 @@ RSpec.describe PartnerPolicy, type: :policy do
     end
     let(:partner_in_partnership) do
       address = create(:address, neighbourhood: ward)
-      partner = create(:partner, address: address)
+      partner = create(:partner, address:)
       partner.tags << partnership_tag
       partner
     end
     let(:partner_not_in_partnership) do
       address = create(:address, neighbourhood: ward)
-      create(:partner, address: address)
+      create(:partner, address:)
     end
 
     context "on a partner in their partnership" do

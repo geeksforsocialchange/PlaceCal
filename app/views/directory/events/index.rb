@@ -18,6 +18,7 @@ class Views::Directory::Events::Index < Views::Base
 
   def view_template
     content_for(:title) { ::Event.model_name.human(count: 2) }
+    content_for(:og_page) { 'events' }
     content_for(:description) { t('directory.events.index.description', count: @total_count) }
 
     Directory::PageHero(
@@ -28,11 +29,15 @@ class Views::Directory::Events::Index < Views::Base
     )
 
     div(class: 'container-public py-6') do
-      render_filters
-      render_period_tabs
-      render_results_header
-      render_event_list
-      Directory::Paginator(pagy: @pagy) if @pagy
+      UI::Stack(gap: :md) do
+        render_filters
+        div do
+          render_period_tabs
+          render_results_header
+          render_event_list
+          Directory::Paginator(pagy: @pagy) if @pagy
+        end
+      end
     end
   end
 
@@ -43,9 +48,8 @@ class Views::Directory::Events::Index < Views::Base
   end
 
   def render_filters
-    form(action: events_path, method: 'get',
-         class: 'bg-home-background-3 rounded-card p-4 mb-4') do
-      div(class: 'flex flex-wrap gap-3 items-end') do
+    UI::Card(variant: :panel, padding: :sm, tag: :form, action: events_path, method: 'get') do
+      UI::Cluster(gap: :sm_md, align: :end) do
         render_search_field
         render_partnership_select
         render_period_select
@@ -55,20 +59,15 @@ class Views::Directory::Events::Index < Views::Base
   end
 
   def render_search_field
-    div(class: 'flex-1 min-w-50') do
-      label(for: 'q', class: 'block allcaps-label text-tertiary mb-1') { t('directory.filters.search') }
-      input(
-        type: 'text', name: 'q', id: 'q', value: @query,
-        placeholder: t('directory.events.index.search_placeholder'),
-        class: 'w-full border-2 border-rules rounded-full px-4 py-2 text-sm bg-background text-foreground outline-none focus:border-foreground transition-colors'
-      )
+    UI::Field(label: t('directory.filters.search'), id: 'q', class: 'flex-1 min-w-50') do
+      UI::Input(name: 'q', id: 'q', value: @query, placeholder: t('directory.events.index.search_placeholder'))
     end
   end
 
   def render_partnership_select
     return if @partnerships_list.none?
 
-    Directory::CustomSelect(
+    UI::Select(
       name: 'partnership',
       label_text: t('directory.filters.partnership'),
       options: @partnerships_list.map { |item| { id: item[:slug], name: item[:name] } },
@@ -77,7 +76,7 @@ class Views::Directory::Events::Index < Views::Base
   end
 
   def render_period_select
-    Directory::CustomSelect(
+    UI::Select(
       name: 'period',
       label_text: t('directory.events.index.period_label'),
       options: SELECT_PERIODS.map { |value| { id: value, name: period_option_label(value) } },
@@ -87,17 +86,9 @@ class Views::Directory::Events::Index < Views::Base
   end
 
   def render_buttons
-    div(class: 'flex gap-2 items-end') do
-      button(type: 'submit',
-             class: 'bg-foreground text-background rounded-full px-5 py-2 text-sm font-bold border-0 cursor-pointer hover:bg-tertiary transition-colors') do
-        plain t('directory.filters.apply')
-      end
-      if any_filter_active?
-        a(href: events_path,
-          class: 'inline-flex items-center rounded-full px-4 py-2 text-sm font-bold text-tertiary border-2 border-rules no-underline hover:border-foreground transition-colors') do
-          plain t('directory.filters.clear')
-        end
-      end
+    UI::Cluster(gap: :sm, align: :end, wrap: false) do
+      UI::Button(variant: :dark, size: :sm, shape: :field, type: 'submit') { t('directory.filters.apply') }
+      UI::Button(variant: :dark_outline, size: :sm, shape: :field, href: events_path) { t('directory.filters.clear') } if any_filter_active?
     end
   end
 
@@ -109,16 +100,17 @@ class Views::Directory::Events::Index < Views::Base
         active: @period == value
       }
     end
-    Directory::ToggleTabs(items: items, aria_label: t('directory.aria.time_period'))
+    Directory::ToggleTabs(items:, aria_label: t('directory.aria.time_period'))
   end
 
   def render_results_header
-    count = flat_events.size
+    count = @pagy&.count || flat_events.size
+
     div(class: 'text-sm text-tertiary py-2') do
       if count.zero?
         plain t('directory.events.index.results.none', period: period_phrase)
       else
-        plain t('directory.events.index.results.count', count: count, period: period_phrase)
+        plain t('directory.events.index.results.count', count:, period: period_phrase)
       end
     end
   end
@@ -140,7 +132,7 @@ class Views::Directory::Events::Index < Views::Base
       end
       div(class: 'grid md:grid-cols-2 gap-x-6') do
         day_events.each do |event|
-          Directory::EventRow(event: event)
+          Directory::EventRow(event:)
         end
       end
     end

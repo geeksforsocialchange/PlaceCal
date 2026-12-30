@@ -11,7 +11,7 @@ RSpec.describe "Partner info confirmations", type: :request do
 
   describe "GET /confirm-partner-info" do
     it "lists the partners being confirmed" do
-      get partner_info_confirmation_url(host: host, token: token)
+      get partner_info_confirmation_url(host:, token:)
 
       expect(response).to be_successful
       expect(response.body).to include(partner.name)
@@ -19,13 +19,13 @@ RSpec.describe "Partner info confirmations", type: :request do
     end
 
     it "renders the expired page for an invalid token" do
-      get partner_info_confirmation_url(host: host, token: "nonsense")
+      get partner_info_confirmation_url(host:, token: "nonsense")
 
       expect(response).to have_http_status(:gone)
     end
 
     it "rejects email-preferences tokens (different purpose)" do
-      get partner_info_confirmation_url(host: host, token: EmailPreferencesController.token_for(user))
+      get partner_info_confirmation_url(host:, token: EmailPreferencesController.token_for(user))
 
       expect(response).to have_http_status(:gone)
     end
@@ -33,7 +33,7 @@ RSpec.describe "Partner info confirmations", type: :request do
 
   describe "POST /confirm-partner-info" do
     it "records who confirmed, how, and when on every administered partner" do
-      post partner_info_confirmation_url(host: host), params: { token: token }
+      post partner_info_confirmation_url(host:), params: { token: }
 
       expect(response).to be_successful
       expect(response.body).to include(CGI.escapeHTML(I18n.t("partner_info_confirmations.confirmed.thanks")))
@@ -47,7 +47,7 @@ RSpec.describe "Partner info confirmations", type: :request do
     end
 
     it "does nothing with an invalid token" do
-      post partner_info_confirmation_url(host: host), params: { token: "nonsense" }
+      post partner_info_confirmation_url(host:), params: { token: "nonsense" }
 
       expect(response).to have_http_status(:gone)
       expect(partner.reload.info_confirmed_at).to be_nil

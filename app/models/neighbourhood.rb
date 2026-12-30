@@ -1,5 +1,28 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: neighbourhoods
+#
+#  id              :bigint           not null, primary key
+#  ancestry        :string
+#  level           :integer
+#  name            :string
+#  name_abbr       :string
+#  parent_name     :string
+#  partners_count  :integer          default(0), not null
+#  release_date    :datetime
+#  unit            :string           default("ward")
+#  unit_code_key   :string           default("WD19CD")
+#  unit_code_value :string
+#  unit_name       :string
+#
+# Indexes
+#
+#  index_neighbourhoods_on_ancestry        (ancestry)
+#  index_neighbourhoods_on_level           (level)
+#  index_neighbourhoods_on_partners_count  (partners_count)
+#
 class Neighbourhood < ApplicationRecord
   # ==== Includes / Extends ====
   has_ancestry
@@ -70,7 +93,7 @@ class Neighbourhood < ApplicationRecord
 
   # ==== Scopes ====
   scope :latest_release, -> { where release_date: LATEST_RELEASE_DATE }
-  scope :at_level, ->(level) { where(level: level) }
+  scope :at_level, ->(level) { where(level:) }
   scope :countries, -> { where(level: 5) }
   scope :regions, -> { where(level: 4) }
   scope :counties, -> { where(level: 3) }
@@ -115,18 +138,6 @@ class Neighbourhood < ApplicationRecord
           ) AS unique_partners
         )
       SQL
-    end
-
-    # @param scope [ActiveRecord::Relation<Neighbourhood>] base query to filter
-    # @param legacy_neighbourhoods [ActiveRecord::Relation<Neighbourhood>] old neighbourhoods to include
-    # @return [ActiveRecord::Relation<Neighbourhood>]
-    def find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods(scope, legacy_neighbourhoods)
-      scope = scope
-              .where('name is not null and name != \'\'')
-              .latest_release
-
-      scope = scope.or(where(id: legacy_neighbourhoods.pluck(:id))) if legacy_neighbourhoods.any?
-      scope
     end
   end
 

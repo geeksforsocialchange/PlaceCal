@@ -7,7 +7,7 @@ RSpec.describe BroadcastRecipientsQuery do
   let(:partner_in) { create(:partner, tags: [partnership]) }
   let(:partner_out) { create(:partner) }
 
-  let(:query) { described_class.new(partnership: partnership) }
+  let(:query) { described_class.new(partnership:) }
 
   it "reaches admins of partners tagged with the partnership, once each" do
     admin = create(:user)

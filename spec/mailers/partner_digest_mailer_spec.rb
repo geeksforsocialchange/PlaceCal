@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe PartnerDigestMailer, type: :mailer do
   let(:partner) { create(:partner, name: "Riverside Community Hub") }
-  let(:user) { create(:partner_admin, partner: partner, partner_digest_last_sent_at: 90.days.ago) }
+  let(:user) { create(:partner_admin, partner:, partner_digest_last_sent_at: 90.days.ago) }
 
   def body_of(email)
     email.parts.map(&:decoded).join
@@ -23,6 +23,15 @@ RSpec.describe PartnerDigestMailer, type: :mailer do
         expect(part.decoded).to include("email-preferences")
         expect(part.decoded).to include("/users/sign_in")
         expect(part.decoded).to include("/users/password/new")
+      end
+    end
+
+    it "greets the person by name, with no missing copy" do
+      user.update!(first_name: "Jo", last_name: "Bloggs")
+
+      email.parts.each do |part|
+        expect(part.decoded).to include("Hello Jo Bloggs,")
+        expect(part.decoded).not_to match(/translation missing/i)
       end
     end
 
@@ -46,6 +55,15 @@ RSpec.describe PartnerDigestMailer, type: :mailer do
         body = body_of(email)
         expect(body).to include(I18n.t("mailers.partner_digest.healthy.status"))
         expect(body).to include("Drop-in gardening morning")
+      end
+
+      it "gives event times with am or pm and leaves out cancelled events" do
+        create(:event, organiser: partner, dtstart: 1.week.from_now.change(hour: 14), summary: "Afternoon tea")
+        create(:event, organiser: partner, dtstart: 3.days.from_now, summary: "Called off", status: "cancelled")
+
+        body = body_of(email)
+        expect(body).to include("2:00pm: ")
+        expect(body).not_to include("Called off")
       end
 
       it "renders the failing variant with a plain-language reason" do

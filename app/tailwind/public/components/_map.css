@@ -1,0 +1,52 @@
+/* Leaflet builds its own popup markup and ships unlayered CSS, so these stay unlayered too */
+.leaflet-container {
+	font-family: var(--font-sans);
+}
+.leaflet-popup-content a {
+	font-size: var(--text-detail);
+}
+
+/* Leaflet colours its own links blue or black; every map keeps them in the text colour */
+.leaflet-container a {
+	color: var(--color-foreground);
+}
+
+/* Attribution links are 18px tall by default; WCAG 2.5.8 wants 24px targets */
+.leaflet-control-attribution a {
+	display: inline-block;
+	min-height: 24px;
+	line-height: 24px;
+}
+
+/* The directory homepage cluster map's markers; display: flex has to beat Leaflet's display: block on marker icons */
+.cluster-marker {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--color-foreground);
+	color: var(--color-background);
+	font-weight: var(--font-weight-extra-bold);
+	font-size: 0.75rem;
+	box-shadow: var(--shadow-marker);
+}
+.cluster-md {
+	font-size: 0.85rem;
+}
+.cluster-lg {
+	font-size: 1rem;
+}
+
+.partner-dot-target {
+	display: grid;
+	place-items: center;
+}
+
+.partner-dot {
+	width: 10px;
+	height: 10px;
+	background: var(--color-secondary);
+	border-radius: 50%;
+	border: 2px solid var(--color-background);
+	box-shadow: var(--shadow-dot);
+}

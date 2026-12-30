@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 module MapHelper
-  def args_for_map(map_points, site, style_mode, compact_mode)
-    data_for_markers = map_points.dup.reject(&:nil?).map do |mrkr|
+  def args_for_map(map_points, style_mode, compact_mode)
+    data_for_markers = map_points.dup.compact.map do |mrkr|
       {}.tap do |pin|
         pin[:position] = [mrkr[:lat], mrkr[:lon]]
         pin[:anchor] = link_to(mrkr[:name], partner_path(mrkr[:id]), data: { turbo_frame: '_top', turbo_action: 'replace' }) if mrkr[:id]
+        pin[:label] = mrkr[:name] if mrkr[:name].present?
       end
     end
 
@@ -16,24 +17,29 @@ module MapHelper
       iconUrl: image_path('icons/map/map-marker.png'),
       shadowUrl: image_path('icons/map/map-shadow.png'),
       markers: group_colocated_markers(data_for_markers),
-      styleUrl: style_url_for_site(site),
-      styleClass: map_style_class(data_for_markers, style_mode, compact_mode)
+      styleUrl: map_style_url,
+      styleClass: map_style_class(data_for_markers, style_mode, compact_mode),
+      zoomIn: t('components.map.zoom_in'),
+      zoomOut: t('components.map.zoom_out')
     }.to_json.html_safe
   end
+
+  # :multiple or :single, from the style asked for or else the number of points.
+  def map_layout(points, style_mode)
+    style_mode == :multi || (style_mode != :single && points.compact.length > 1) ? :multiple : :single
+  end
+
+  SINGLE_CLASSES = %w[border-5 border-rules rounded-card overflow-hidden z-0].freeze
+  # A multi-point map keeps its full height even when compact.
+  MULTIPLE_CLASSES = %w[h-(--height-map-full)].freeze
 
   private
 
   def map_style_class(points, style_mode, compact_mode)
-    out = []
-    out << case style_mode
-           when :single
-             'map--single'
-           when :multi
-             'map--multiple'
-           else
-             (points.length > 1 ? 'map--multiple' : 'map--single')
-           end
-    out << 'map--compact' if compact_mode
+    multiple = map_layout(points, style_mode) == :multiple
+    # One class per entry: the leaflet controller adds them with classList.add.
+    out = multiple ? MULTIPLE_CLASSES.dup : SINGLE_CLASSES.dup
+    out << 'h-(--height-map-compact)' if compact_mode && !multiple
     out
   end
 
@@ -42,8 +48,10 @@ module MapHelper
       next group.first if group.length == 1
 
       anchors = group.filter_map { |m| m[:anchor] }
-      merged = { position: position }
+      labels = group.filter_map { |m| m[:label] }
+      merged = { position: }
       merged[:anchor] = safe_join(anchors, tag.br) if anchors.any?
+      merged[:label] = labels.join(', ') if labels.any?
       merged
     end
   end
@@ -60,23 +68,17 @@ module MapHelper
 
   # Returns the URL to a themed MapLibre style JSON file
   # Uses OpenFreeMap vector tiles with custom colors matching site themes
-  def style_url_for_site(site)
-    # site can be a Site object or a slug string
-    site_record = site.is_a?(Site) ? site : Site.find_by(slug: site)
+  def map_style_url
+    # The request's theme resolves the style name. The directory and sites
+    # with an unregistered theme fall back to pink.
+    style_name = Current.theme.map_style_name || 'pink'
 
-    style_name = if site_record.nil?
-                   'pink'
-                 elsif site_record.theme.to_s == 'custom'
-                   # Custom themed sites use their slug (e.g., 'mossley')
-                   site_record.slug
-                 else
-                   site_record.theme.to_s
-                 end
+    # A style ships either in core's public/map-styles or, for extensions, as
+    # an asset at map-styles/<name>.json (e.g. app/assets/builds/map-styles/).
+    # Fall back to pink if neither exists.
+    return "/map-styles/#{style_name}.json" if Rails.public_path.join('map-styles', "#{style_name}.json").exist?
 
-    # Fall back to pink if style file doesn't exist
-    style_path = Rails.public_path.join('map-styles', "#{style_name}.json")
-    style_name = 'pink' unless File.exist?(style_path)
-
-    "/map-styles/#{style_name}.json"
+    asset = Rails.application.assets&.resolver&.resolve("map-styles/#{style_name}.json")
+    asset || '/map-styles/pink.json'
   end
 end

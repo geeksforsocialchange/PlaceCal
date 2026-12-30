@@ -90,7 +90,7 @@ class Views::Mailers::PartnerDigest::DigestText < Views::TextBase
   end
 
   def event_lines(events)
-    events.map { |event| "- #{I18n.l(event.dtstart, format: :datetime)} — #{event.summary}: #{event.permalink}" }
+    events.map { |event| "- #{I18n.l(event.dtstart, format: :digest_event)}: #{event.summary}, #{event.permalink}" }
   end
 
   def account_text

@@ -20,6 +20,6 @@ class PartnershipsQuery
   private
 
   def filter_by_query(partnerships, query)
-    partnerships.where('sites.name ILIKE :q OR sites.description ILIKE :q', q: "%#{query}%")
+    partnerships.where('sites.name ILIKE :q OR sites.description ILIKE :q', q: "%#{Site.sanitize_sql_like(query)}%")
   end
 end

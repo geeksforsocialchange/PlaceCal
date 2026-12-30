@@ -11,7 +11,7 @@ class PartnershipBroadcastMailer < ApplicationMailer
   # @param broadcast [PartnershipBroadcast]
   def broadcast(user, broadcast)
     props = {
-      broadcast: broadcast,
+      broadcast:,
       preferences_url: email_preferences_url_for(user)
     }
 

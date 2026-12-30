@@ -194,6 +194,17 @@ RSpec.describe "Admin::Users Datatable JSON API", type: :request do
     end
 
     context "edge cases" do
+      it "treats an underscore in a search as an ordinary character" do
+        create(:user, first_name: "Under", last_name: "Rock_roll")
+        create(:user, first_name: "Hyphen", last_name: "Rock-roll")
+
+        datatable_request("search" => { "value" => "k_r" })
+
+        names = response.parsed_body["data"].pluck("name").join
+        expect(names).to include("Under")
+        expect(names).not_to include("Hyphen")
+      end
+
       it "handles special characters in search" do
         create(:user, first_name: "Test", last_name: "OBrien")
 

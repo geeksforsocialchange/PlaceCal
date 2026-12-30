@@ -5,12 +5,6 @@ require "rails_helper"
 RSpec.describe RecurringPartnerDigestJob do
   include ActiveJob::TestHelper
 
-  before do
-    # Don't let the self-rescheduling re-enqueue muddy the assertions
-    setter = double("setter", perform_later: nil)
-    allow(described_class).to receive(:set).and_return(setter)
-  end
-
   context "when disabled (the default — launch gate)" do
     it "enqueues nothing even with due users" do
       create(:partner_admin)
@@ -55,6 +49,16 @@ RSpec.describe RecurringPartnerDigestJob do
 
       expect { described_class.perform_now }
         .not_to have_enqueued_job(PartnerDigestDeliveryJob)
+    end
+
+    it "keeps people with only hidden partners out of the cap" do
+      allow(described_class).to receive(:daily_send_cap).and_return(1)
+      create(:partner_admin).partners.first.update_columns(hidden: true) # rubocop:disable Rails/SkipsModelValidations
+      visible = create(:partner_admin)
+
+      described_class.perform_now
+
+      expect(PartnerDigestDeliveryJob).to have_been_enqueued.once.with(visible)
     end
 
     it "caps each run so a backlog drains over several days" do

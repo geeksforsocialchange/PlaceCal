@@ -6,7 +6,7 @@ class PartnershipBroadcastMailerPreview < ActionMailer::Preview
     partnership = Partnership.new(id: 1, name: "Millbrook Together")
     sender = User.new(id: 2, first_name: "Sam", last_name: "Organiser", email: "sam@example.com")
     broadcast = PartnershipBroadcast.new(
-      partnership: partnership, sender: sender,
+      partnership:, sender:,
       subject: "Winter network meetup",
       body: "Hello all,\n\nOur next network meetup is on the 12th at the community hall.\n\nSee you there!"
     )
