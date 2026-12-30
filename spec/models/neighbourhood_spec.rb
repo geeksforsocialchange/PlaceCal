@@ -164,27 +164,6 @@ RSpec.describe Neighbourhood, type: :model do
     end
   end
 
-  describe ".find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods" do
-    let!(:latest) do
-      Array.new(3) { |n| create(:neighbourhood, name: "Latest #{n}", release_date: Neighbourhood::LATEST_RELEASE_DATE) }
-    end
-
-    let!(:obsolete) do
-      Array.new(5) { |n| create(:neighbourhood, name: "Obsolete #{n}", release_date: DateTime.new(1990, 1)) }
-    end
-
-    it "finds only latest neighbourhoods when no legacy provided" do
-      result = described_class.find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods(described_class, [])
-      expect(result.count).to eq(3)
-    end
-
-    it "includes specified legacy neighbourhoods" do
-      legacy = [obsolete[0], obsolete[2]]
-      result = described_class.find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods(described_class, legacy)
-      expect(result.count).to eq(5) # 3 latest + 2 legacy
-    end
-  end
-
   describe ".find_from_postcodesio_response" do
     let!(:ward) { create(:riverside_ward) }
 

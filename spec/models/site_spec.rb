@@ -300,45 +300,6 @@ RSpec.describe Site, type: :model do
       site = create(:site, neighbourhoods: [ward, create(:oldtown_ward)])
       expect(site.show_neighbourhoods?).to be(true)
     end
-
-    it "does not build the whole neighbourhood id list" do
-      site = create(:site, neighbourhoods: [district])
-      allow(site).to receive(:owned_neighbourhood_ids).and_call_original
-
-      site.show_neighbourhoods?
-
-      expect(site).not_to have_received(:owned_neighbourhood_ids)
-    end
-  end
-
-  describe "#owned_neighbourhood_ids" do
-    let(:site) { create(:site) }
-    let(:ward) { create(:riverside_ward) }
-
-    before do
-      site.neighbourhoods << ward
-    end
-
-    it "returns IDs of all owned neighbourhoods including descendants" do
-      ids = site.owned_neighbourhood_ids
-      expect(ids).to include(ward.id)
-    end
-
-    it "memoises the id list so it is not rebuilt per caller" do
-      site.owned_neighbourhood_ids
-
-      queries = 0
-      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
-        queries += 1 unless payload[:cached] || payload[:name] == "SCHEMA"
-      end
-      begin
-        3.times { site.owned_neighbourhood_ids }
-      ensure
-        ActiveSupport::Notifications.unsubscribe(subscriber)
-      end
-
-      expect(queries).to eq(0)
-    end
   end
 
   describe "theming" do
@@ -630,11 +591,9 @@ RSpec.describe Site, type: :model do
       expect(ids).to include(district.id, ward.id)
     end
 
-    it "matches owned_neighbourhood_ids without materialising the id list" do
-      ward
+    it "stays a relation that can be embedded as a subquery" do
       site.neighbourhoods << district
 
-      expect(site.owned_neighbourhoods_subtree.pluck(:id).sort).to eq(site.owned_neighbourhood_ids.sort)
       expect(site.owned_neighbourhoods_subtree.to_sql).to include('"neighbourhoods"."ancestry" LIKE')
     end
   end

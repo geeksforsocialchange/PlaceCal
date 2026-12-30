@@ -10,22 +10,6 @@ module PartnersHelper
         .sort_by { |label, _id| label.downcase }
   end
 
-  def options_for_service_area_neighbourhoods(for_partner)
-    legacy_neighbourhoods = for_partner.service_area_neighbourhoods.where.not(release_date: Neighbourhood::LATEST_RELEASE_DATE)
-
-    scope = Neighbourhood.find_latest_neighbourhoods_maybe_with_legacy_neighbourhoods(@all_neighbourhoods, legacy_neighbourhoods)
-
-    scope
-      .order(:name)
-      .all
-      .collect do |ward|
-        name = ward.contextual_name
-        name += " - #{ward.release_date.year}/#{ward.release_date.month}" if ward.legacy_neighbourhood?
-
-        { name:, id: ward.id }
-      end
-  end
-
   # Returns partnerships as [name, id] pairs for partner assignment
   # Root users can assign any partnership, others see only their managed partnerships
   def options_for_partner_partnerships
