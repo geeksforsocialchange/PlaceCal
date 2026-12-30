@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who would get PlaceCal emails</title>
+<style>
+:root{--ink:#2b2420;--soft:#6b5f57;--line:#e2d9d0;--bg:#fbf8f4;--card:#fff;--acc:#a8371a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 16px 60px}h1{font-size:28px;margin:0 0 6px;line-height:1.2}h2{font-size:20px;margin:40px 0 8px}p{margin:0 0 10px;max-width:70ch}
+.soft{color:var(--soft)}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}.box b{display:block;font-size:28px;line-height:1.1}
+button,input,select{font:inherit;color:inherit}button.f{display:grid;grid-template-columns:56px 1fr;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;align-items:baseline}
+button.f b{font-size:20px}button.f:hover,button.f[aria-pressed=true]{border-color:var(--acc);outline:1px solid var(--acc)}
+.fl{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.look{display:grid;grid-template-columns:minmax(280px,400px) minmax(0,1fr);gap:16px;align-items:start}
+.look>*{min-width:0}#list{max-height:760px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+#list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 14px;cursor:pointer;overflow-wrap:anywhere}
+#list button[aria-current=true]{background:#f6e6df}#list small{display:block;color:var(--soft)}
+input,select{width:100%;padding:9px 11px;border:1px solid #9a8d83;border-radius:6px;background:#fff;margin-bottom:8px}
+iframe{width:100%;height:620px;border:1px solid var(--line);border-radius:8px;background:#fff}
+table{border-collapse:collapse;width:100%;background:var(--card)}td,th{border:1px solid var(--line);padding:7px 10px;text-align:left}td.n,th.n{text-align:right}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:1px 7px;font-size:13px;margin:0 4px 4px 0;background:#fff}
+@media(max-width:820px){.look{grid-template-columns:1fr}#list{max-height:320px}}
+</style></head><body><main>
+<h1 id="h"></h1><p id="sub"></p><div class="stats" id="stats"></div>
+<h2>Worth a look before switching it on</h2><p class="soft">Pick one to see those people below. Someone can be in more than one.</p><div class="fl" id="flags"></div>
+<h2 id="lookh">Look someone up</h2><div class="look"><div><label for="q">Name, email or partner</label><input id="q" type="search"><label for="sort">Order</label><select id="sort"><option value="day">When they'd be sent it</option><option value="n">Most partners first</option><option value="name">Name</option></select><p class="soft" id="n" aria-live="polite"></p><div id="list"></div></div><div id="detail"></div></div>
+<h2>When they'd go out</h2><p id="when"></p><div style="overflow-x:auto"><table id="days"></table></div>
+<h2>The other emails</h2><p>These only go when an admin presses a button, or an opted-in person is sent a broadcast. Names here are made up.</p><div class="look"><div id="slist"></div><div id="sdetail"></div></div>
+<h2>Who a broadcast could reach</h2><p id="bc"></p><div style="overflow-x:auto"><table id="pt"></table></div>
+</main><script type="application/json" id="d">__DATA__</script><script>
+const D=JSON.parse(document.getElementById('d').textContent),S=D.summary,$=i=>document.getElementById(i);
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a in e?e[a]=p[a]:e.setAttribute(a,p[a]);e.append(...k);return e};
+const start=new Date(S.start),dayName=n=>`Day ${n}`,P=D.people,send=P.filter(p=>p.sends);
+const F={missing_copy:['Email has missing wording in it',''],many:['5 or more partners in one email',''],staff:['GFSC staff or site-wide admins','Kim and the team, or root and national admins'],pending:['Never accepted their invitation','They have no password yet. "Reset it here" works for them, "Sign in" does not'],never:['Have an account but have never signed in','They may not remember PlaceCal'],dormant:["Haven't signed in for two years",''],odd_address:['Address looks like a test or has a +',''],no_name:['No name, so it opens "Hello,"',''],failing:['Told a feed is broken',''],healthy_empty:['Told a feed works, with no events listed',''],healthy_stale:["Told a feed works, but it hasn't imported for 30 days",''],nothing_on:['No upcoming events at all',''],no_send:['Partner admins who would get nothing','All their partners are hidden']};
+const src=f=>f==='no_send'?P:send,cnt=f=>src(f).filter(p=>p.flags.includes(f)).length;
+const nd=Object.keys(S.days).map(Number),first=nd.filter(n=>n<60);
+$('h').textContent=`${send.length} people would get an email`;
+$('sub').textContent=`Nothing goes out until someone sets PARTNER_DIGEST_ENABLED to true on the live server. If they did, each person gets one check-in email, then another every 90 days until they stop it. This page was worked out from live data read on ${new Date(S.taken_at).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/London'})}. No email was sent.`;
+const st=(b,t)=>$('stats').append(el('div',{className:'box'},el('b',{},String(b)),t));
+st(send.length,'emails in the first round');st(first.length,`days to send them, at most ${Math.max(...first.map(n=>S.days[n]))} a day`);st(Math.max(...send.map(p=>p.partners.length)),'partners in the longest email');st(0,'people opted in to broadcasts');
+let cur=null,sel=null;
+for(const f in F){const c=cnt(f);if(!c)continue;const b=el('button',{className:'f',type:'button'},el('b',{},String(c)),el('span',{},F[f][0],F[f][1]?el('small',{className:'soft',style:'display:block'},F[f][1]):''));b.setAttribute('aria-pressed','false');b.dataset.f=f;b.onclick=()=>{cur=cur===f?null:f;document.querySelectorAll('.f').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===cur));$('q').value='';draw(true);$('lookh').scrollIntoView()};$('flags').append(b)}
+const day=p=>p.days?p.days[0][0]:999;
+const frame=(h,t)=>el('iframe',{srcdoc:h,title:t,sandbox:''});
+function show(p){sel=p;const d=$('detail');d.replaceChildren();if(!p)return;
+ d.append(el('h3',{style:'margin:0 0 4px'},p.name||p.email),el('p',{style:'overflow-wrap:anywhere'},`${p.email}. ${p.last?'Last signed in '+new Date(p.last).toLocaleDateString('en-GB',{dateStyle:'long'}):'Never signed in'}.`));
+ const t=el('p');p.flags.forEach(f=>t.append(el('span',{className:'tag'},F[f][0])));d.append(t);
+ if(!p.sends){d.append(el('p',{},`Gets nothing. Hidden partners: ${p.hidden.join(', ')||'none'}.`));return}
+ d.append(el('p',{},`Sent ${p.days.map(x=>`day ${x[0]} at ${x[1]}`).join(', then ')}. Subject: `,el('b',{},p.subject)),frame(p.html,'Email to '+p.email))}
+function draw(pick){const q=$('q').value.toLowerCase(),s=$('sort').value;let r=(cur?src(cur).filter(p=>p.flags.includes(cur)):P).filter(p=>!q||[p.name,p.email,...p.partners.map(x=>x.name),...p.hidden].join(' ').toLowerCase().includes(q));
+ r.sort(s==='n'?(a,b)=>b.partners.length-a.partners.length:s==='name'?(a,b)=>(a.name||a.email).localeCompare(b.name||b.email):(a,b)=>day(a)-day(b));
+ $('n').textContent=`${r.length} ${r.length===1?'person':'people'}${cur?': '+F[cur][0]:''}`;if(pick||!r.includes(sel))show(r[0]);
+ $('list').replaceChildren(...r.map(p=>{const b=el('button',{type:'button'},p.name||p.email,el('small',{},`${p.sends?dayName(day(p)):'No email'}, ${p.partners.length===1?p.partners[0].name:p.partners.length+' partners'}`));b.setAttribute('aria-current',p===sel);b.onclick=()=>{show(p);draw()};return b}))}
+$('q').oninput=()=>draw();$('sort').onchange=()=>draw();draw(true);
+$('when').textContent='Day 1 is the first 10am after it is switched on. Emails that day go out 30 seconds apart.';
+$('days').append(el('tr',{},el('th',{},'Day'),el('th',{className:'n'},'Emails')),...nd.map(n=>el('tr',{},el('td',{},String(n)),el('td',{className:'n'},String(S.days[n])))));
+D.samples.forEach((s,i)=>{const go=()=>{$('sdetail').replaceChildren(el('p',{},'Subject: ',el('b',{},s.s)),frame(s.h,s.t));document.querySelectorAll('#slist button').forEach((x,j)=>x.setAttribute('aria-pressed',i===j))};const b=el('button',{className:'f',type:'button',style:'margin-bottom:8px;display:block'},s.t);b.onclick=go;$('slist').append(b);if(!i)go()});
+$('bc').textContent=`Broadcasts only go to people who tick a box to opt in. Nobody has, so today every one of these would reach ${S.partnerships.eligible} people.`;
+$('pt').append(el('tr',{},el('th',{},'Partnership'),el('th',{className:'n'},'Partners'),el('th',{className:'n'},'Admins if all opted in'),el('th',{className:'n'},'People who could send one')),...D.partnerships.map(p=>el('tr',{},el('td',{},p.name),el('td',{className:'n'},String(p.partners)),el('td',{className:'n'},String(p.reach)),el('td',{className:'n'},String(p.senders)))));
+</script></body></html>
