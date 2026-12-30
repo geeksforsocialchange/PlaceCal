@@ -22,8 +22,6 @@ class PartnerDigestDeliveryJob < ApplicationJob
   private
 
   def due?(user)
-    return false unless user.accepted_or_not_invited?
-
     last_sent = user.partner_digest_last_sent_at
     last_sent.nil? || last_sent <= RecurringPartnerDigestJob.send_interval.ago
   end

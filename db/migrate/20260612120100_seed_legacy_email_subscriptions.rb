@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 # Transitional seeding (ADR 0015): every existing partner-admin user gets an
-# explicit partner_digest subscription recorded as legacy onboarding (except
-# people who never accepted their invitation, who agreed to nothing), so the
+# explicit partner_digest subscription recorded as legacy onboarding, so the
 # pre-system verbal-consent era is an honest audit trail rather than implied
 # by absence of data. partnership_updates is deliberately NOT seeded — that
 # opt-in list starts empty and fills only via affirmative action.
@@ -15,7 +14,6 @@ class SeedLegacyEmailSubscriptions < ActiveRecord::Migration[8.1]
         INSERT INTO email_subscriptions (user_id, list_key, subscribed, source, created_at, updated_at)
         SELECT DISTINCT pu.user_id, 'partner_digest', TRUE, 'legacy_onboarding', NOW(), NOW()
         FROM partners_users pu
-        JOIN users u ON u.id = pu.user_id AND u.invitation_token IS NULL
         ON CONFLICT (user_id, list_key) DO NOTHING
       SQL
     end

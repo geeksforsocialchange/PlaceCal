@@ -115,6 +115,12 @@ class Views::Mailers::PartnerDigest::Digest < Views::Mailers::Base
 
   def render_account_help
     h2 { t('mailers.partner_digest.account.heading') }
+    if digest.password_needed?
+      p { t('mailers.partner_digest.account.no_password_yet', email: digest.user.email) }
+      p { a(href: password_reset_url) { t('mailers.partner_digest.account.set_password') } }
+      return
+    end
+
     p { t('mailers.partner_digest.account.you_have_an_account', email: digest.user.email) }
     p { a(href: sign_in_url) { t('mailers.partner_digest.account.sign_in') } }
     p { a(href: password_reset_url) { t('mailers.partner_digest.account.forgotten_password') } }

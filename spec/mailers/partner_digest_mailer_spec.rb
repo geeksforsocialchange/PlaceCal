@@ -77,6 +77,25 @@ RSpec.describe PartnerDigestMailer, type: :mailer do
       end
     end
 
+    context "when they never accepted their invitation" do
+      before { User.find(user.id).tap { it.update!(invitation_token: "abc", encrypted_password: "") } }
+
+      it "offers a way to set a password instead of signing in" do
+        described_class.digest(user.reload).parts.each do |part|
+          expect(part.decoded).to include("Get a link to set your password")
+          expect(part.decoded).to include("/users/password/new")
+          expect(part.decoded).not_to include("/users/sign_in")
+        end
+      end
+
+      it "links somewhere that works: setting a password activates the account" do
+        token = user.reload.send_reset_password_instructions
+        User.reset_password_by_token(reset_password_token: token, password: "new password", password_confirmation: "new password")
+
+        expect(user.reload).to have_attributes(invited_to_sign_up?: false, active_for_authentication?: true)
+      end
+    end
+
     context "intro variants" do
       it "uses the extended first-contact intro when no digest has ever been sent" do
         user.update!(partner_digest_last_sent_at: nil)
