@@ -596,7 +596,9 @@ en:
     change_log:
       title: "Change log"
       description: "Who created, changed and deleted partners, calendars, users and sites."
-      kept: "Changes are kept for a year. Who created this and its latest change are kept for as long as it's on PlaceCal."
+      kept:
+        user: "Changes to users are kept for a year."
+        other: "Changes are kept for good, but the names of the people who made them are removed after a year. The name of who created this stays until their account is deleted."
       created: "Created %{date}"
       created_by: "Created %{date} by %{name}"
       latest_only: "Only the latest %{count} changes are shown."
@@ -611,6 +613,7 @@ en:
         destroy: "deleted"
       this_item: "this %{item}"
       automatic: "PlaceCal (automatic)"
+      name_removed: "Someone"
       deleted_account: "A deleted account"
       deleted_item: "a deleted %{item}"
       changed: "%{field} changed"

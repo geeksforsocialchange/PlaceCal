@@ -7,6 +7,7 @@ class CreateChangeLogEntries < ActiveRecord::Migration[8.1]
       t.bigint :item_id, null: false
       t.string :event, null: false
       t.bigint :whodunnit
+      t.boolean :names_removed, null: false, default: false
       t.string :request_id
       t.jsonb :object_changes, null: false, default: {}
       t.datetime :created_at, null: false

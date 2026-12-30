@@ -23,21 +23,25 @@ class Components::Admin::ChangeList < Components::Admin::Base
   private
 
   def render_change(change)
-    li(class: 'py-4 flex gap-3') do
+    li(class: 'py-1.5 flex flex-wrap sm:flex-nowrap gap-x-3 text-sm') do
       span(class: 'mt-0.5 text-gray-600') { icon(EVENT_ICONS.fetch(change.event), size: '4') }
-      div(class: 'min-w-0 flex-1') do
-        div(class: 'flex flex-wrap items-baseline justify-between gap-x-4') do
-          p(class: 'text-sm') { render_summary(change) }
-          time(class: 'text-sm text-gray-600', datetime: change.created_at.iso8601) { l(change.created_at, format: :change_log) }
-        end
-        render_fields(change)
-      end
+      time(class: 'w-38 shrink-0 text-gray-600', datetime: change.created_at.iso8601) { l(change.created_at, format: :change_log) }
+      span(class: 'w-38 shrink-0 break-words') { render_actor(change) }
+      whitespace
+      p(class: 'min-w-0 flex-1 basis-full sm:basis-0 break-words') { render_details(change) }
     end
   end
 
+  def render_details(change)
+    fields = change.event == 'destroy' ? [] : change.fields.map { |field, values| field_text(change, field, values) }
+    if @show_item || change.event != 'update'
+      render_summary(change)
+      plain '. ' if fields.any?
+    end
+    plain fields.join('; ')
+  end
+
   def render_summary(change)
-    render_actor(change)
-    whitespace
     plain t("admin.change_log.events.#{change.event}")
     whitespace
     @show_item ? render_item(change) : plain(t('admin.change_log.this_item', item: model_name(change)))
@@ -52,6 +56,7 @@ class Components::Admin::ChangeList < Components::Admin::Base
   end
 
   def actor_name(change)
+    return t('admin.change_log.name_removed') if change.name_removed?
     return t('admin.change_log.automatic') if change.whodunnit.nil?
 
     change.user&.log_name || t('admin.change_log.deleted_account')
@@ -71,14 +76,6 @@ class Components::Admin::ChangeList < Components::Admin::Base
     change.item_type.constantize.model_name.human.downcase
   end
 
-  def render_fields(change)
-    return if change.event == 'destroy' || change.fields.empty?
-
-    ul(class: 'mt-1 space-y-0.5 text-sm text-gray-700') do
-      change.fields.each { |field, values| li(class: 'break-words') { field_text(change, field, values) } }
-    end
-  end
-
   def field_text(change, field, values)
     label = field_label(change, field)
     return t('admin.change_log.changed', field: label) if values.nil?
@@ -90,7 +87,7 @@ class Components::Admin::ChangeList < Components::Admin::Base
 
   def links_text(label, field, values)
     parts = values.map { |direction, ids| t("admin.change_log.#{direction}", names: ids.map { linked_name(field, it) }.to_sentence) }
-    "#{label}: #{parts.join('; ')}"
+    "#{label}: #{parts.join(', ')}"
   end
 
   def value_text(change, field, value)

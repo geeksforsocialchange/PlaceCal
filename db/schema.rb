@@ -98,6 +98,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_160000) do
     t.bigint "item_id", null: false
     t.string "event", null: false
     t.bigint "whodunnit"
+    t.boolean "names_removed", default: false, null: false
     t.string "request_id"
     t.jsonb "object_changes", default: {}, null: false
     t.datetime "created_at", null: false

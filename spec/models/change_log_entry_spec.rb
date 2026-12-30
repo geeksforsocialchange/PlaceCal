@@ -9,6 +9,7 @@ require "rails_helper"
 #  id             :bigint           not null, primary key
 #  event          :string           not null
 #  item_type      :string           not null
+#  names_removed  :boolean          default(FALSE), not null
 #  object_changes :jsonb            not null
 #  whodunnit      :bigint
 #  created_at     :datetime         not null
@@ -185,28 +186,43 @@ RSpec.describe ChangeLogEntry do
       described_class.delete_all
     end
 
-    def entry(item_id, event, age)
-      described_class.create!(item_type: "Partner", item_id:, event:, created_at: age.ago, object_changes: { "name" => %w[a b] })
+    def entry(event, age, item_type: "Partner", changes: { "name" => %w[a b] })
+      described_class.create!(item_type:, item_id: 1, event:, whodunnit: actor.id, created_at: age.ago, object_changes: changes)
     end
 
-    it "keeps who created each existing record and its latest change, however old" do
-      created = entry(1, "create", 3.years)
-      old = entry(1, "update", 2.years)
-      latest = entry(1, "update", 18.months)
-      other_old = entry(2, "update", 2.years)
-      other_recent = entry(2, "update", 1.month)
-
-      expect(described_class.prune!).to eq(2)
-      expect(described_class.all).to contain_exactly(created, latest, other_recent)
-      expect([old, other_old].map { described_class.exists?(it.id) }).to eq([false, false])
-    end
-
-    it "keeps nothing about a record deleted over a year ago" do
-      entry(1, "create", 3.years)
-      entry(1, "destroy", 2.years)
-      recent = entry(2, "destroy", 1.month)
-
+    it "keeps old changes to partners, without the name of who made them" do
+      old = entry("update", 2.years)
+      deleted = entry("destroy", 2.years)
+      recent = entry("update", 11.months)
       described_class.prune!
+
+      expect(old.reload).to have_attributes(whodunnit: nil, names_removed: true, object_changes: { "name" => %w[a b] })
+      expect(deleted.reload).to have_attributes(whodunnit: nil, names_removed: true)
+      expect(recent.reload).to have_attributes(whodunnit: actor.id, names_removed: false)
+    end
+
+    it "keeps who created a partner" do
+      created = entry("create", 3.years)
+      described_class.prune!
+
+      expect(created.reload.user).to eq(actor)
+    end
+
+    it "removes which people were made admins, but not that admins changed" do
+      admins = entry("update", 2.years, changes: { "users" => { "added" => [actor.id] }, "name" => %w[a b] })
+      created = entry("create", 2.years, item_type: "Site", changes: { "site_admin_id" => [nil, actor.id], "name" => [nil, "b"] })
+      described_class.prune!
+
+      expect(admins.reload.object_changes).to eq("users" => nil, "name" => %w[a b])
+      expect(created.reload.object_changes).to eq("name" => [nil, "b"])
+    end
+
+    it "deletes changes to users" do
+      entry("create", 3.years, item_type: "User", changes: { "role" => [nil, "root"] })
+      entry("update", 13.months, item_type: "User", changes: { "role" => %w[citizen root] })
+      recent = entry("update", 11.months, item_type: "User", changes: { "role" => %w[root citizen] })
+      described_class.prune!
+
       expect(described_class.all).to contain_exactly(recent)
     end
   end

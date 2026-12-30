@@ -83,14 +83,6 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
       expect(page).not_to have_button("Continue", visible: :visible)
     end
 
-    it "shows Back and Save buttons on the Change log tab (no Continue)" do
-      go_to_partner_tab("Change log")
-
-      expect(page).to have_button("Back")
-      expect(page).to have_button("Save")
-      expect(page).not_to have_button("Continue", visible: :visible)
-    end
-
     it "shows only Save button on Settings tab" do
       # Go to Settings tab
       click_tab("settings")

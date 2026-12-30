@@ -7,6 +7,7 @@
 #  id             :bigint           not null, primary key
 #  event          :string           not null
 #  item_type      :string           not null
+#  names_removed  :boolean          default(FALSE), not null
 #  object_changes :jsonb            not null
 #  whodunnit      :bigint
 #  created_at     :datetime         not null
@@ -25,7 +26,9 @@ class ChangeLogEntry < ApplicationRecord
   include PaperTrail::VersionConcern
 
   # ==== Constants ====
-  RETENTION = 1.year
+  NAMES_KEPT_FOR = 1.year
+  # Fields that say which people a record was linked to
+  PEOPLE_FIELDS = %w[users site_admin_id].freeze
   PRUNE_BATCH_SIZE = 5_000
 
   # ==== Associations ====
@@ -59,20 +62,21 @@ class ChangeLogEntry < ApplicationRecord
             object_changes: { field => nil })
   end
 
-  # Deletes entries older than RETENTION, but for records that still exist keeps who created them and their latest change.
-  # @return [Integer] number of deleted entries
+  # After NAMES_KEPT_FOR, deletes changes to users and takes people's names off every other change.
+  # Who created a partner, calendar or site stays.
   def self.prune!
-    kept = <<~SQL.squish
-      NOT EXISTS (SELECT 1 FROM change_log_entries gone WHERE gone.event = 'destroy'
-        AND gone.item_type = change_log_entries.item_type AND gone.item_id = change_log_entries.item_id)
-      AND (change_log_entries.event = 'create' OR NOT EXISTS (SELECT 1 FROM change_log_entries later
-        WHERE later.item_type = change_log_entries.item_type AND later.item_id = change_log_entries.item_id
-        AND later.id > change_log_entries.id))
-    SQL
-    where(created_at: ...RETENTION.ago).where.not(kept).in_batches(of: PRUNE_BATCH_SIZE).delete_all
+    old = where(created_at: ...NAMES_KEPT_FOR.ago)
+    old.where(item_type: 'User').in_batches(of: PRUNE_BATCH_SIZE).delete_all
+    old.where(names_removed: false).find_each(&:remove_names!)
   end
 
   # ==== Instance methods ====
+
+  def remove_names!
+    kept = object_changes.to_h { |field, change| [field, field.in?(PEOPLE_FIELDS) ? nil : change] }
+    kept = object_changes.except(*PEOPLE_FIELDS) if event == 'create'
+    update_columns(object_changes: kept, whodunnit: event == 'create' ? whodunnit : nil, names_removed: true) # rubocop:disable Rails/SkipsModelValidations
+  end
 
   # PaperTrail saves every entry through here, so this is where values that shouldn't be kept are dropped.
   def save!(**options)

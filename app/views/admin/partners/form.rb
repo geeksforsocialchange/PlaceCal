@@ -30,7 +30,6 @@ class Views::Admin::Partners::Form < Views::Admin::Base
           { label: "\u{1F4C5} Calendars", hash: 'calendars', component: Views::Admin::Partners::FormTabCalendars, persisted_only: true },
           { label: "\u{1F465} Admins", hash: 'admins', component: Views::Admin::Partners::FormTabAdmins, persisted_only: true },
           { label: "\u{1F441}\u{FE0F} Preview", hash: 'preview', component: Views::Admin::Partners::FormTabPreview, persisted_only: true },
-          { label: "\u{1F553} #{t('admin.change_log.title')}", hash: 'change-log', component: Components::Admin::ChangeLogTab, persisted_only: true },
           { label: "\u{2699}\u{FE0F} Settings", hash: 'settings', component: Views::Admin::Partners::FormTabSettings, spacer_before: true }
         ],
         tab_name: 'partner_tabs',

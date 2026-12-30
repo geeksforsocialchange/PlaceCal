@@ -14,9 +14,12 @@ class ChangeLogQuery
 
   # Everything one save did to one record
   Change = Data.define(:entries) do
-    delegate :item_type, :item_id, :whodunnit, :user, :created_at, to: :first
+    delegate :item_type, :item_id, :whodunnit, :user, :created_at, to: :main
 
-    delegate :first, to: :entries
+    # The entry that says what happened: links logged in the same save come second to the record being created or deleted
+    def main = entries.find { it.event == event }
+
+    def name_removed? = main.names_removed && main.whodunnit.nil?
 
     def event
       %w[destroy create].find { |event| entries.any? { it.event == event } } || 'update'

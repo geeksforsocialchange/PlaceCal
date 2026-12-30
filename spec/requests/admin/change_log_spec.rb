@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Admin change log", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:root) { create(:root_user, first_name: "Robin", last_name: "Root") }
   let(:partner) { create(:partner, name: "Community Cafe") }
 
@@ -17,7 +19,7 @@ RSpec.describe "Admin change log", type: :request do
 
     changes = Capybara.string(response.body).all("[data-testid='change-log'] > li")
     expect(changes.first.text.squish).to include(
-      "Robin Root changed this partner", "Name changed from Community Cafe to Community Kitchen", "Service areas: added #{ward.name}", "Public name changed"
+      "Robin Root Name changed from Community Cafe to Community Kitchen", "Service areas: added #{ward.name}", "Public name changed"
     )
     expect(changes.first).to have_no_text("Jo")
   end
@@ -27,7 +29,7 @@ RSpec.describe "Admin change log", type: :request do
     sign_in create(:partner_admin, partner:)
     get edit_admin_partner_url(partner, host: admin_host)
 
-    expect(log_text).to include("Robin Root changed this partner")
+    expect(log_text).to include("Robin Root URL changed")
     expect(log_text).not_to include(root.email)
   end
 
@@ -38,8 +40,21 @@ RSpec.describe "Admin change log", type: :request do
     sign_in root
     get edit_admin_partner_url(partner, host: admin_host)
 
-    expect(log_text).to include("A deleted account changed this partner")
+    expect(log_text).to include("A deleted account URL changed")
     expect(response.body).not_to include("Gone Person")
+  end
+
+  it "says someone made a change once their name has been removed" do
+    travel_to(2.years.ago) do
+      partner
+      PaperTrail.request(whodunnit: root.id) { partner.update!(url: "https://example.org") }
+    end
+    ChangeLogEntry.prune!
+    sign_in root
+    get edit_admin_partner_url(partner, host: admin_host)
+
+    expect(log_text).to include("Someone URL changed")
+    expect(log_text).not_to include("Robin Root")
   end
 
   it "shows the log on calendars, users and sites" do
@@ -52,6 +67,16 @@ RSpec.describe "Admin change log", type: :request do
       get public_send(:"edit_admin_#{record.model_name.singular}_url", record, host: admin_host)
       expect(log_text).to include("Robin Root created this #{record.model_name.human.downcase}")
     end
+  end
+
+  it "shows a user's log to an admin who can't change their role" do
+    admin = create(:partner_admin, partner:)
+    other = create(:citizen_user, partners: [partner])
+    sign_in admin
+    get edit_admin_user_url(other, host: admin_host)
+
+    expect(log_text).to include("created this user")
+    expect(response.body).not_to include("user[role]")
   end
 
   describe "the list of every change" do

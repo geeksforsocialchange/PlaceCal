@@ -6,6 +6,8 @@ class Views::Admin::Calendars::FormTabSettings < Views::Admin::Base
   def view_template
     calendar = form.object
 
+    ChangeLogSection(record: calendar)
+
     DangerZone(
       title: t('admin.actions.delete_model', model: Calendar.model_name.human.downcase),
       description: t('admin.calendars.danger_zone.delete_description', count: calendar.events.count),
