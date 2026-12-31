@@ -79,6 +79,10 @@ RSpec.describe "Dormant and ended partners", type: :request do
         expect(other.resolved_address).to eq(partner.address)
       end
 
+      it "leaves its events out of the homepage's count" do
+        expect(DirectoryStatsQuery.new.call[:events]).to eq(0)
+      end
+
       it "leaves the partner out of the news in the public API" do
         create(:article, is_draft: false, published_at: 1.day.ago, partners: [partner])
 

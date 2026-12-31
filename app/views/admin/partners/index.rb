@@ -44,6 +44,8 @@ class Views::Admin::Partners::Index < Views::Admin::Base
     [
       { column: 'partnership', label: 'Partnership', tom_select: true, width: 'w-48',
         options: partnership_options },
+      { type: :radio, column: 'status', label: attr_label(:partner, :status), default: default_status,
+        options: Partner.status.values.map { |status| { value: status, label: status.text } } },
       { type: :radio, column: 'calendar_status', label: t('admin.partners.filters.has_calendar'),
         options: [{ value: 'connected', label: t('admin.labels.yes') },
                   { value: 'none', label: t('admin.labels.no') }] },
@@ -51,6 +53,11 @@ class Views::Admin::Partners::Index < Views::Admin::Base
         options: [{ value: 'yes', label: t('admin.labels.yes') },
                   { value: 'no', label: t('admin.labels.no') }] }
     ]
+  end
+
+  # All, for someone whose partners are all dormant or ended, so the list isn't empty
+  def default_status
+    'active' if partners.exists?(status: 'active')
   end
 
   def partners_secondary_filters

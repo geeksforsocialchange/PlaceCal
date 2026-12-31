@@ -47,6 +47,8 @@ class PartnerDatatable < Datatable # rubocop:disable Metrics/ClassLength
 
     # Apply filters from request params
     if params[:filter].present?
+      records = records.where(status: params[:filter][:status]) if params[:filter][:status].present?
+
       # Calendar status filter
       case params[:filter][:calendar_status]
       when 'connected'
@@ -68,15 +70,10 @@ class PartnerDatatable < Datatable # rubocop:disable Metrics/ClassLength
       # Legacy ward filter (for backwards compatibility with existing ward column clicks)
       records = records.where(ward_neighbourhoods: { id: params[:filter][:ward] }) if params[:filter][:ward].present?
 
-      # Partnership filter
-      if params[:filter][:partnership].present?
-        partner_ids = Partner.joins(:tags).where(tags: { id: params[:filter][:partnership], type: 'Partnership' }).pluck(:id)
-        records = records.where(id: partner_ids)
-      end
+      { partnership: 'Partnership', category: 'Category' }.each do |key, type|
+        next if params[:filter][key].blank?
 
-      # Category filter
-      if params[:filter][:category].present?
-        partner_ids = Partner.joins(:tags).where(tags: { id: params[:filter][:category], type: 'Category' }).pluck(:id)
+        partner_ids = Partner.joins(:tags).where(tags: { id: params[:filter][key], type: }).pluck(:id)
         records = records.where(id: partner_ids)
       end
     end
@@ -131,10 +128,12 @@ class PartnerDatatable < Datatable # rubocop:disable Metrics/ClassLength
   def render_name_cell(record)
     <<~HTML.html_safe # rubocop:disable Rails/OutputSafety
       <div class="flex flex-col">
-        <a href="#{edit_admin_partner_path(record)}" class="font-medium text-gray-900 hover:text-orange-600">
-          #{ERB::Util.html_escape(record.name)}
-        </a>
-        #{render_status_badge(record)}
+        <div class="flex items-center gap-2">
+          <a href="#{edit_admin_partner_path(record)}" class="font-medium text-gray-900 hover:text-orange-600">
+            #{ERB::Util.html_escape(record.name)}
+          </a>
+          #{render_status_badge(record)}
+        </div>
         <span class="text-xs text-gray-500 font-mono">##{record.id} · /#{ERB::Util.html_escape(record.slug)}</span>
       </div>
     HTML

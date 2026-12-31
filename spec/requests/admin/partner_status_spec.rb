@@ -61,11 +61,31 @@ RSpec.describe "Changing a partner's status", type: :request do
     expect(calendar.reload.calendar_state).to eq("idle")
   end
 
-  it "marks dormant partners in the partner list" do
-    partner.update!(status: "dormant")
+  describe "the partner list" do
+    def selected_status
+      get admin_partners_url(host: admin_host)
+      response.parsed_body.at_css('[data-filter-column="status"]')["data-filter-default"]
+    end
 
-    get admin_partners_url(host: admin_host, format: :json)
+    def listed(status)
+      get admin_partners_url(host: admin_host, format: :json), params: { filter: { status: }.compact }
+      response.parsed_body["data"].map { Nokogiri::HTML.fragment(it["name"]).at_css("a").text.strip }
+    end
 
-    expect(response.body).to include("Dormant")
+    it "starts on active partners, and can show the others or all of them" do
+      dormant = create(:partner, status: "dormant")
+      user.partners << dormant
+
+      expect(selected_status).to eq("active")
+      expect(listed("active")).to eq([partner.name])
+      expect(listed("dormant")).to eq([dormant.name])
+      expect(listed(nil)).to contain_exactly(partner.name, dormant.name)
+    end
+
+    it "starts on all partners for someone with no active ones" do
+      partner.update!(status: "dormant")
+
+      expect(selected_status).to be_nil
+    end
   end
 end
