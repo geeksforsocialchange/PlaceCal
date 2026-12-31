@@ -78,6 +78,25 @@ RSpec.describe ChangeLogEntry do
     expect(described_class.count).to eq(0)
   end
 
+  it "ignores saving a partner that tidies the spaces, empty fields and line endings in older text" do
+    partner = create(:partner, summary: "A summary", description: "One\n\nTwo")
+    partner.update_columns(name: "#{partner.name} ", summary: " A summary\n") # rubocop:disable Rails/SkipsModelValidations
+    partner.address.update_columns(street_address: "#{partner.address.street_address} ", street_address2: "", city: " Manchester") # rubocop:disable Rails/SkipsModelValidations
+    described_class.delete_all
+    Partner.find(partner.id).update!(description: "One\r\n\r\nTwo")
+
+    expect(partner.address.reload.street_address2).to be_nil
+    expect(described_class.count).to eq(0)
+  end
+
+  it "logs a change to where a description's paragraphs break" do
+    partner = create(:partner, description: "One\n\nTwo")
+    described_class.delete_all
+    partner.update!(description: "One Two")
+
+    expect(described_class.sole.object_changes).to eq("description" => nil)
+  end
+
   it "logs hiding a partner" do
     partner = create(:partner)
     described_class.delete_all
