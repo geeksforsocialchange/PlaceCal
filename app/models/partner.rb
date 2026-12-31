@@ -31,6 +31,7 @@
 #  public_phone            :string
 #  slug                    :string
 #  social_links            :jsonb            not null
+#  status                  :string           default("active"), not null
 #  summary                 :string
 #  summary_html            :string
 #  url                     :string
@@ -59,6 +60,7 @@ class Partner < ApplicationRecord
   include Validation
   include PartnerJsonLd
   include Permalinkable
+  extend Enumerize
   extend FriendlyId
   include HtmlRenderCache
   include SlugRetainable
@@ -72,6 +74,13 @@ class Partner < ApplicationRecord
   OPENING_TIMES_DAY = %r{\Ahttps?://schema\.org/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\z}
   NEIGHBOURHOOD_UNIT_RANK = %w[ward district county region].freeze
   MAX_SOCIAL_LINKS = 10
+  # Emptied when a partner ends. Some have no form field but still hold old details
+  CONTACT_FIELDS = %w[public_name public_email public_phone partner_name partner_email partner_phone
+                      admin_name admin_email calendar_name calendar_email calendar_phone].freeze
+
+  # ==== Enums / Enumerize ====
+  # Separate from hidden, which is for moderation
+  enumerize :status, in: %i[active dormant ended], default: :active
 
   # ==== Attributes ====
   # Columns marked (nullable) have no NOT NULL constraint in the DB.
@@ -123,7 +132,7 @@ class Partner < ApplicationRecord
   }
   permalink_resource 'partners'
 
-  change_logged values: %i[name slug hidden can_be_assigned_events is_a_place parent_id],
+  change_logged values: %i[name slug status hidden can_be_assigned_events is_a_place parent_id],
                 skip: %i[accessibility_info_html description_html hidden_reason_html summary_html hidden_blame_id]
 
   # ==== Associations ====
@@ -220,9 +229,10 @@ class Partner < ApplicationRecord
   validate :partnership_admins_must_add_partnership, on: %i[create]
   validate :must_give_reason_to_hide
   validate :must_record_who_has_hidden
+  validates :end_confirmed, acceptance: true, if: :ending?
 
   # ==== Scopes ====
-  scope :visible, -> { where(hidden: false) }
+  scope :visible, -> { where(hidden: false, status: 'active') }
   scope :recently_updated, -> { order(updated_at: desc) }
 
   # only select partners that have addresses
@@ -234,10 +244,13 @@ class Partner < ApplicationRecord
   delegate :neighbourhood_id, to: :address, allow_nil: true
 
   # ==== Callbacks ====
+  before_save :remove_contact_details, if: -> { status.ended? }
+  after_update :remove_calendar_contact_details, if: -> { saved_change_to_status?(to: 'ended') }
   before_destroy :log_unlinked_records, prepend: true
   before_destroy :check_not_default_venue, prepend: true
   after_destroy :destroy_unshared_address
   after_commit :refresh_neighbourhood_partners_count
+  after_commit -> { DirectoryCache.clear }, if: -> { destroyed? || saved_change_to_hidden? || saved_change_to_status? }
 
   # ==== Class methods ====
 
@@ -258,6 +271,16 @@ class Partner < ApplicationRecord
   end
 
   # ==== Instance methods ====
+
+  # @return [Boolean] whether the public can see this partner, the same test as the visible scope
+  def visible?
+    !hidden && status.active?
+  end
+
+  # @return [Boolean] whether saving would mark this partner as ended
+  def ending?
+    will_save_change_to_status?(to: 'ended')
+  end
 
   # @return [Array<Integer>] this partner's id and its visible children's ids
   def self_and_child_ids
@@ -656,6 +679,17 @@ class Partner < ApplicationRecord
     end
 
     errors.add :base, 'This partner must be a part of your partnership'
+  end
+
+  def remove_contact_details
+    assign_attributes(CONTACT_FIELDS.index_with(nil))
+  end
+
+  def remove_calendar_contact_details
+    calendars.each do |calendar|
+      calendar.assign_attributes(public_contact_name: nil, public_contact_email: nil, public_contact_phone: nil)
+      calendar.save!(validate: false) # a broken feed mustn't stop the details being removed
+    end
   end
 
   def must_give_reason_to_hide

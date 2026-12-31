@@ -21,6 +21,13 @@ class Views::Admin::Partners::Form < Views::Admin::Base
         end
       end
 
+      if %w[dormant ended].include?(partner.status_in_database)
+        div(role: 'alert', class: 'alert alert-warning mb-6') do
+          raw icon(:warning, size: '6', css_class: 'shrink-0')
+          p { t("admin.partners.status.banner.#{partner.status_in_database}") }
+        end
+      end
+
       TabForm(
         tabs: [
           { label: "\u{1F4CB} Basic Info", hash: 'basic', component: Views::Admin::Partners::FormTabBasic },

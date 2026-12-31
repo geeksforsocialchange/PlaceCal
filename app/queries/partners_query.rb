@@ -45,8 +45,11 @@ class PartnersQuery
     end
   end
 
-  def initialize(site:)
+  # @param site [Site, nil] nil for the whole directory
+  # @param among [ActiveRecord::Relation<Partner>] the partners to pick from
+  def initialize(site:, among: Partner.visible)
     @site = site
+    @among = among
   end
 
   # Main entry point - returns partners filtered and sorted
@@ -107,10 +110,10 @@ class PartnersQuery
   # partners by Partnership tag alone (#3368 D7, D24). A site with neither
   # has no partners.
   def build_base_scope
-    return Partner.visible if @site.nil?
+    return @among if @site.nil?
     return Partner.none if !site_has_neighbourhoods? && site_tag_ids.empty?
 
-    scope = Partner.visible
+    scope = @among
     scope = scope.joins(:tags).where(tags: { id: site_tag_ids }) if site_tag_ids.any?
     scope = scope.left_joins(:address, :service_areas).where(in_site_neighbourhoods_sql) if site_has_neighbourhoods?
     scope.distinct

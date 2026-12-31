@@ -59,6 +59,14 @@ class ApplicationController < ActionController::Base
     render Views::Shared::ResourceNotFound.new(directory: directory_request?), status: :not_found
   end
 
+  # Answers for a partner the public can't see: 404 if hidden or dormant, 410 if ended.
+  def render_partner_unavailable(partner)
+    raise ActiveRecord::RecordNotFound if partner.hidden
+
+    render Views::Shared::ResourceNotFound.new(directory: directory_request?, partner:),
+           status: partner.status.ended? ? :gone : :not_found
+  end
+
   def not_acceptable
     head :not_acceptable
   end

@@ -148,6 +148,7 @@ class Calendar < ApplicationRecord
   before_save :clear_status_on_feed_change
   before_save :reimport_on_default_description_change
   before_save :update_notice_count
+  before_save :remove_contact_details, if: -> { organiser&.status&.ended? }
 
   after_create :automatically_queue_calendar
 
@@ -212,7 +213,7 @@ class Calendar < ApplicationRecord
       [public_contact_email, public_contact_name]
     elsif organiser&.public_email
       [organiser.public_email, organiser.public_name]
-    elsif place&.public_email
+    elsif place&.visible? && place.public_email
       [place.public_email, place.public_name]
     else
       false
@@ -266,6 +267,11 @@ class Calendar < ApplicationRecord
     errors.add :source, "The source URL returned an invalid code (#{e})"
   rescue CalendarImporter::Exceptions::UnsupportedFeed
     errors.add :source, 'Unable to autodetect calendar format, please pick an option from the list below'
+  end
+
+  # Ended partners' contact details aren't kept
+  def remove_contact_details
+    assign_attributes(public_contact_name: nil, public_contact_email: nil, public_contact_phone: nil)
   end
 
   # The feed is unchanged, so without this the next import would skip its events and keep the old default

@@ -141,10 +141,11 @@ class Event < ApplicationRecord
   scope :by_organiser, ->(organiser) { where(organiser:) }
   scope :by_organiser_or_place, ->(organiser) { in_place(organiser).or(by_organiser(organiser)) }
 
-  # Hiding a partner is a moderation action, so its events leave every public listing
+  # Hidden, dormant and ended partners' events leave every public listing
   scope :with_visible_organiser, lambda {
     where('NOT EXISTS (SELECT 1 FROM partners hidden_organisers ' \
-          'WHERE hidden_organisers.id = events.organiser_id AND hidden_organisers.hidden)')
+          'WHERE hidden_organisers.id = events.organiser_id ' \
+          "AND (hidden_organisers.hidden OR hidden_organisers.status <> 'active'))")
   }
 
   scope :sort_by_summary, -> { order(summary: :asc).order(:dtstart) }
@@ -231,8 +232,9 @@ class Event < ApplicationRecord
 
   # @return [Address, nil] the best available address for this event
   def resolved_address
-    # A place without an address mustn't borrow the organiser's, which would be shown as the place's
-    address || (partner_at_location || organiser)&.address
+    # A place without an address mustn't borrow the organiser's, which would be shown as the place's.
+    # A dormant or ended venue isn't named, but the event is still held there.
+    address || (partner_at_location || (place unless place&.hidden) || organiser)&.address
   end
 
   # @return [String] human-readable address string, or empty string
@@ -244,7 +246,7 @@ class Event < ApplicationRecord
   def partner_at_location
     return @partner_at_location if defined?(@partner_at_location)
 
-    @partner_at_location = (place unless place&.hidden) || Partner.matching_venue_for(address)
+    @partner_at_location = (place if place&.visible?) || Partner.matching_venue_for(address)
   end
 
   # By its end, so a multi-day event still running isn't over

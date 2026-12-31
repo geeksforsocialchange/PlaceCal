@@ -29,7 +29,7 @@ class PartnersController < ApplicationController
   # GET /partners/1
   # GET /partners/1.json
   def show
-    raise ActiveRecord::RecordNotFound if @partner.hidden
+    return render_partner_unavailable(@partner) unless @partner.visible?
 
     redirect_offsite_to_permalink(PartnersQuery.new(site: current_site), @partner)
     return if performed?

@@ -5,11 +5,11 @@ module Calendar::ImportState
   # Push calendar into the import queue.
   # @param force_import [Boolean] bypass redundant-import checks
   # @param from_date [Time] start point for the import window
-  # @return [Boolean] whether it was queued (false while an import is already queued or running)
+  # @return [Boolean] whether it was queued (false while an import is already queued or running, or once the partner has ended)
   def queue_for_import!(force_import, from_date = Time.current)
     transaction do
       lock! # re-read the state so a scan that queued it meanwhile isn't doubled
-      return false if busy?
+      return false if busy? || organiser&.status&.ended?
 
       save_state! calendar_state: :in_queue, import_started_at: DateTime.current, import_job_id: nil
       job = CalendarImporterJob.perform_later id, from_date, force_import
@@ -22,6 +22,7 @@ module Calendar::ImportState
   # @return [void]
   def flag_start_import_job!
     return unless calendar_state.in_queue?
+    return save_state!(calendar_state: :idle) if organiser&.status&.ended?
 
     save_state! calendar_state: :in_worker, import_started_at: DateTime.current
   end

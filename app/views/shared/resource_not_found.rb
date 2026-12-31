@@ -10,14 +10,16 @@ class Views::Shared::ResourceNotFound < Views::Base
               }
 
   prop :directory, _Boolean, default: false
+  # A dormant or ended partner, which the page names
+  prop :partner, _Nilable(Partner), default: nil
 
   def view_template
-    Directory::PageHero(title: t('shared.resource_not_found.title'), kicker: t('shared.resource_not_found.kicker')) if @directory
+    Directory::PageHero(title:, kicker: @partner ? Partner.model_name.human : t('shared.resource_not_found.kicker')) if @directory
     div(**part(:root, class: 'container-narrow py-16 text-center')) do
       UI::Stack(gap: :lg, align: :center) do
         UI::Stack(gap: :sm, align: :center) do
-          h1(**part(:title, class: 'text-hero')) { t('shared.resource_not_found.title') } unless @directory
-          p(**part(:body, class: 'text-subhead')) { t('shared.resource_not_found.body') }
+          h1(**part(:title, class: 'text-hero')) { title } unless @directory
+          p(**part(:body, class: 'text-subhead')) { body }
         end
         @directory ? render_links(:dark, :dark_outline) : render_links(:primary, :outline)
       end
@@ -25,6 +27,14 @@ class Views::Shared::ResourceNotFound < Views::Base
   end
 
   private
+
+  def title
+    @partner ? t("shared.partner_unavailable.#{@partner.status}.title", name: @partner.name) : t('shared.resource_not_found.title')
+  end
+
+  def body
+    @partner ? t("shared.partner_unavailable.#{@partner.status}.body") : t('shared.resource_not_found.body')
+  end
 
   def render_links(home, others)
     UI::Cluster(as: :ul, gap: :sm, justify: :center, **part(:links)) do

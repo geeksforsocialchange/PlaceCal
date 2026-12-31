@@ -67,7 +67,7 @@ class Views::Sites::News::Show < Views::Base
           end
         end
 
-        if article.partners.present?
+        if article.partners.any?(&:visible?)
           p(**part(:partners, class: 'text-sm')) do
             article_partner_links(article)
             plain '.'

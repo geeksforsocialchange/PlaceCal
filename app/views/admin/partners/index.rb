@@ -49,8 +49,15 @@ class Views::Admin::Partners::Index < Views::Admin::Base
                   { value: 'none', label: t('admin.labels.no') }] },
       { type: :radio, column: 'has_admins', label: t('admin.partners.filters.has_admin'),
         options: [{ value: 'yes', label: t('admin.labels.yes') },
-                  { value: 'no', label: t('admin.labels.no') }] }
+                  { value: 'no', label: t('admin.labels.no') }] },
+      { type: :radio, column: 'status', label: attr_label(:partner, :status), default: default_status,
+        options: Partner.status.values.map { |status| { value: status, label: status.text } } }
     ]
+  end
+
+  # All, for someone whose partners are all dormant or ended, so the list isn't empty
+  def default_status
+    'active' if partners.exists?(status: 'active')
   end
 
   def partners_secondary_filters

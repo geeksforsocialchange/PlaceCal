@@ -11,6 +11,7 @@ class Views::Admin::Partners::FormTabSettings < Views::Admin::Base
 
     return if partner.new_record?
 
+    render_status(partner)
     render_moderation(partner)
     ChangeLogSection(record: partner)
     render_danger_zone(partner)
@@ -127,6 +128,30 @@ class Views::Admin::Partners::FormTabSettings < Views::Admin::Base
           enabledLabel.dataset.active = String(isEnabled);
         }
       JS
+    end
+  end
+
+  def render_status(partner)
+    div(class: 'mb-8 group/status') do
+      SectionHeader(title: attr_label(:partner, :status), description: t('admin.partners.status.description'), margin: 4)
+      div(class: 'max-w-2xl') do
+        RadioCardGroup(form:, attribute: :status, values: Partner.status.values, i18n_scope: 'admin.partners.status.options')
+        render_end_warning unless partner.status_in_database == 'ended'
+      end
+    end
+  end
+
+  # Shown by CSS while Ended is picked
+  def render_end_warning
+    div(class: 'hidden group-has-[input[value=ended]:checked]/status:block mt-4 p-4 rounded-lg border-2 border-warning', role: 'alert') do
+      p(class: 'font-bold mb-2') { t('admin.partners.status.end_warning.title') }
+      ul(class: 'list-disc pl-5 text-sm space-y-1 mb-3') do
+        %w[contacts calendars public].each { |key| li { t("admin.partners.status.end_warning.#{key}") } }
+      end
+      label(class: 'flex items-start gap-3 cursor-pointer') do
+        raw form.check_box(:end_confirmed, class: 'checkbox checkbox-sm mt-0.5')
+        span(class: 'text-sm') { attr_label(:partner, :end_confirmed) }
+      end
     end
   end
 

@@ -199,7 +199,7 @@ class Views::Sites::Partners::Show < Views::Base
   def visible_parent
     return @visible_parent if defined?(@visible_parent)
 
-    @visible_parent = partner.parent unless partner.parent&.hidden
+    @visible_parent = partner.parent if partner.parent&.visible?
   end
 
   def visible_children
