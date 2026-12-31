@@ -75,7 +75,7 @@ class EventsController < ApplicationController
 
   def set_event
     @event = Event.find(params[:id])
-    redirect_to root_path if @event.organiser&.hidden
+    raise ActiveRecord::RecordNotFound if @event.organiser&.hidden
   end
 
   # Auto-select period based on event density

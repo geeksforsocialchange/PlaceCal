@@ -29,7 +29,7 @@ class PartnersController < ApplicationController
   # GET /partners/1
   # GET /partners/1.json
   def show
-    return redirect_to root_path if @partner.hidden
+    raise ActiveRecord::RecordNotFound if @partner.hidden
 
     redirect_offsite_to_permalink(PartnersQuery.new(site: current_site), @partner)
     return if performed?

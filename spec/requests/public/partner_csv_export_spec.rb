@@ -79,16 +79,14 @@ RSpec.describe "Partner events CSV export", type: :request do
     context "when the partner is hidden" do
       let(:hidden_partner) { create(:partner, hidden: true, hidden_reason: "Test", hidden_blame_id: 1) }
 
-      it "redirects instead of serving the CSV" do
+      it "returns not found instead of serving the CSV" do
         get partner_url(hidden_partner, host: "lvh.me", format: :csv)
-        expect(response).to redirect_to(root_path)
+        expect(response).to have_http_status(:not_found)
       end
 
-      # Regression: redirect_to without return used to raise DoubleRenderError
-      # for any non-HTML format on hidden partners.
-      it "redirects the iCal feed too" do
+      it "returns not found for the iCal feed too" do
         get partner_url(hidden_partner, host: "lvh.me", format: :ics)
-        expect(response).to redirect_to(root_path)
+        expect(response).to have_http_status(:not_found)
       end
     end
 
