@@ -114,7 +114,7 @@ class Components::Admin::MarkdownEditor < Components::Admin::Base
       # Preview
       div(class: 'hidden lg:block flex-1 min-w-64', data: { markdown_preview_target: 'previewContent' }) do
         div(class: 'border border-base-300 rounded-lg px-6 py-2 min-h-96 bg-base-100 overflow-y-auto') do
-          div(data: { markdown_preview_target: 'output' }, class: 'markdown-preview break-all') do
+          div(data: { markdown_preview_target: 'output' }, class: 'markdown-preview wrap-anywhere') do
             p(class: 'text-gray-500 italic') { t('admin.markdown_editor.preview_placeholder') }
           end
         end
