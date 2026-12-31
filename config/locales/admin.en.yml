@@ -833,7 +833,7 @@ en:
       moderation:
         consequence_1: "Removed from all PlaceCal sites and search results"
         consequence_2: "Events from this partner will not appear on any calendars"
-        consequence_3: "The partner page will return a 404 error to visitors"
+        consequence_3: "Links to the partner page will go to the homepage"
         consequence_4: "Admins can still access and edit the partner in this dashboard"
         consequence_5: "PlaceCal moderators and the partner admins will be notified"
         hidden_label: "Partner is hidden"
