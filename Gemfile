@@ -59,7 +59,7 @@ gem 'rack-cors', '3.0.0', require: 'rack/cors' # Cross-origin request support
 gem 'solid_queue', '1.7.2'        # Background jobs (calendar imports, mail) and recurring tasks
 
 # Utilities
-gem 'appsignal', '5.0.8'          # Error tracking and performance monitoring
+gem 'appsignal', '5.0.9'          # Error tracking and performance monitoring
 gem 'auto_strip_attributes', '3.0.0' # Strip whitespace from model attributes
 gem 'bootsnap', '1.27.1', require: false # Boot time optimisation
 gem 'csv', '3.3.8'                # CSV parsing (neighbourhood data imports)
