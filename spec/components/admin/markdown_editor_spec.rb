@@ -58,11 +58,17 @@ RSpec.describe Components::Admin::MarkdownEditor, type: :component do
   end
 
   it "wires the toolbar, editor, and preview panes to the controller" do
-    %w[container editorPane previewPane toolbar contentContainer editorContent resizer previewContent output].each do |target|
+    %w[container editorPane previewPane toolbar resizer output].each do |target|
       expect(page).to have_css("[data-markdown-preview-target='#{target}']")
     end
 
     expect(page).to have_css("[data-markdown-preview-target='resizer'][data-action='mousedown->markdown-preview#startResize']")
+  end
+
+  it "resizes the text and the preview, and leaves the toolbar out of both panes", :aggregate_failures do
+    expect(page).to have_css("[data-markdown-preview-target='editorPane'] textarea#article_body")
+    expect(page).to have_css("[data-markdown-preview-target='previewPane'] [data-markdown-preview-target='output']")
+    expect(page).to have_no_css("[data-markdown-preview-target='container'] [data-markdown-preview-target='toolbar']")
   end
 
   it "renders the Markdown hint with its syntax link in sentence order" do

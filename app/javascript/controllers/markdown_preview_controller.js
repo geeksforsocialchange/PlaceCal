@@ -55,8 +55,7 @@ export default class extends Controller {
 		const delta = event.clientX - this.startX;
 		const newEditorWidth = this.startEditorWidth + delta;
 
-		// Calculate percentage (accounting for resizer width of 16px)
-		const availableWidth = this.containerWidth - 16;
+		const availableWidth = this.containerWidth - this.resizerTarget.offsetWidth;
 		const minWidth = 256; // min-w-64 = 16rem = 256px
 
 		// Clamp the editor width
@@ -64,10 +63,10 @@ export default class extends Controller {
 			minWidth,
 			Math.min(newEditorWidth, availableWidth - minWidth),
 		);
-		const editorPercent = (clampedWidth / availableWidth) * 100;
 
-		this.editorPaneTarget.style.flex = `0 0 ${editorPercent}%`;
-		this.previewPaneTarget.style.flex = `0 0 ${100 - editorPercent}%`;
+		// Grow ratios, so the editor still fills the row when the preview is hidden
+		this.editorPaneTarget.style.flexGrow = clampedWidth;
+		this.previewPaneTarget.style.flexGrow = availableWidth - clampedWidth;
 	}
 
 	stopResize() {
