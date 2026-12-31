@@ -24,6 +24,20 @@ RSpec.describe "Admin change log", type: :request do
     expect(changes.first).to have_no_text("Jo")
   end
 
+  it "logs nothing when the form sends back an unchanged address, and keeps the same address" do
+    address = partner.address
+    fields = { street_address: address.street_address, street_address2: "", street_address3: "", city: address.city, postcode: address.postcode }
+    sign_in root
+
+    expect { patch admin_partner_url(partner, host: admin_host), params: { partner: { address_attributes: fields } } }
+      .not_to change(ChangeLogEntry, :count)
+    expect(partner.reload.address).to eq(address)
+
+    patch admin_partner_url(partner, host: admin_host), params: { partner: { address_attributes: fields.merge(street_address: "2 New Street") } }
+    expect(partner.reload.address.street_address).to eq("2 New Street")
+    expect(partner.change_log_entries.last.object_changes).to eq("address_id" => nil)
+  end
+
   it "shows a partner admin who made changes, without email addresses" do
     PaperTrail.request(whodunnit: root.id) { partner.update!(url: "https://example.org") }
     sign_in create(:partner_admin, partner:)

@@ -272,6 +272,11 @@ class Partner < ApplicationRecord
 
   # ==== Instance methods ====
 
+  # The admin form sends the address on every save, which would replace an unchanged one with a copy.
+  def address_attributes=(attributes)
+    super unless address&.neighbourhood && address.same_as?(attributes)
+  end
+
   # @return [Boolean] whether the public can see this partner, the same test as the visible scope
   def visible?
     !hidden && status.active?
