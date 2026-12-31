@@ -121,6 +121,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_160000) do
     t.index ["priority", "run_at"], name: "delayed_jobs_priority"
   end
 
+  create_table "email_subscription_events", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "list_key", null: false
+    t.boolean "old_subscribed"
+    t.boolean "new_subscribed", null: false
+    t.string "source", null: false
+    t.bigint "actor_id"
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_email_subscription_events_on_actor_id"
+    t.index ["user_id"], name: "index_email_subscription_events_on_user_id"
+  end
+
+  create_table "email_subscriptions", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "list_key", null: false
+    t.boolean "subscribed", null: false
+    t.string "source", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "list_key"], name: "index_email_subscriptions_on_user_id_and_list_key", unique: true
+  end
+
   create_table "events", force: :cascade do |t|
     t.bigint "address_id"
     t.bigint "calendar_id"
@@ -220,6 +242,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_160000) do
     t.string "url"
   end
 
+  create_table "partner_consents", force: :cascade do |t|
+    t.bigint "partner_id", null: false
+    t.string "basis", null: false
+    t.bigint "recorded_by_id"
+    t.datetime "created_at", null: false
+    t.index ["partner_id"], name: "index_partner_consents_on_partner_id"
+    t.index ["recorded_by_id"], name: "index_partner_consents_on_recorded_by_id"
+  end
+
   create_table "partner_tags", force: :cascade do |t|
     t.bigint "partner_id", null: false
     t.bigint "tag_id", null: false
@@ -265,9 +296,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_160000) do
     t.datetime "updated_at", precision: nil, null: false
     t.string "url"
     t.jsonb "social_links", default: [], null: false
+    t.datetime "info_confirmed_at"
+    t.string "info_confirmed_source"
+    t.bigint "info_confirmed_by_id"
+    t.datetime "verification_invite_sent_at"
+    t.string "verification_invite_email"
+    t.datetime "verified_at"
     t.index "lower((name)::text)", name: "index_partners_lower_name_", unique: true
     t.index ["address_id"], name: "index_partners_on_address_id"
     t.index ["hidden"], name: "index_partners_hidden"
+    t.index ["info_confirmed_by_id"], name: "index_partners_on_info_confirmed_by_id"
     t.index ["parent_id"], name: "index_partners_on_parent_id"
     t.index ["slug"], name: "index_partners_on_slug", unique: true
   end
@@ -277,6 +315,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_160000) do
     t.integer "user_id"
     t.index ["partner_id", "user_id"], name: "index_partners_users_partner_id_user_id", unique: true
     t.index ["user_id", "partner_id"], name: "index_partners_users_user_id_partner_id"
+  end
+
+  create_table "partnership_broadcasts", force: :cascade do |t|
+    t.bigint "partnership_id", null: false
+    t.bigint "sender_id"
+    t.string "subject", null: false
+    t.text "body", null: false
+    t.integer "recipient_count", default: 0, null: false
+    t.integer "excluded_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["partnership_id"], name: "index_partnership_broadcasts_on_partnership_id"
+    t.index ["sender_id"], name: "index_partnership_broadcasts_on_sender_id"
   end
 
   create_table "service_areas", force: :cascade do |t|
@@ -564,6 +615,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_160000) do
     t.string "role", null: false
     t.integer "sign_in_count", default: 0, null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.datetime "partner_digest_last_sent_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["invitation_token"], name: "index_users_on_invitation_token", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
@@ -588,6 +640,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_160000) do
   add_foreign_key "articles", "users", column: "author_id"
   add_foreign_key "calendars", "partners", column: "organiser_id"
   add_foreign_key "calendars", "partners", column: "place_id"
+  add_foreign_key "email_subscription_events", "users"
+  add_foreign_key "email_subscription_events", "users", column: "actor_id"
+  add_foreign_key "email_subscriptions", "users"
   add_foreign_key "events", "addresses"
   add_foreign_key "events", "calendars"
   add_foreign_key "events", "online_addresses"
@@ -597,12 +652,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_30_160000) do
   add_foreign_key "import_runs", "calendars", on_delete: :cascade
   add_foreign_key "neighbourhoods_users", "neighbourhoods"
   add_foreign_key "neighbourhoods_users", "users"
+  add_foreign_key "partner_consents", "partners"
+  add_foreign_key "partner_consents", "users", column: "recorded_by_id"
   add_foreign_key "partner_tags", "partners"
   add_foreign_key "partner_tags", "tags"
   add_foreign_key "partners", "addresses"
   add_foreign_key "partners", "partners", column: "parent_id"
+  add_foreign_key "partners", "users", column: "info_confirmed_by_id"
   add_foreign_key "partners_users", "partners"
   add_foreign_key "partners_users", "users"
+  add_foreign_key "partnership_broadcasts", "tags", column: "partnership_id"
+  add_foreign_key "partnership_broadcasts", "users", column: "sender_id"
   add_foreign_key "service_areas", "neighbourhoods"
   add_foreign_key "service_areas", "partners"
   add_foreign_key "sites", "users", column: "site_admin_id"

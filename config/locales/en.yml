@@ -51,6 +51,8 @@ en:
       unchanged: "Your password won't change until you access the link above and create a new one."
     invitation_instructions:
       intro: "You've been invited to join PlaceCal! You can accept this invite by clicking the link below."
+      intro_from: "%{name} has invited you to join PlaceCal! You can accept this invite by clicking the link below."
+      intro_from_text: "%{name} has invited you to join PlaceCal! You can accept this invite by copying the link below into your browser."
       intro_text: "You've been invited to join PlaceCal! You can accept this invite by copying the link below into your browser."
       link: "Join PlaceCal"
       ignore: "If you don't want to accept the invitation, please ignore this email."
@@ -66,6 +68,56 @@ en:
       hidden_staff_alert:
         subject: "A partner has been hidden from PlaceCal"
         intro: "A partner (%{name}, id: %{id}) has been hidden by an admin user (%{moderator_email}, id: %{moderator_id}). Below is a copy of the email sent to that partner's admins, with the reason given for taking this action."
+    partner_verification:
+      greeting: "Hello,"
+      added_by: "%{invited_by} has added %{partner} to PlaceCal, a community events calendar that helps people find out what's happening in their area."
+      what_is_placecal: "PlaceCal is run by Geeks for Social Change, a not-for-profit. Listings are free and you stay in control of what's published."
+      what_happens: "Before your listing goes public, we'd like your okay. Clicking the button below publishes your listing and records your consent. Nothing else happens without you."
+      verify_button: "Publish %{partner} on PlaceCal"
+      not_expected: "Not expecting this email, or don't want to be listed? Just ignore it, or let us know at"
+    partnership_broadcast:
+      footer:
+        why: "You're receiving this because your organisation is part of %{partnership} on PlaceCal and you've opted in to partnership updates. Sent by %{sender}."
+        preferences: "Change which emails you get from PlaceCal"
+    partner_digest:
+      intro: "Here's your regular check-in on your PlaceCal account and what we're publishing about your organisation."
+      first_contact:
+        what_is_placecal: "You're receiving this because you (or someone at your organisation) have a PlaceCal account. PlaceCal is a community events calendar run by Geeks for Social Change, publishing information about local organisations and what they do."
+        set_up_by: "%{name} set up your account on %{date}."
+        set_up: "Your account was set up on %{date}. We don't have a record of who added you."
+        long_standing: "We know that's a long time ago, so you may not remember us."
+        not_sure: "If you're not sure why you have an account, email support@placecal.org and we'll help."
+        why_this_email: "We've recently updated our privacy policy and introduced proper email preferences. We'll send you this check-in roughly every three months, so the information we publish about your organisation stays accurate. You can read more in our updated privacy policy:"
+        privacy_link: "PlaceCal privacy policy"
+        preferences_note: "You can change which emails we send you at any time, with one click and no login:"
+      preferences_link: "Change which emails you get from PlaceCal"
+      confirm:
+        prompt: "Is everything in this email still right?"
+        button: "Confirm everything is up to date"
+      view_listing: "View your public page"
+      healthy:
+        status: "Your events feed is connected and working."
+        last_synced: "Last synced %{ago} ago."
+        no_upcoming_events: "There are no upcoming events on your feed at the moment."
+        see_all: "See all your events"
+      failing:
+        problem: 'There''s a problem with your events feed "%{name}": %{reason}'
+        reasons:
+          error: "we couldn't read it the last time we tried."
+          bad_source: "the feed address doesn't point to a calendar we can read."
+        fix_link: "Fix your feed in the admin area"
+      no_calendar:
+        status: "You don't have an events feed connected. Your listing works fine without one, but connecting a feed, or adding events in the admin area, helps people find what you do."
+        connect_link: "Add events or connect a feed"
+        manual_events: "Your upcoming events:"
+      account:
+        heading: "Your account"
+        you_have_an_account: "You have a PlaceCal account for %{email}."
+        sign_in: "Sign in to update your listings"
+        forgotten_password: "Forgotten your password? Reset it here"
+        no_password_yet: "There's a PlaceCal account waiting for %{email}, but it doesn't have a password yet."
+        set_password: "Get a link to set your password"
+      sign_off: "The PlaceCal Team"
 
   join_mailer:
     join_us:
@@ -834,6 +886,65 @@ en:
         description: "Description"
 
   # ===========================================================================
+  # EMAIL LISTS & PREFERENCES (see doc/adr/0015)
+  # ===========================================================================
+
+  email_lists:
+    partner_digest:
+      name: "Partner digest"
+      description: "A regular (roughly quarterly) reminder that you have a PlaceCal account, what's published on your listings, whether your events feeds are working, and how to sign in."
+    partnership_updates:
+      name: "Partnership updates"
+      description: "Occasional updates from the people coordinating partnerships your organisation belongs to. We only send these if you've opted in."
+
+  email_preferences:
+    show:
+      title: "Email preferences"
+      intro: "Choose which emails we send to %{email}. Changes take effect straight away, with no login needed."
+      save: "Save preferences"
+      essential_note: "Essential emails, like password resets and invitations, only arrive when you (or someone managing your organisation) asks for them."
+    update:
+      saved: "Your email preferences have been saved."
+    expired:
+      title: "This link has expired"
+      body: "For security, links in our emails only work for a while. Open a more recent email from PlaceCal and use the link in that instead."
+      contact: "No recent email to hand? We can sort it out at"
+
+  partner_info_confirmations:
+    show:
+      title: "Confirm your information"
+      intro: "You're confirming that the published information for these organisations is up to date:"
+      button: "Yes, everything is up to date"
+    confirmed:
+      title: "Thank you!"
+      thanks: "We've recorded that your information is up to date. This helps us keep PlaceCal accurate for everyone."
+      sign_in_prompt: "Spotted something that needs changing?"
+      sign_in: "Sign in to update your listing"
+
+  partner_verifications:
+    show:
+      title: "Confirm %{partner} on PlaceCal"
+      breadcrumb: "Verify"
+      intro: "Someone from your community added %{partner} to PlaceCal, a community events calendar. We'd like your okay before the listing goes public."
+      what_happens: "Confirming publishes your listing and records that you've agreed to appear on PlaceCal. You can ask us to change or remove it at any time."
+      button: "Publish %{partner} on PlaceCal"
+    verified:
+      title: "You're on PlaceCal!"
+      thanks: "Thanks! %{partner} is now published and we've recorded your consent."
+      view_listing: "See your public listing"
+      account_note: "Want to manage the listing yourself? We can set you up with an account. Just email"
+
+  # Partner digest email (#3256). First-contact copy is a placeholder
+  # pending GFSC CIC sign-off (launch gate A5).
+  partner_digest_mailer:
+    digest:
+      subject: "Your PlaceCal listings: a quick check-in"
+
+  partner_verification_mailer:
+    invite:
+      subject: "Confirm %{partner} on PlaceCal"
+
+  # ===========================================================================
   # DATE & TIME FORMATS
   # ===========================================================================
 
@@ -857,6 +968,8 @@ en:
 
   time:
     formats:
+      datetime: "%b %-d, %Y %l:%M"
+      digest_event: "%A %-d %B, %-l:%M%P"
       og_date: "%A %-d %B %Y"
       og_time: "%-l:%M%P"
       change_log: "%-d %b %Y, %-l:%M%P"
@@ -957,6 +1070,9 @@ en:
       partnership:
         one: "Partnership"
         other: "Partnerships"
+      partnership_broadcast:
+        one: "Broadcast"
+        other: "Broadcasts"
       site:
         one: "Site"
         other: "Sites"
@@ -1037,6 +1153,10 @@ en:
       partnership:
         <<: *default_attrs
 
+      partnership_broadcast:
+        subject: "Subject"
+        body: "Message"
+
       site:
         <<: *default_attrs
         contact_email: "Contact Email"
@@ -1098,3 +1218,5 @@ en:
               invalid_day: "has a day that is not a day of the week"
               end_before_start: "has a closing time that is not after its opening time"
               overlapping: "has overlapping times on the same day"
+        partnership_broadcast:
+          daily_cap: "Only one broadcast per partnership can be sent per day. Try again tomorrow"

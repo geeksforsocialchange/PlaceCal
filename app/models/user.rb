@@ -42,6 +42,7 @@ class User < ApplicationRecord
   # ==== Includes / Extends ====
   include ChangeLogged
   include Validation
+  include User::EmailRecords
   extend Enumerize
 
   # Include default devise modules. Others available are:
@@ -128,9 +129,7 @@ class User < ApplicationRecord
   end
 
   # @return [String] name for the change log, which other people's admins can read, so no email address
-  def log_name
-    full_name.presence || "#{self.class.model_name.human} ##{id}"
-  end
+  def log_name = full_name.presence || "#{self.class.model_name.human} ##{id}"
 
   # @return [String] "LASTNAME, Firstname <email>" for admin listings
   def admin_name

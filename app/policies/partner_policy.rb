@@ -49,7 +49,7 @@ class PartnerPolicy < ApplicationPolicy
     attrs = [:name, :image, :remove_image, :summary, :description, :accessibility_info,
              :public_name, :public_email, :public_phone,
              :partner_name, :partner_email, :partner_phone,
-             :url, :opening_times, :can_be_assigned_events,
+             :url, :opening_times, :can_be_assigned_events, :consent_basis,
              { social_links: [],
                calendars_attributes: %i[id name source strategy _destroy],
                address_attributes: %i[id street_address street_address2 street_address3 city postcode],

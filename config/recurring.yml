@@ -6,6 +6,9 @@ default: &default
   daily_maintenance:
     class: RecurringMaintenanceJob
     schedule: every day at 3am
+  partner_digest:
+    class: RecurringPartnerDigestJob
+    schedule: every day at 10am Europe/London
   clear_old_failed_jobs:
     command: "SolidQueue::FailedExecution.where(created_at: ...30.days.ago).discard_all_in_batches"
     schedule: every day at 4am

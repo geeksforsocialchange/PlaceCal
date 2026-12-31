@@ -11,7 +11,7 @@ class Views::Mailers::Devise::InvitationInstructionsText < Views::TextBase
     <<~TEXT
       #{greeting_text(resource)},
 
-      #{t('mailers.invitation_instructions.intro_text')}
+      #{intro}
 
       #{accept_invitation_url(resource, invitation_token: token)}
 
@@ -23,5 +23,13 @@ class Views::Mailers::Devise::InvitationInstructionsText < Views::TextBase
 
       #{t('mailers.sign_off')}
     TEXT
+  end
+
+  private
+
+  def intro
+    return t('mailers.invitation_instructions.intro_text') unless resource.inviter_name
+
+    t('mailers.invitation_instructions.intro_from_text', name: resource.inviter_name)
   end
 end
