@@ -72,12 +72,13 @@ RSpec.describe "Events organised by hidden partners", type: :request do
   end
 
   describe "GET /events/:id" do
-    it "redirects to the home page, as a hidden partner's own page does" do
+    it "returns not found, as a hidden partner's own page does" do
       get event_url(hidden_event, host: "lvh.me")
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include("Hidden Event")
 
       get event_url(hidden_event, host: "#{site.slug}.lvh.me", format: :ics)
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:not_found)
     end
 
     it "still serves a visible partner's event" do
