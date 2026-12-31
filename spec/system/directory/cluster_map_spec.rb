@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "Directory cluster map", :normal_island_data, type: :system do
   before do
     # Keep the page's cached location list in sync with this example's partners.
-    Rails.cache.delete("directory/partner_locations")
+    Rails.cache.delete(DirectoryCache.key("partner_locations"))
     3.times do |number|
       create(
         :partner,

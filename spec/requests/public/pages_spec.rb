@@ -59,7 +59,7 @@ RSpec.describe "Public Pages", type: :request do
         create(:neighbourhood, name: "Manchester", unit: "district", unit_code_value: "E08000003")
       end
 
-      before { Rails.cache.delete("directory/jump_neighbourhoods") }
+      before { Rails.cache.delete(DirectoryCache.key("jump_neighbourhoods")) }
 
       it "links the jump label to the partners directory filtered by that neighbourhood" do
         get "http://lvh.me"
