@@ -111,3 +111,13 @@ Shoulda::Matchers.configure do |config|
     with.library :rails
   end
 end
+
+FactoryBot.define do
+  after :build do |record|
+    record.strict_loading! false if record.is_a? ActiveRecord::Base
+  end
+
+  after :stub do |record|
+    record.strict_loading! false if record.is_a? ActiveRecord::Base
+  end
+end
