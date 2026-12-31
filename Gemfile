@@ -34,7 +34,7 @@ gem 'kramdown', '2.6.1'           # Markdown to HTML rendering
 gem 'literal', '1.9.0'            # Typed properties for Phlex components
 gem 'mini_magick', '5.4.1', require: false # ImageMagick backend for CarrierWave uploads (soft dep of image_processing 2)
 gem 'net-http', '0.11.1'          # CarrierWave refuses to download with the older version Ruby ships
-gem 'pagy', '43.8.14'              # Lightweight pagination
+gem 'pagy', '43.8.15'              # Lightweight pagination
 gem 'phlex-rails', '3.0.0'        # Ruby-native view components
 gem 'ruby-vips', '2.3.0', require: false # libvips backend for ActiveStorage variants and OG image rendering (soft dep of image_processing 2)
 gem 'simple_form', '5.4.1'        # Form builder
@@ -59,7 +59,7 @@ gem 'rack-cors', '3.0.0', require: 'rack/cors' # Cross-origin request support
 gem 'solid_queue', '1.7.2'        # Background jobs (calendar imports, mail) and recurring tasks
 
 # Utilities
-gem 'appsignal', '5.0.8'          # Error tracking and performance monitoring
+gem 'appsignal', '5.0.9'          # Error tracking and performance monitoring
 gem 'auto_strip_attributes', '3.0.0' # Strip whitespace from model attributes
 gem 'bootsnap', '1.27.1', require: false # Boot time optimisation
 gem 'csv', '3.3.8'                # CSV parsing (neighbourhood data imports)
