@@ -12,6 +12,7 @@ class Components::Admin::ChangeList < Components::Admin::Base
 
   EVENT_ICONS = { 'create' => :plus, 'update' => :edit, 'destroy' => :trash }.freeze
   EVENT_COLOURS = { 'create' => 'text-emerald-700', 'update' => 'text-gray-600', 'destroy' => 'text-red-700' }.freeze
+  EVENT_ROWS = { 'create' => 'bg-emerald-50', 'destroy' => 'bg-red-50' }.freeze
 
   def view_template
     return EmptyState(icon: :clock, message: t('admin.change_log.empty')) if @log.changes.empty?
@@ -24,7 +25,7 @@ class Components::Admin::ChangeList < Components::Admin::Base
   private
 
   def render_change(change)
-    li(class: 'py-1.5 flex flex-wrap sm:flex-nowrap gap-x-3 text-sm') do
+    li(class: "px-3 py-1.5 flex flex-wrap sm:flex-nowrap gap-x-3 text-sm #{EVENT_ROWS[change.event]}") do
       span(class: "mt-0.5 #{EVENT_COLOURS.fetch(change.event)}") { icon(EVENT_ICONS.fetch(change.event), size: '4') }
       time(class: 'w-38 shrink-0 text-gray-600', datetime: change.created_at.iso8601) { l(change.created_at, format: :change_log) }
       p(class: 'min-w-0 flex-1 basis-full sm:basis-0 break-words') do

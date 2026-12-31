@@ -27,7 +27,7 @@ class Components::Admin::ChangeLogSection < Components::Admin::Base
     log = ChangeLogQuery.new(ChangeLogEntry.for_record(@record), before:, after:)
 
     # Focusable so that it can be scrolled from the keyboard, and focused when the page is turned
-    div(class: 'max-h-80 overflow-y-auto border border-base-300 rounded-lg px-3', tabindex: 0, role: 'group',
+    div(class: 'max-h-80 overflow-y-auto border border-base-300 rounded-lg', tabindex: 0, role: 'group',
         aria_labelledby: 'change-log-title', autofocus: (before || after).present?) do
       ChangeList(log:)
     end
