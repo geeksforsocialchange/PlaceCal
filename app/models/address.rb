@@ -122,6 +122,12 @@ class Address < ApplicationRecord
 
   # ==== Instance methods ====
 
+  # @param attributes [Hash] as submitted by a form
+  # @return [Boolean] whether they'd leave this address as it is
+  def same_as?(attributes)
+    attributes.to_h.all? { |field, value| self[field].to_s.squish == value.to_s.squish }
+  end
+
   # Normalizes postcode via UKPostcode before saving.
   # @param str [String]
   # @return [String]
