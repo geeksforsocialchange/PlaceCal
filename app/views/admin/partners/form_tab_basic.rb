@@ -54,8 +54,7 @@ class Views::Admin::Partners::FormTabBasic < Views::Admin::Base
   def render_description_field
     Field(for: form.field_id(:description), label: attr_label(:partner, :description),
           hint: t('admin.partners.fields.description_hint')) do |f|
-      raw form.input_field(:description, class: 'textarea textarea-bordered w-full min-h-32', **f.aria,
-                                         data: { controller: 'auto-expand' })
+      MarkdownEditor(form:, body_field_name: :description, body_field_id: form.field_id(:description), aria: f.aria)
     end
   end
 
