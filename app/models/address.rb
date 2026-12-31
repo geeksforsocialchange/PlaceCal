@@ -202,7 +202,8 @@ class Address < ApplicationRecord
 
   # Addresses are edited on the partner form, so the change belongs in the partner's log
   def log_change_on_partners
-    return unless %i[street_address street_address2 street_address3 city postcode].any? { saved_change_to_attribute?(it) }
+    changes = saved_changes.slice('street_address', 'street_address2', 'street_address3', 'city', 'postcode')
+    return if changes.values.all? { |old, new| ChangeLogEntry.same_value?(old, new) }
 
     partners.each { ChangeLogEntry.log!(it, 'address_id') }
   end
