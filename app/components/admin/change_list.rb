@@ -11,6 +11,7 @@ class Components::Admin::ChangeList < Components::Admin::Base
   register_value_helper :current_user
 
   EVENT_ICONS = { 'create' => :plus, 'update' => :edit, 'destroy' => :trash }.freeze
+  EVENT_COLOURS = { 'create' => 'text-emerald-700', 'update' => 'text-gray-600', 'destroy' => 'text-red-700' }.freeze
 
   def view_template
     return EmptyState(icon: :clock, message: t('admin.change_log.empty')) if @log.changes.empty?
@@ -24,11 +25,13 @@ class Components::Admin::ChangeList < Components::Admin::Base
 
   def render_change(change)
     li(class: 'py-1.5 flex flex-wrap sm:flex-nowrap gap-x-3 text-sm') do
-      span(class: 'mt-0.5 text-gray-600') { icon(EVENT_ICONS.fetch(change.event), size: '4') }
+      span(class: "mt-0.5 #{EVENT_COLOURS.fetch(change.event)}") { icon(EVENT_ICONS.fetch(change.event), size: '4') }
       time(class: 'w-38 shrink-0 text-gray-600', datetime: change.created_at.iso8601) { l(change.created_at, format: :change_log) }
-      span(class: 'w-38 shrink-0 break-words') { render_actor(change) }
-      whitespace
-      p(class: 'min-w-0 flex-1 basis-full sm:basis-0 break-words') { render_details(change) }
+      p(class: 'min-w-0 flex-1 basis-full sm:basis-0 break-words') do
+        render_actor(change)
+        whitespace
+        render_details(change)
+      end
     end
   end
 
@@ -42,7 +45,7 @@ class Components::Admin::ChangeList < Components::Admin::Base
   end
 
   def render_summary(change)
-    plain t("admin.change_log.events.#{change.event}")
+    span(class: ("font-semibold #{EVENT_COLOURS.fetch(change.event)}" if change.event != 'update')) { t("admin.change_log.events.#{change.event}") }
     whitespace
     @show_item ? render_item(change) : plain(t('admin.change_log.this_item', item: model_name(change)))
   end

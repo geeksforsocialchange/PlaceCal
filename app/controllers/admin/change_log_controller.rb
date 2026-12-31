@@ -7,7 +7,8 @@ module Admin
       entries = policy_scope(ChangeLogEntry)
       entries = entries.where(event: 'destroy') if params[:deleted]
 
-      render Views::Admin::ChangeLog::Index.new(log: ChangeLogQuery.new(entries, before: params[:before].presence&.to_i), deleted: params[:deleted].present?)
+      log = ChangeLogQuery.new(entries, before: params[:before].presence&.to_i, after: params[:after].presence&.to_i)
+      render Views::Admin::ChangeLog::Index.new(log:, deleted: params[:deleted].present?)
     end
 
     private

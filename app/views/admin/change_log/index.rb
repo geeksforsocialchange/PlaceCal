@@ -15,11 +15,9 @@ class Views::Admin::ChangeLog::Index < Views::Admin::Base
       filter_link(t('admin.change_log.deleted_only'), admin_change_log_path(deleted: 1), active: deleted)
     end
 
-    div(class: 'bg-base-100 border border-base-300 rounded-xl px-6 py-2') { ChangeList(log:, show_item: true) }
+    div(class: 'bg-base-100 border border-base-300 rounded-xl px-3 py-2') { ChangeList(log:, show_item: true) }
 
-    return unless log.next_page
-
-    link_to t('admin.change_log.older'), admin_change_log_path(before: log.next_page, deleted: deleted ? 1 : nil), class: 'btn btn-sm mt-4'
+    ChangeLogPager(log:, path: ->(**page) { admin_change_log_path(deleted: deleted ? 1 : nil, **page) })
   end
 
   private
