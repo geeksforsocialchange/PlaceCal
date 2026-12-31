@@ -7,7 +7,7 @@ source 'https://gem.coop'
 gem 'json', '3.3.2'               # JSON parsing
 gem 'kamal', '2.13.0'             # Container deployment
 gem 'pg', '1.7.1'                 # PostgreSQL database adapter
-gem 'puma', '8.2.0'               # Web server
+gem 'puma', '8.2.1'               # Web server
 gem 'rails', '8.1.4.1'            # Web framework
 
 # Frontend
