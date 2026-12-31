@@ -20,7 +20,9 @@ module MapHelper
       styleUrl: map_style_url,
       styleClass: map_style_class(data_for_markers, style_mode, compact_mode),
       zoomIn: t('components.map.zoom_in'),
-      zoomOut: t('components.map.zoom_out')
+      zoomOut: t('components.map.zoom_out'),
+      clusterOne: t('components.map.cluster.one'),
+      clusterOther: t('components.map.cluster.other')
     }.to_json.html_safe
   end
 

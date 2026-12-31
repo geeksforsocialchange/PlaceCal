@@ -37,6 +37,13 @@ RSpec.describe Components::Shared::Map, type: :phlex do
     expect(args.values_at("zoomIn", "zoomOut")).to eq([I18n.t("components.map.zoom_in"), I18n.t("components.map.zoom_out")])
   end
 
+  it "passes translated cluster labels for a map of several places" do
+    render_inline(described_class.new(points: points + [{ lat: 53.5, lon: -2.3, name: "Other Place", id: 2 }]))
+    args = JSON.parse(page.find("[data-leaflet-args-value]")["data-leaflet-args-value"])
+    expect(args.values_at("clusterOne", "clusterOther"))
+      .to eq([I18n.t("components.map.cluster.one"), I18n.t("components.map.cluster.other")])
+  end
+
   it "sets the leaflet args data attribute" do
     render_inline(described_class.new(points:))
     expect(page).to have_css("[data-leaflet-args-value]")

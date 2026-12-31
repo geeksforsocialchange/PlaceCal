@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { clusterOptions } from "controllers/mixins/marker_cluster";
 
 export default class extends Controller {
 	static values = { markers: Array, styleUrl: String, labels: Object };
@@ -45,7 +46,6 @@ export default class extends Controller {
 				zoomOutTitle: this.labelsValue.zoomOut,
 			})
 			.addTo(this.map);
-		const plural = new Intl.PluralRules(document.documentElement.lang);
 
 		L.maplibreGL({
 			style: this.styleUrlValue,
@@ -59,27 +59,7 @@ export default class extends Controller {
 			.addTo(this.map);
 
 		const { MarkerClusterGroup } = this.markerCluster;
-		const cluster = new MarkerClusterGroup({
-			showCoverageOnHover: false,
-			// Wide enough that a cluster icon (up to 52px) never overlaps a neighbouring marker
-			maxClusterRadius: 60,
-			spiderfyOnMaxZoom: true,
-			iconCreateFunction: (c) => {
-				const count = c.getChildCount();
-				const size = count > 50 ? "lg" : count > 10 ? "md" : "sm";
-				const dims = { sm: 36, md: 44, lg: 52 }[size];
-				const label = (
-					plural.select(count) === "one"
-						? this.labelsValue.clusterOne
-						: this.labelsValue.clusterOther
-				).replace("%{count}", count);
-				return L.divIcon({
-					html: `<span aria-hidden="true">${count}</span><span class="sr-only">${label}</span>`,
-					className: `cluster-marker cluster-${size}`,
-					iconSize: L.point(dims, dims),
-				});
-			},
-		});
+		const cluster = new MarkerClusterGroup(clusterOptions(this.labelsValue));
 
 		// A 24px target around the 10px dot, the smallest tap target WCAG allows
 		const icon = L.divIcon({

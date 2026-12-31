@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { clusterOptions } from "controllers/mixins/marker_cluster";
 
 export default class extends Controller {
 	static values = { args: Object };
@@ -25,15 +26,24 @@ export default class extends Controller {
 		]);
 		if (!this.element.isConnected) return;
 
+		const markerCluster =
+			this.argsValue.markers.length > 1
+				? await import("leaflet.markercluster")
+				: null;
+		if (!this.element.isConnected) return;
+
 		ensureMaplibreCss();
 		this.element.classList.add("map");
 		if (this.argsValue.styleClass?.length)
 			this.element.classList.add(...this.argsValue.styleClass);
-		this.createMap();
+		this.createMap(markerCluster);
 	}
 
-	createMap() {
-		this.map = L.map(this.element, { zoomControl: false });
+	createMap(markerCluster) {
+		this.map = L.map(this.element, {
+			zoomControl: false,
+			...(markerCluster ? { maxZoom: 18 } : {}),
+		});
 		// The data and tile credits stay; the library's own credit is optional and crowds small maps
 		this.map.attributionControl.setPrefix(false);
 		this.map.scrollWheelZoom.disable();
@@ -82,13 +92,24 @@ export default class extends Controller {
 				alt: m.anchor ? (m.label ?? "") : "",
 				keyboard: single && !!m.anchor,
 			});
-			mapMarker.addTo(this.map);
 			if (m.anchor)
 				mapMarker.bindPopup(m.anchor, { permanent: true, closeButton: false });
 			return mapMarker;
 		});
 
-		const markerGroup = L.featureGroup(markers);
+		let markerGroup;
+		if (markers.length > 1 && markerCluster) {
+			const { MarkerClusterGroup } = markerCluster;
+			const cluster = new MarkerClusterGroup(
+				clusterOptions(this.argsValue, false),
+			);
+			markers.forEach((marker) => cluster.addLayer(marker));
+			this.map.addLayer(cluster);
+			markerGroup = cluster;
+		} else {
+			markers.forEach((marker) => marker.addTo(this.map));
+			markerGroup = L.featureGroup(markers);
+		}
 		if (markers.length === 1) {
 			this.map.setView(this.argsValue.center, this.argsValue.zoom);
 		} else {
