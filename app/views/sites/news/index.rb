@@ -55,7 +55,7 @@ class Views::Sites::News::Index < Views::Base
       div(**part(:main)) do
         h2(**part(:title, class: 'mt-0 leading-none')) { link_to article.title, news_path(article), class: 'text-foreground no-underline' }
 
-        p(**part(:partners, class: 'text-sm')) { article_partner_links(article) } if article.partners.present?
+        p(**part(:partners, class: 'text-sm')) { article_partner_links(article) } if article.partners.any?(&:visible?)
 
         div(**part(:content, class: 'flex gap-x-4.5')) do
           div(**part(:body, class: 'grow-5 max-md:order-2')) do

@@ -327,6 +327,8 @@ en:
         created: "Calendar created. Its events are being imported, and the status above the form shows when the import finishes."
         not_saved: "Calendar did not save"
         queued: "Calendar added to the import queue"
+        created_not_imported: "Calendar created. Its partner has ended, so its events aren't imported."
+        partner_ended: "This calendar's partner has ended, so it isn't imported. Make the partner active again first."
         updated: "Calendar successfully updated"
         updated_and_queued: "Calendar updated. Its events are being imported again with the new settings."
       handbook_hint_html: 'See the <a href="https://handbook.placecal.org/reference/supported-calendar-sources" class="link underline hover:no-underline text-placecal-orange-dark" target="_blank">handbook</a> for setup instructions'
@@ -830,6 +832,20 @@ en:
         disabled: "Event matching is disabled"
         enabled: "Event matching is enabled"
         when_enabled: "When enabled:"
+      status:
+        description: "Whether the group is still running. This is separate from hiding a partner for moderation."
+        options:
+          active: "Shown on PlaceCal as normal."
+          dormant: "The group has gone quiet but might come back. It isn't shown publicly. Its contact details are kept and its calendars are still imported."
+          ended: "The group has finished. It isn't shown publicly."
+        end_warning:
+          title: "Marking this partner as ended:"
+          contacts: "deletes the names, email addresses and phone numbers saved for it and its calendars. You can't undo this."
+          calendars: "stops its calendars being imported"
+          public: "takes it and its events off PlaceCal. Past events are kept, and its admins can make it active again."
+        banner:
+          dormant: "This partner is dormant, so it isn't shown publicly. You can make it active again in Settings."
+          ended: "This partner has ended, so it isn't shown publicly, its calendars aren't imported and contact details can't be saved. You can make it active again in Settings."
       moderation:
         consequence_1: "Removed from all PlaceCal sites and search results"
         consequence_2: "Events from this partner will not appear on any calendars"

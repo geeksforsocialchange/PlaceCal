@@ -61,7 +61,7 @@ module Admin
       authorize @calendar
 
       if @calendar.save
-        flash[:success] = t('admin.calendars.flash.created')
+        flash[:success] = t(@calendar.organiser.status.ended? ? 'admin.calendars.flash.created_not_imported' : 'admin.calendars.flash.created')
         redirect_to edit_admin_calendar_path(@calendar)
       else
         flash.now[:danger] = t('admin.calendars.flash.not_saved')
@@ -104,9 +104,12 @@ module Admin
     def import
       authorize @calendar
       force_import = true
-      @calendar.queue_for_import! force_import
-
-      flash[:success] = t('admin.calendars.flash.queued')
+      if @calendar.organiser&.status&.ended?
+        flash[:danger] = t('admin.calendars.flash.partner_ended')
+      else
+        @calendar.queue_for_import! force_import
+        flash[:success] = t('admin.calendars.flash.queued')
+      end
       redirect_to edit_admin_calendar_path(@calendar)
     end
 

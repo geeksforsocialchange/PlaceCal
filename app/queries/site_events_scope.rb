@@ -21,22 +21,32 @@ class SiteEventsScope
   # the set and scanned every future event per count (600ms against 12ms on
   # production data, four counts a page). Ids only, never partner rows.
   def partner_ids
-    @partner_ids ||= PartnersQuery.new(site: @site).call.reorder(nil).except(:includes).pluck(:id)
+    @partner_ids ||= venues.filter_map { |id, status| id if status == 'active' }
+  end
+
+  # Other groups' events stay listed when the venue they're held at goes dormant or ends
+  def venue_ids
+    @venue_ids ||= venues.map(&:first)
+  end
+
+  def venues
+    @venues ||= PartnersQuery.new(site: @site, among: Partner.where(hidden: false)).call
+                             .reorder(nil).except(:includes).pluck(:id, :status)
   end
 
   def untagged
     base = Event.with_visible_organiser.left_joins(:address)
     base.where(organiser_id: partner_ids)
-        .or(base.where(place_id: partner_ids))
+        .or(base.where(place_id: venue_ids))
         .or(base.where(addresses: { neighbourhood_id: @site.owned_neighbourhoods_subtree.select(:id) }))
   end
 
   def tagged
-    return Event.none if partner_ids.empty?
+    return Event.none if venue_ids.empty?
 
     base = Event.with_visible_organiser.left_joins(:address)
     base.where(organiser_id: partner_ids)
-        .or(base.where(place_id: partner_ids))
+        .or(base.where(place_id: venue_ids))
         .or(base.where(legacy_venue_match_sql))
   end
 
@@ -47,7 +57,7 @@ class SiteEventsScope
     <<~SQL.squish
       EXISTS (SELECT 1 FROM partners venue_partners
         INNER JOIN addresses venue_addresses ON venue_addresses.id = venue_partners.address_id
-        WHERE venue_partners.id IN (#{partner_ids.map(&:to_i).join(',')})
+        WHERE venue_partners.id IN (#{venue_ids.map(&:to_i).join(',')})
         AND lower(venue_partners.name) = lower(addresses.street_address) AND lower(venue_addresses.postcode) = lower(addresses.postcode))
     SQL
   end

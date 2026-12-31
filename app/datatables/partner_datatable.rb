@@ -134,9 +134,16 @@ class PartnerDatatable < Datatable # rubocop:disable Metrics/ClassLength
         <a href="#{edit_admin_partner_path(record)}" class="font-medium text-gray-900 hover:text-orange-600">
           #{ERB::Util.html_escape(record.name)}
         </a>
+        #{render_status_badge(record)}
         <span class="text-xs text-gray-500 font-mono">##{record.id} · /#{ERB::Util.html_escape(record.slug)}</span>
       </div>
     HTML
+  end
+
+  def render_status_badge(record)
+    return if record.status.active?
+
+    %(<span class="badge badge-sm badge-warning">#{ERB::Util.html_escape(record.status_text)}</span>)
   end
 
   def render_ward_cell(record)

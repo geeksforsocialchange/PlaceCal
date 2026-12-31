@@ -32,7 +32,7 @@ class OgImagesController < ApplicationController
   # GET /partners/:id/opengraph.png
   def partner
     partner = Partner.friendly.find(params[:id])
-    raise ActiveRecord::RecordNotFound if partner.hidden
+    raise ActiveRecord::RecordNotFound unless partner.visible?
 
     send_card(OgImage::PartnerCard.new(partner), [partner.id, partner.updated_at.to_i])
   end

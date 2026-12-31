@@ -38,6 +38,11 @@ Your information is securely stored on our server in London, UK.
 
 We keep personal identifiers, contacts and characteristics (as described in the "Type of information we collect" section above) for as long as this information is relevant – meaning as long as a partner, user or calendar this information is associated with is active. 'Active' in this sense refers to being a live account which can be logged into by the user, a partner with an associated calendar, or a linked calendar with a working source.
 
+A partner can be marked as dormant or ended. It and its events then stop being shown publicly, apart from a short page that gives its name and says it is dormant or has ended.
+
+- **Dormant:** we keep the partner's details, including contact details, so that it can come back.
+- **Ended:** we delete the contact names, email addresses and phone numbers saved for the partner and its calendars, and stop importing its calendars. We keep the rest of its record, including its description, address, website and social media links, past events, and which users manage it. This is so that it can be restarted and its history isn't lost. Past events and addresses may still include personal details, and you can ask us to remove these by contacting [support@placecal.org](mailto:support@placecal.org).
+
 When a user requests to delete their account we will remove all personal identifying information associated with that user account. This does not automatically remove that same individual's information from partners and calendars. For a user's information to be removed from a partner or calendar, or for a partner or calendar that user manages to be deleted, this needs to be specified. Once a user account is deleted their information will be removed from PlaceCal and no longer be accessible by any user or staff.
 
 We keep a log of who created, changed or deleted each partner, calendar, user and site, and when, so that we can put mistakes right, look into problems and keep a history of community groups. People who can edit a partner, calendar, user or site can see its log, including the names of the people who changed it. The log records that contact details or descriptions changed, but not what they said.

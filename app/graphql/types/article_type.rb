@@ -50,7 +50,7 @@ module Types
     # author: person, from user
 
     def providers
-      dataload_association(:partners)
+      dataload_association(:partners).select(&:visible?)
     end
 
     def image

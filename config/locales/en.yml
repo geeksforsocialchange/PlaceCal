@@ -686,6 +686,13 @@ en:
         body: "Write to %{site} directly and we'll pick it up from there."
 
   shared:
+    partner_unavailable:
+      dormant:
+        title: "%{name} is currently dormant"
+        body: "This group isn't active at the moment."
+      ended:
+        title: "%{name} has ended"
+        body: "This group isn't running any more."
     resource_not_found:
       kicker: "Error"
       title: "404: Not Found"
@@ -1033,6 +1040,7 @@ en:
         accessibility_info: "Accessibility Information"
         hidden_reason: "Reason for Hiding"
         social_links: "Social links"
+        end_confirmed: "I understand that the contact details will be deleted"
 
       partnership:
         <<: *default_attrs
@@ -1092,6 +1100,8 @@ en:
             social_links:
               not_a_web_address: "has an address that isn't a web link: %{link}. Paste the whole address, starting with https://"
               too_long: "can have at most %{count} links"
+            end_confirmed:
+              accepted: "needs ticking before this partner can be marked as ended"
             tag_ids:
               blank: "Select at least one Tag"
             opening_times:

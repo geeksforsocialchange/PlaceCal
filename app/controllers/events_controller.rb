@@ -75,7 +75,7 @@ class EventsController < ApplicationController
 
   def set_event
     @event = Event.find(params[:id])
-    raise ActiveRecord::RecordNotFound if @event.organiser&.hidden
+    render_partner_unavailable(@event.organiser) if @event.organiser && !@event.organiser.visible?
   end
 
   # Auto-select period based on event density

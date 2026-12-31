@@ -7,7 +7,7 @@ module ArticlesHelper
   end
 
   def article_partner_links(article)
-    article.partners.map do |partner|
+    article.partners.select(&:visible?).map do |partner|
       link_to(partner.name, partner_path(partner), class: 'text-foreground no-underline')
     end.join(' | ').html_safe
   end

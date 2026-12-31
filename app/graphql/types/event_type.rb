@@ -80,7 +80,7 @@ module Types
 
     def organizer
       partner = dataload_association(:organiser)
-      return if partner.blank? || partner.hidden
+      return unless partner&.visible?
 
       partner
     end
