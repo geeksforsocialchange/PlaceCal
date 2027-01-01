@@ -126,6 +126,10 @@ class Calendar < ApplicationRecord
                                 message: "can't be blank with this strategy" }
   validates :source, uniqueness: { message: 'calendar source already in use' },
                      format: { with: CALENDAR_URL_REGEX, message: 'not a valid URL' }
+  validates :public_contact_phone,
+            phone: { countries: :gb, country_specifier: ->(_) { :gb } },
+            allow_blank: true,
+            if: :public_contact_phone_changed?
 
   validate :check_source_reachable
 

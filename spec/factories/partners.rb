@@ -61,7 +61,7 @@ FactoryBot.define do
     summary { Faker::Lorem.paragraph(sentence_count: 2) }
     description { Faker::Lorem.paragraphs(number: 3).join("\n\n") }
     public_email { Faker::Internet.email }
-    public_phone { "0161 234 5678" }
+    public_phone { "+44 0909 953 9274" }
     opening_times { "[]" }
     association :address, factory: :riverside_address
 

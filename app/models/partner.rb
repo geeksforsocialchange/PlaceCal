@@ -208,9 +208,9 @@ class Partner < ApplicationRecord
             format: { with: URL_REGEX, message: 'is invalid' },
             allow_blank: true
   validates :social_links, length: { maximum: MAX_SOCIAL_LINKS }
-  validates :public_phone, :partner_phone,
-            format: { with: UK_NUMBER_REGEX, message: 'invalid phone number' },
-            allow_blank: true
+  validates :public_phone, phone: { countries: :gb, country_specifier: ->(_) { :gb } }, allow_blank: true, if: :public_phone_changed?
+  validates :partner_phone, phone: { countries: :gb, country_specifier: ->(_) { :gb } }, allow_blank: true, if: :partner_phone_changed?
+  validates :calendar_phone, phone: { countries: :gb, country_specifier: ->(_) { :gb } }, allow_blank: true, if: :calendar_phone_changed?
   validates :public_email, :partner_email,
             format: { with: EMAIL_REGEX, message: 'invalid email address' },
             allow_blank: true

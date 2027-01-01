@@ -149,6 +149,14 @@ RSpec.describe Partner, type: :model do
       end
     end
 
+    describe "phone numbers" do
+      %i[public_phone partner_phone calendar_phone].each do |attribute|
+        it_behaves_like "validates a UK phone number",
+                        attribute:,
+                        build_record: ->(number) { FactoryBot.build(:partner, attribute => number) }
+      end
+    end
+
     describe "social_links" do
       let(:partner) { build(:partner) }
 

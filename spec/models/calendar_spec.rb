@@ -64,6 +64,11 @@ RSpec.describe Calendar, type: :model do
     it { is_expected.to validate_presence_of(:organiser) }
     it { is_expected.to validate_presence_of(:source) }
 
+    it_behaves_like "validates a UK phone number",
+                    attribute: :public_contact_phone,
+                    build_record: ->(number) { FactoryBot.build(:calendar, public_contact_phone: number) },
+                    before_validation: :check_source_reachable
+
     describe "source URL validation" do
       let(:partner) { create(:partner) }
 
