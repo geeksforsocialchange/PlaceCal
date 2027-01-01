@@ -58,7 +58,7 @@ class Components::Directory::Hero < Components::Directory::Base
   def render_map_placeholder
     div(class: 'hidden lg:block') do
       if @partner_locations.any?
-        div(class: 'rounded-card overflow-hidden h-full') { Directory::ClusterMap(locations: @partner_locations) }
+        div(class: 'rounded-card overflow-hidden h-full') { Shared::Map(points: @partner_locations, directory: true) }
       else
         div(class: 'bg-primary/20 rounded-tl-card h-full min-h-(--height-map-lg) flex items-center justify-center') do
           div(class: 'text-foreground/40 text-sm font-bold') { t('directory.map_coming_soon') }

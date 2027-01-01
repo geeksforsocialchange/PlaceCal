@@ -19,11 +19,12 @@ export default class extends Controller {
 	}
 
 	async _loadMap() {
-		const [, , { ensureMaplibreCss }] = await Promise.all([
+		const [leafletMod, , { ensureMaplibreCss }] = await Promise.all([
 			import("leaflet"),
 			import("@maplibre/maplibre-gl-leaflet"),
 			import("controllers/mixins/map_css"),
 		]);
+		window.L = leafletMod.default || leafletMod;
 		if (!this.element.isConnected) return;
 
 		const markerCluster =
@@ -42,6 +43,7 @@ export default class extends Controller {
 	createMap(markerCluster) {
 		this.map = L.map(this.element, {
 			zoomControl: false,
+			zoomSnap: 0.1,
 			...(markerCluster ? { maxZoom: 18 } : {}),
 		});
 		// The data and tile credits stay; the library's own credit is optional and crowds small maps
