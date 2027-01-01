@@ -289,5 +289,17 @@ RSpec.describe "GraphQL Partners", type: :request do
       end
       expect(partner_ids).not_to include(untagged_partner.id)
     end
+
+    it "returns at most the documented number of partners" do
+      stub_const("Types::TAG_LIST_LIMIT", 2)
+
+      result = execute_query(query, variables: { tagId: category.id })
+
+      expect(result["data"]["partnersByTag"].length).to eq(2)
+    end
+
+    it "states the maximum in the field description" do
+      expect(PlaceCalSchema.query.get_field("partnersByTag").description).to include("at most 1000 partners")
+    end
   end
 end

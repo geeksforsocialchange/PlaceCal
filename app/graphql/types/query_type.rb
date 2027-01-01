@@ -2,6 +2,7 @@
 
 module Types
   ID = GraphQL::Types::ID
+  TAG_LIST_LIMIT = 1000
 
   module PartnerQueries
     def self.included(klass)
@@ -16,7 +17,8 @@ module Types
       end
 
       klass.field :partners_by_tag, [PartnerType] do
-        description 'Retrieve list of partners that have been given a certain tag'
+        description 'Retrieve list of partners that have been given a certain tag. ' \
+                    "Returns at most #{TAG_LIST_LIMIT} partners, ordered by name"
         argument :tag_id, ID, description: 'The ID of the tag'
       end
     end
@@ -30,7 +32,7 @@ module Types
     end
 
     def partners_by_tag(tag_id:)
-      Partner.visible.joins(:tags).where(tags: { id: tag_id }).order(:name)
+      Partner.visible.joins(:tags).where(tags: { id: tag_id }).order(:name).limit(TAG_LIST_LIMIT)
     end
   end
 
@@ -46,12 +48,14 @@ module Types
       end
 
       klass.field :articles_by_tag, [Types::ArticleType] do
-        description 'Find all news articles that have a given tag attached'
+        description 'Find all news articles that have a given tag attached. ' \
+                    "Returns at most #{TAG_LIST_LIMIT} articles, ordered by title"
         argument :tag_id, ID, description: 'The ID of the tag'
       end
 
       klass.field :articles_by_partner_tag, [Types::ArticleType] do
-        description 'Find news articles were written by partner that had a given tag'
+        description 'Find news articles were written by partner that had a given tag. ' \
+                    "Returns at most #{TAG_LIST_LIMIT} articles, ordered by title"
         argument :tag_id, ID, description: 'The ID of the tag on the authoring partner'
       end
     end
@@ -61,11 +65,11 @@ module Types
     end
 
     def articles_by_tag(tag_id:)
-      Article.with_tags(tag_id).global_newsfeed.order(:title)
+      Article.with_tags(tag_id).global_newsfeed.order(:title).limit(TAG_LIST_LIMIT)
     end
 
     def articles_by_partner_tag(tag_id:)
-      Article.with_partner_tag(tag_id).global_newsfeed.order(:title)
+      Article.with_partner_tag(tag_id).global_newsfeed.order(:title).limit(TAG_LIST_LIMIT)
     end
   end
 
