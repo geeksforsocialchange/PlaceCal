@@ -120,7 +120,7 @@ class Views::Directory::Partnerships::Show < Views::Base
   def render_map_card
     div(class: 'rounded-card overflow-hidden bg-home-background-3') do
       if @partner_locations.any?
-        div(class: 'h-(--height-map-lg)') { Directory::ClusterMap(locations: @partner_locations) }
+        div(class: 'h-(--height-map-lg)') { Shared::Map(points: @partner_locations, directory: true) }
       else
         div(class: 'h-(--height-map) flex items-center justify-center') do
           div(class: 'text-tertiary text-sm font-bold') { t('directory.map_coming_soon') }

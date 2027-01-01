@@ -237,5 +237,33 @@ RSpec.describe MapHelper, type: :helper do
       result = JSON.parse(helper.args_for_map(points_with_nil, :single, false))
       expect(result["markers"].length).to eq(1)
     end
+
+    it "uses directory map settings and keeps colocated locations as separate markers" do
+      colocated_points = [
+        { lat: 53.4668, lon: -2.2339, name: "Partner A", url: "/partners/partner-a" },
+        { lat: 53.4668, lon: -2.2339, name: "Partner B", url: "/partners/partner-b" }
+      ]
+
+      result = JSON.parse(helper.args_for_map(colocated_points, nil, false, directory_mode: true))
+
+      expect(result["styleUrl"]).to eq("/map-styles/pink.json")
+      expect(result["styleClass"]).to eq([])
+      expect(result["markers"].length).to eq(2)
+      expect(result["markers"].map { it["label"] }).to eq(["Partner A", "Partner B"])
+      expect(result["markers"][0]["anchor"]).to include("/partners/partner-a", "Partner A")
+      expect(result["markers"][1]["anchor"]).to include("/partners/partner-b", "Partner B")
+    end
+
+    it "keeps normal map marker grouping when directory mode is off" do
+      colocated_points = [
+        { lat: 53.4668, lon: -2.2339, name: "Partner A", url: "/partners/partner-a" },
+        { lat: 53.4668, lon: -2.2339, name: "Partner B", url: "/partners/partner-b" }
+      ]
+
+      result = JSON.parse(helper.args_for_map(colocated_points, nil, false))
+
+      expect(result["markers"].length).to eq(1)
+      expect(result["markers"].first["anchor"]).to be_nil
+    end
   end
 end

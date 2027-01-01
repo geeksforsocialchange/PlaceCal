@@ -1,11 +1,15 @@
 # frozen_string_literal: true
 
 module MapHelper
-  def args_for_map(map_points, style_mode, compact_mode)
+  def args_for_map(map_points, style_mode, compact_mode, directory_mode: false)
     data_for_markers = map_points.dup.compact.map do |mrkr|
       {}.tap do |pin|
         pin[:position] = [mrkr[:lat], mrkr[:lon]]
-        pin[:anchor] = link_to(mrkr[:name], partner_path(mrkr[:id]), data: { turbo_frame: '_top', turbo_action: 'replace' }) if mrkr[:id]
+        pin[:anchor] = if mrkr[:id]
+                         link_to(mrkr[:name], partner_path(mrkr[:id]), data: { turbo_frame: '_top', turbo_action: 'replace' })
+                       elsif directory_mode && mrkr[:url]
+                         link_to(mrkr[:name], mrkr[:url])
+                       end
         pin[:label] = mrkr[:name] if mrkr[:name].present?
       end
     end
@@ -16,9 +20,9 @@ module MapHelper
       zoom: 16,
       iconUrl: image_path('icons/map/map-marker.png'),
       shadowUrl: image_path('icons/map/map-shadow.png'),
-      markers: group_colocated_markers(data_for_markers),
-      styleUrl: map_style_url,
-      styleClass: map_style_class(data_for_markers, style_mode, compact_mode),
+      markers: directory_mode ? data_for_markers : group_colocated_markers(data_for_markers),
+      styleUrl: directory_mode ? '/map-styles/pink.json' : map_style_url,
+      styleClass: directory_mode ? [] : map_style_class(data_for_markers, style_mode, compact_mode),
       zoomIn: t('components.map.zoom_in'),
       zoomOut: t('components.map.zoom_out'),
       clusterOne: t('components.map.cluster.one'),
