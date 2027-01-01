@@ -26,7 +26,7 @@ RSpec.describe IndexNowSubmission do
     expect(body_for("placecal.org")).to include(
       "key" => described_class::KEY,
       "keyLocation" => "https://placecal.org/indexnow-key.txt",
-      "urlList" => include("https://placecal.org/partners/#{partner.slug}", "https://placecal.org/events/#{event.id}")
+      "urlList" => include("https://placecal.org/partners/#{partner.slug}", "https://placecal.org/events/#{event.to_param}")
     )
   end
 
@@ -37,7 +37,7 @@ RSpec.describe IndexNowSubmission do
     submission.call
 
     expect(body_for("transdimension.uk")["urlList"]).to include(
-      "https://transdimension.uk/partners/#{partner.slug}", "https://transdimension.uk/events/#{event.id}"
+      "https://transdimension.uk/partners/#{partner.slug}", "https://transdimension.uk/events/#{event.to_param}"
     )
   end
 
@@ -55,7 +55,7 @@ RSpec.describe IndexNowSubmission do
 
     submission.call
 
-    expect(body_for("placecal.org")["urlList"]).not_to include("https://placecal.org/events/#{event.id}")
+    expect(body_for("placecal.org")["urlList"]).not_to include("https://placecal.org/events/#{event.to_param}")
   end
 
   it "leaves out unchanged pages" do
@@ -69,7 +69,7 @@ RSpec.describe IndexNowSubmission do
 
     submission.call
 
-    expect(body_for("placecal.org")["urlList"]).not_to include("https://placecal.org/events/#{past.id}")
+    expect(body_for("placecal.org")["urlList"]).not_to include("https://placecal.org/events/#{past.to_param}")
   end
 
   it "reports a failure rather than raising" do

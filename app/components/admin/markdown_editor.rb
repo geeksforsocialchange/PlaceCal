@@ -11,8 +11,8 @@ class Components::Admin::MarkdownEditor < Components::Admin::Base
   def view_template
     div(data: { controller: 'markdown-preview' }) do
       render_markdown_hint
-      render_markdown_header
-      render_markdown_content
+      render_markdown_toolbar
+      render_markdown_panes
     end
   end
 
@@ -32,30 +32,8 @@ class Components::Admin::MarkdownEditor < Components::Admin::Base
     end
   end
 
-  def render_markdown_header
-    div(class: 'flex items-center gap-0 mb-2', data: { markdown_preview_target: 'container' }) do
-      div(class: 'flex-1 min-w-64 flex items-center justify-between', data: { markdown_preview_target: 'editorPane' }) do
-        div(class: 'text-xs font-medium text-gray-600 flex items-center gap-1') do
-          raw icon(:edit, size: '3')
-          plain t('admin.markdown_editor.write')
-        end
-
-        render_markdown_toolbar
-      end
-
-      div(class: 'hidden lg:block w-4')
-
-      div(class: 'hidden lg:flex flex-1 min-w-64 items-center', data: { markdown_preview_target: 'previewPane' }) do
-        div(class: 'text-xs font-medium text-gray-600 flex items-center gap-1') do
-          raw icon(:eye, size: '3')
-          plain t('admin.markdown_editor.preview')
-        end
-      end
-    end
-  end
-
   def render_markdown_toolbar
-    div(class: 'flex flex-wrap items-center gap-0.5', data: { markdown_preview_target: 'toolbar' }) do
+    div(class: 'flex flex-wrap items-center gap-0.5 mb-2', data: { markdown_preview_target: 'toolbar' }) do
       toolbar_button('click->markdown-preview#insertBold', t('admin.markdown_editor.toolbar.bold')) do
         strong { 'B' }
       end
@@ -85,40 +63,56 @@ class Components::Admin::MarkdownEditor < Components::Admin::Base
     end
   end
 
-  def render_markdown_content
-    div(class: 'flex gap-0', data: { markdown_preview_target: 'contentContainer' }) do
-      # Editor
-      div(class: 'flex-1 min-w-64', data: { markdown_preview_target: 'editorContent' }) do
-        raw form.input_field(
-          body_field_name,
-          as: :text,
-          class: 'textarea textarea-bordered w-full min-h-96 font-mono text-sm resize-none',
-          data: {
-            controller: 'auto-expand',
-            markdown_preview_target: 'input',
-            action: 'input->markdown-preview#updatePreview keydown->markdown-preview#handleKeydown'
-          },
-          id: body_field_id,
-          **aria
-        )
-      end
+  def render_markdown_panes
+    div(class: 'flex gap-0', data: { markdown_preview_target: 'container' }) do
+      render_editor_pane
+      render_resizer
+      render_preview_pane
+    end
+  end
 
-      # Resizer handle
-      div(
-        class: 'hidden lg:flex w-4 cursor-col-resize items-center justify-center group hover:bg-base-200 transition-colors',
-        data: { markdown_preview_target: 'resizer', action: 'mousedown->markdown-preview#startResize' }
-      ) do
-        div(class: 'w-1 h-8 rounded-full bg-base-300 group-hover:bg-placecal-orange transition-colors')
-      end
+  def render_editor_pane
+    div(class: 'flex-1 min-w-64', data: { markdown_preview_target: 'editorPane' }) do
+      pane_label(:edit, t('admin.markdown_editor.write'))
+      raw form.input_field(
+        body_field_name,
+        as: :text,
+        class: 'textarea textarea-bordered w-full min-h-96 font-mono text-sm resize-none',
+        data: {
+          controller: 'auto-expand',
+          markdown_preview_target: 'input',
+          action: 'input->markdown-preview#updatePreview keydown->markdown-preview#handleKeydown'
+        },
+        id: body_field_id,
+        **aria
+      )
+    end
+  end
 
-      # Preview
-      div(class: 'hidden lg:block flex-1 min-w-64', data: { markdown_preview_target: 'previewContent' }) do
-        div(class: 'border border-base-300 rounded-lg px-6 py-2 min-h-96 bg-base-100 overflow-y-auto') do
-          div(data: { markdown_preview_target: 'output' }, class: 'markdown-preview wrap-anywhere') do
-            p(class: 'text-gray-500 italic') { t('admin.markdown_editor.preview_placeholder') }
-          end
+  def render_resizer
+    div(
+      class: 'hidden lg:flex w-4 shrink-0 cursor-col-resize items-center justify-center group hover:bg-base-200 transition-colors',
+      data: { markdown_preview_target: 'resizer', action: 'mousedown->markdown-preview#startResize' }
+    ) do
+      div(class: 'w-1 h-8 rounded-full bg-base-300 group-hover:bg-placecal-orange transition-colors')
+    end
+  end
+
+  def render_preview_pane
+    div(class: 'hidden lg:block flex-1 min-w-64', data: { markdown_preview_target: 'previewPane' }) do
+      pane_label(:eye, t('admin.markdown_editor.preview'))
+      div(class: 'border border-base-300 rounded-lg px-6 py-2 min-h-96 bg-base-100 overflow-y-auto') do
+        div(data: { markdown_preview_target: 'output' }, class: 'markdown-preview wrap-anywhere') do
+          p(class: 'text-gray-500 italic') { t('admin.markdown_editor.preview_placeholder') }
         end
       end
+    end
+  end
+
+  def pane_label(icon_name, text)
+    div(class: 'text-xs font-medium text-gray-600 flex items-center gap-1 mb-2') do
+      raw icon(icon_name, size: '3')
+      plain text
     end
   end
 

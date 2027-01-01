@@ -7,7 +7,7 @@ source 'https://gem.coop'
 gem 'json', '3.3.2'               # JSON parsing
 gem 'kamal', '2.13.0'             # Container deployment
 gem 'pg', '1.7.1'                 # PostgreSQL database adapter
-gem 'puma', '8.2.0'               # Web server
+gem 'puma', '8.2.1'               # Web server
 gem 'rails', '8.1.4.1'            # Web framework
 
 # Frontend
@@ -65,7 +65,7 @@ gem 'bootsnap', '1.27.1', require: false # Boot time optimisation
 gem 'csv', '3.3.8'                # CSV parsing (neighbourhood data imports)
 gem 'enumerize', '3.0.0'          # Enumerated attributes (site theme, badge zoom)
 gem 'invisible_captcha', '2.3.0'  # Spam protection on contact form
-gem 'paper_trail', '17.0.0'       # Event version tracking and audit log
+gem 'paper_trail', '17.0.1'       # Event version tracking and audit log
 gem 'phonelib', '0.11.0'          # Validate phone numbers
 gem 'solid_cache', '1.0.10'       # Rails.cache backed by Postgres in staging and production
 gem 'strong_migrations', '3.0.0'  # Catch unsafe migrations before they reach production

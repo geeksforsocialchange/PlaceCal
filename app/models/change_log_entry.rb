@@ -54,6 +54,13 @@ class ChangeLogEntry < ApplicationRecord
             object_changes: { field => change })
   end
 
+  # Saving a record tidies its text: empty fields become null, spaces around the text go, line endings follow the browser.
+  # @return [Boolean] whether two values are the same apart from that
+  def self.same_value?(old, new)
+    old, new = [old, new].map { |value| value.is_a?(String) ? value.gsub("\r\n", "\n").strip : value }
+    old == new || [old, new].all? { it.nil? || it.in?(['', [], '[]']) }
+  end
+
   # After NAMES_KEPT_FOR, deletes changes to users and takes people's names off every other change.
   # Who created a partner, calendar or site stays.
   def self.prune!
@@ -89,17 +96,12 @@ class ChangeLogEntry < ApplicationRecord
   # Leaves a changed field's name but not its values, unless its model lists it in change_log_values
   def keep_listed_values
     listed = item_type.constantize.change_log_values
-    changes = object_changes.to_h.stringify_keys.reject { |_, change| change.is_a?(Array) && change.all? { unset?(it) } }
+    changes = object_changes.to_h.stringify_keys.reject { |_, change| change.is_a?(Array) && self.class.same_value?(*change) }
     self.object_changes =
       case event
       when 'create' then changes.slice(*listed).select { |_, (_, value)| value.present? }
       when 'destroy' then changes.slice('name').slice(*listed)
       else changes.to_h { |field, change| [field, field.in?(listed) || change.is_a?(Hash) ? change : nil] }
       end
-  end
-
-  # An empty form field saves as "" where the column was null, which nobody would call a change
-  def unset?(value)
-    value.nil? || value == '' || value == [] || value == '[]'
   end
 end

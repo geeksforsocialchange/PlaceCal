@@ -52,6 +52,21 @@ RSpec.describe "Partner Save Bar", :slow, type: :system do
     find(selector).set(value)
   end
 
+  it "keeps unsaved changes when a page of the change log is turned" do
+    stub_const("ChangeLogQuery::PAGE_SIZE", 2)
+    3.times { partner.update!(name: "Name number #{it}") }
+    sign_in_as(root_user)
+    visit_partner_edit
+    click_tab("settings")
+    modify_field("#partner_slug", "not-saved-yet")
+    expect(page).to have_css("[data-testid='change-log']", text: "to Name number 2")
+
+    click_link "Older changes"
+    expect(page).to have_no_css("[data-testid='change-log']", text: "to Name number 2")
+    expect(page).to have_link("Newer changes")
+    expect(find_field("partner_slug").value).to eq("not-saved-yet")
+  end
+
   describe "tab-aware buttons" do
     before do
       sign_in_as(root_user)

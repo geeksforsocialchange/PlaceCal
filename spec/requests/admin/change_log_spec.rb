@@ -10,6 +10,10 @@ RSpec.describe "Admin change log", type: :request do
 
   def log_text = Capybara.string(response.body).find("[data-testid='change-log']").text.squish
 
+  def follow_page(label)
+    get URI.join(admin_change_log_url(host: admin_host), Capybara.string(response.body).find_link(label)[:href]).to_s
+  end
+
   it "shows who changed a partner, and lists one save as one change" do
     ward = create(:riverside_ward)
     sign_in root
@@ -93,6 +97,27 @@ RSpec.describe "Admin change log", type: :request do
     expect(response.body).not_to include("user[role]")
   end
 
+  it "pages through a record's older changes and back" do
+    stub_const("ChangeLogQuery::PAGE_SIZE", 2)
+    records = [partner, create(:calendar), create(:citizen_user), create(:site)]
+    sign_in root
+
+    records.each do |record|
+      field = record.is_a?(User) ? :first_name : :name
+      4.times { record.update!(field => "Name number #{it}") }
+      get public_send(:"edit_admin_#{record.model_name.singular}_url", record, host: admin_host)
+      expect(Capybara.string(response.body)).to have_css("turbo-frame#change-log a[data-turbo-frame='change-log']", text: "Older changes")
+      expect(response.body).not_to include("Newer changes")
+      newest = log_text
+
+      follow_page("Older changes")
+      expect(Capybara.string(response.body)).to have_link("Newer changes")
+      follow_page("Newer changes")
+      expect(log_text).to eq(newest)
+      expect(response.body).not_to include("Newer changes")
+    end
+  end
+
   describe "the list of every change" do
     it "shows root users deleted records by name" do
       sign_in root
@@ -120,15 +145,18 @@ RSpec.describe "Admin change log", type: :request do
       expect(log_text).to include("Role changed from Citizen to National admin")
     end
 
-    it "pages through older changes" do
+    it "pages through older changes and back" do
       stub_const("ChangeLogQuery::PAGE_SIZE", 2)
-      3.times { partner.update!(name: "Name number #{it}") }
       sign_in root
+      4.times { partner.update!(name: "Name number #{it}") }
       get admin_change_log_url(host: admin_host)
-      older = Capybara.string(response.body).find_link("Older changes")[:href]
-      get URI.join(admin_change_log_url(host: admin_host), older).to_s
+      expect(response.body).not_to include("Newer changes")
+      newest = log_text
 
-      expect(log_text).to include("Name number 0").or include("Name number 1")
+      follow_page("Older changes")
+      expect(log_text).to include("to Name number 1").and include("to Name number 0")
+      follow_page("Newer changes")
+      expect(log_text).to eq(newest)
     end
 
     it "keeps one save together when it runs over the end of a page" do
