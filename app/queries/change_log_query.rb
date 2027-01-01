@@ -40,9 +40,12 @@ class ChangeLogQuery
   end
 
   # @param scope [ActiveRecord::Relation<ChangeLogEntry>]
-  # @param before [Integer, nil] only entries with a lower id, for the next page
-  def initialize(scope = ChangeLogEntry.all, before: nil)
-    @scope = before ? scope.where(id: ...before) : scope
+  # @param before [Integer, nil] show the page of entries older than this id
+  # @param after [Integer, nil] show the page of entries newer than this id
+  def initialize(scope = ChangeLogEntry.all, before: nil, after: nil)
+    @scope = scope
+    @before = before
+    @after = after
   end
 
   # @return [Array<Change>] newest first
@@ -50,10 +53,16 @@ class ChangeLogQuery
     @changes ||= entries.group_by { [it.request_id || it.id, it.item_type, it.item_id] }.values.map { Change.new(entries: it) }
   end
 
-  # @return [Integer, nil] what to pass as before for the next page, or nil on the last one
-  def next_page
+  # @return [Integer, nil] what to pass as before for the older page, or nil on the oldest one
+  def older_page
     last = entries.last
-    last.id if @more
+    last.id if last && @scope.exists?(id: ...last.id)
+  end
+
+  # @return [Integer, nil] what to pass as after for the newer page, or nil on the newest one
+  def newer_page
+    first = entries.first
+    first.id if first && @scope.exists?(id: (first.id + 1)..)
   end
 
   # @return [String, nil] the linked record's name, or nil if it has been deleted
@@ -74,11 +83,23 @@ class ChangeLogQuery
   private
 
   def entries
-    @entries ||= begin
-      *page, extra = @scope.includes(:user).order(id: :desc).limit(PAGE_SIZE + 1).to_a
-      @more = page.size == PAGE_SIZE
-      @more ? without_split_save(page, extra) : [*page, extra].compact
-    end
+    @entries ||= (newer_entries if @after) || older_entries
+  end
+
+  def older_entries
+    whole_saves((@before ? @scope.where(id: ...@before) : @scope).order(id: :desc))
+  end
+
+  # nil when what's left doesn't fill a page, so that the newest page is always a full one
+  def newer_entries
+    newer = @scope.where(id: (@after + 1)..).order(:id)
+    whole_saves(newer).reverse if newer.offset(PAGE_SIZE).exists?
+  end
+
+  # @return [Array<ChangeLogEntry>] a page of entries, without a save that carries on past its end
+  def whole_saves(scope)
+    page = scope.includes(:user).limit(PAGE_SIZE + 1).to_a
+    page.size > PAGE_SIZE ? without_split_save(page[...-1], page.last) : page
   end
 
   # Leaves a save that carries on past the end of the page for the next page, unless it fills this one
