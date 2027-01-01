@@ -136,6 +136,18 @@ RSpec.describe "GraphQL Articles", type: :request do
       expect(articles.first["name"]).to eq("Tagged published article 0")
       expect(articles.last["name"]).to eq("Tagged published article 2")
     end
+
+    it "returns at most the documented number of articles" do
+      stub_const("Types::TAG_LIST_LIMIT", 2)
+
+      result = execute_query(query, variables: { tagId: tag.id })
+
+      expect(result["data"]["articlesByTag"].length).to eq(2)
+    end
+
+    it "states the maximum in the field description" do
+      expect(PlaceCalSchema.query.get_field("articlesByTag").description).to include("at most 1000 articles")
+    end
   end
 
   describe "articlesByPartnerTag query" do
@@ -200,6 +212,18 @@ RSpec.describe "GraphQL Articles", type: :request do
       articles = result["data"]["articlesByPartnerTag"]
       expect(articles.first["name"]).to eq("Partner article 0")
       expect(articles.last["name"]).to eq("Partner article 4")
+    end
+
+    it "returns at most the documented number of articles" do
+      stub_const("Types::TAG_LIST_LIMIT", 2)
+
+      result = execute_query(query, variables: { tagId: tag.id })
+
+      expect(result["data"]["articlesByPartnerTag"].length).to eq(2)
+    end
+
+    it "states the maximum in the field description" do
+      expect(PlaceCalSchema.query.get_field("articlesByPartnerTag").description).to include("at most 1000 articles")
     end
   end
 
