@@ -8,7 +8,7 @@
 #   rails robots:update         # same, via rake task
 class RobotsUpdater
   # Renovate updates this.
-  VERSION = 'v2.3'
+  VERSION = 'v2.4'
   ROBOTS_JSON_URL = "https://raw.githubusercontent.com/ai-robots-txt/ai.robots.txt/#{VERSION}/robots.json".freeze
 
   # Bots allowed to crawl PlaceCal so events appear in search results.
