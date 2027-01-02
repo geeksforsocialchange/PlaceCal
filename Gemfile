@@ -28,7 +28,7 @@ gem 'ancestry', '5.1.0'           # Neighbourhood tree hierarchy
 gem 'carrierwave', '3.1.5'        # File uploads (logos, hero images)
 gem 'friendly_id', '5.7.0'        # Human-readable URL slugs
 gem 'groupdate', '6.8.0'          # Group events by day/week/month
-gem 'image_processing', '2.3.2'   # Image resizing for uploads
+gem 'image_processing', '2.3.3'   # Image resizing for uploads
 gem 'inline_svg', '1.10.0'        # Inlines SVGs into markup. Used in SvgImagesHelper
 gem 'kramdown', '2.6.1'           # Markdown to HTML rendering
 gem 'literal', '1.9.0'            # Typed properties for Phlex components
