@@ -117,7 +117,7 @@ end
 group :test do
   gem 'axe-core-rspec', '4.14.0'  # Accessibility testing
   gem 'capybara', '3.40.0'        # Browser simulation
-  gem 'capybara-playwright-driver', '0.5.16', require: false # Every browser test, and visual regression screenshots
+  gem 'capybara-playwright-driver', '0.5.17', require: false # Every browser test, and visual regression screenshots
   gem 'cucumber-rails', '4.2.0', require: false # BDD acceptance tests
   gem 'database_cleaner-active_record', '2.2.2' # Clean DB between tests
   gem 'factory_bot_rails', '6.5.1' # Test data factories
