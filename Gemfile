@@ -126,7 +126,7 @@ group :test do
   gem 'json-schema', '6.2.1'      # JSON Schema validation for structured data tests
   gem 'playwright-ruby-client', '1.65.1', require: false # Keep in step with the playwright npm package
   gem 'pundit-matchers', '4.0.0'  # Policy spec matchers
-  gem 'rspec-rails', '8.1.0'      # Test framework
+  gem 'rspec-rails', '8.1.2'      # Test framework
   gem 'shoulda-matchers', '8.0.1' # Model/controller matchers
   gem 'simplecov', '1.4.0', require: false # Code coverage
   gem 'test-prof', '1.7.1'        # Test suite profiling (factory profiler, FactoryDefault)
